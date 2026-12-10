@@ -14,6 +14,15 @@ const EnvSchema = z.object({
   REDIS_URL: z.string().min(1),
   SENTRY_DSN: optional,
   APP_VERSION: z.string().default('dev'),
+  /** Firebase project whose ID tokens are accepted. Local development uses demo-invoicepal (emulator). */
+  FIREBASE_PROJECT_ID: z.string().min(1),
+  /** host:port of the Firebase Auth emulator. Never set in production: it accepts unsigned tokens. */
+  FIREBASE_AUTH_EMULATOR_HOST: optional,
+  /** Comma-separated web origins allowed to call the API from a browser (the Flutter web app). */
+  CORS_ORIGINS: optional.transform((v) => (v ? v.split(',').map((o) => o.trim()).filter(Boolean) : [])),
+}).refine((env) => !(env.NODE_ENV === 'production' && env.FIREBASE_AUTH_EMULATOR_HOST), {
+  message: 'FIREBASE_AUTH_EMULATOR_HOST must not be set in production',
+  path: ['FIREBASE_AUTH_EMULATOR_HOST'],
 });
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -4,15 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'core/auth.dart';
+import 'core/session.dart';
 import 'core/settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   usePathUrlStrategy(); // /app/invoices instead of /#/app/invoices
   final prefs = await SharedPreferences.getInstance();
+  final auth = await FirebaseAuthService.start();
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        authServiceProvider.overrideWithValue(auth),
+      ],
       child: const InvoicePalApp(),
     ),
   );

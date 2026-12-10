@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/session.dart';
 import '../core/settings.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/components.dart';
@@ -81,8 +82,20 @@ class TopBar extends ConsumerWidget {
           ),
           if (!compact) ...[
             const SizedBox(width: Space.sm),
-            Semantics(
-              label: l.profile,
+            // Profile menu: who is signed in, and sign out. (Phones: Settings → Account.)
+            PopupMenuButton<void>(
+              tooltip: l.profile,
+              itemBuilder: (_) => [
+                if (ref.read(sessionProvider) case SignedIn(:final session))
+                  PopupMenuItem<void>(
+                    enabled: false,
+                    child: Text(l.signedInAs(session.user.email ?? session.user.name)),
+                  ),
+                PopupMenuItem<void>(
+                  onTap: ref.read(sessionProvider.notifier).signOut,
+                  child: Row(children: [const Icon(Icons.logout), const SizedBox(width: Space.sm), Text(l.signOut)]),
+                ),
+              ],
               child: CircleAvatar(
                 radius: 20,
                 backgroundColor: c.accent,

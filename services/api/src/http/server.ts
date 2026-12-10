@@ -1,10 +1,13 @@
+import { createFirebaseVerifier } from '../auth/verifier.js';
 import { loadEnv } from '../config/env.js';
+import { createMongoAccountStore } from '../data/accounts.js';
 import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
 import { createRedis } from '../queue/redis.js';
 import { createApp } from './app.js';
+import { createRedisRateLimiter } from './rate-limit.js';
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL, 'api');
@@ -22,6 +25,12 @@ try {
       { name: 'mongo', check: pingMongo },
       { name: 'redis', check: async () => void (await redis.ping()) },
     ],
+    accounts: {
+      verifier: createFirebaseVerifier(env.FIREBASE_PROJECT_ID),
+      store: createMongoAccountStore(),
+      rateLimit: createRedisRateLimiter(redis),
+    },
+    corsOrigins: env.CORS_ORIGINS,
     ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),
   });
 

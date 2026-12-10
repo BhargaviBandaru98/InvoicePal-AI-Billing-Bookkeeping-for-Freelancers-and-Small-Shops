@@ -179,5 +179,236 @@
   "settingsSaved": "Saved",
   "@settingsSaved": {
     "description": "Toast after a setting changes"
+  },
+  "loginTitle": "Bills, payments and GST, in your language",
+  "@loginTitle": {
+    "description": "Login screen headline"
+  },
+  "loginBody": "Sign in to start billing.",
+  "@loginBody": {
+    "description": "Login screen line under the headline"
+  },
+  "continueWithGoogle": "Continue with Google",
+  "@continueWithGoogle": {
+    "description": "Google sign-in button"
+  },
+  "signInFailed": "Sign-in didn't finish. Please try again.",
+  "@signInFailed": {
+    "description": "Google sign-in was closed or failed"
+  },
+  "termsLink": "Terms of use",
+  "@termsLink": {
+    "description": "Link to the terms page"
+  },
+  "privacyLink": "Privacy policy",
+  "@privacyLink": {
+    "description": "Link to the privacy page"
+  },
+  "sessionFailedTitle": "Can't reach InvoicePal",
+  "@sessionFailedTitle": {
+    "description": "Signed in with Google but the API could not be reached"
+  },
+  "sessionFailedBody": "Check your internet connection and try again.",
+  "@sessionFailedBody": {
+    "description": "Advice under sessionFailedTitle"
+  },
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Retry button"
+  },
+  "signOut": "Sign out",
+  "@signOut": {
+    "description": "Sign-out action"
+  },
+  "loading": "Loading…",
+  "@loading": {
+    "description": "Shown while the session loads"
+  },
+  "setupTitle": "Set up your business",
+  "@setupTitle": {
+    "description": "Business setup screen title"
+  },
+  "setupStep": "Step {step} of 3",
+  "@setupStep": {
+    "description": "Progress in the three-step setup",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      }
+    }
+  },
+  "setupStepBusiness": "Your business",
+  "@setupStepBusiness": {
+    "description": "Setup step 1 title"
+  },
+  "setupStepGst": "GST",
+  "@setupStepGst": {
+    "description": "Setup step 2 title"
+  },
+  "setupStepPreferences": "Language and reminders",
+  "@setupStepPreferences": {
+    "description": "Setup step 3 title"
+  },
+  "businessName": "Business name",
+  "@businessName": {
+    "description": "Field label"
+  },
+  "addressLine1": "Address",
+  "@addressLine1": {
+    "description": "Field label"
+  },
+  "addressLine1Hint": "Shop number, street",
+  "@addressLine1Hint": {
+    "description": "Hint in the address field"
+  },
+  "addressLine2": "Area or landmark (optional)",
+  "@addressLine2": {
+    "description": "Field label"
+  },
+  "city": "City or town",
+  "@city": {
+    "description": "Field label"
+  },
+  "pincode": "PIN code",
+  "@pincode": {
+    "description": "Field label"
+  },
+  "state": "State",
+  "@state": {
+    "description": "Field label for the Indian state"
+  },
+  "gstType": "GST registration",
+  "@gstType": {
+    "description": "Field label"
+  },
+  "gstRegular": "Regular",
+  "@gstRegular": {
+    "description": "GST type"
+  },
+  "gstComposition": "Composition",
+  "@gstComposition": {
+    "description": "GST type"
+  },
+  "gstUnregistered": "Not registered",
+  "@gstUnregistered": {
+    "description": "GST type"
+  },
+  "gstin": "GSTIN",
+  "@gstin": {
+    "description": "Field label"
+  },
+  "gstinHint": "15 characters",
+  "@gstinHint": {
+    "description": "Hint in the GSTIN field"
+  },
+  "invoicePrefix": "Invoice number prefix",
+  "@invoicePrefix": {
+    "description": "Field label"
+  },
+  "invoicePrefixHelp": "Up to 3 letters or digits. Your bills will be numbered like {example}.",
+  "@invoicePrefixHelp": {
+    "description": "Help under the prefix field; example is a full invoice number",
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "appLanguageLabel": "Language for this app",
+  "@appLanguageLabel": {
+    "description": "Field label"
+  },
+  "customerLanguage": "Language for bills and messages to customers",
+  "@customerLanguage": {
+    "description": "Field label"
+  },
+  "ownerPhone": "Your WhatsApp number",
+  "@ownerPhone": {
+    "description": "Field label"
+  },
+  "ownerPhoneHelp": "10 digits. Used for WhatsApp messages about your bills.",
+  "@ownerPhoneHelp": {
+    "description": "Help under the phone field"
+  },
+  "remindersLabel": "Payment reminders",
+  "@remindersLabel": {
+    "description": "Switch label"
+  },
+  "remindersHelp": "Remind customers politely when a bill is due. You can change this later.",
+  "@remindersHelp": {
+    "description": "Help under the reminders switch"
+  },
+  "acceptTerms": "I agree to the Terms of use and Privacy policy",
+  "@acceptTerms": {
+    "description": "Consent checkbox at setup"
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Button"
+  },
+  "next": "Next",
+  "@next": {
+    "description": "Button"
+  },
+  "finishSetup": "Start billing",
+  "@finishSetup": {
+    "description": "Last setup button"
+  },
+  "errRequired": "Fill this in",
+  "@errRequired": {
+    "description": "Validation"
+  },
+  "errPincode": "Enter a 6-digit PIN code",
+  "@errPincode": {
+    "description": "Validation"
+  },
+  "errPhone": "Enter a 10-digit mobile number",
+  "@errPhone": {
+    "description": "Validation"
+  },
+  "errPrefix": "1 to 3 capital letters or digits",
+  "@errPrefix": {
+    "description": "Validation"
+  },
+  "errGstinFormat": "This doesn't look like a GSTIN",
+  "@errGstinFormat": {
+    "description": "Validation"
+  },
+  "errGstinChecksum": "Check this GSTIN; one character looks wrong",
+  "@errGstinChecksum": {
+    "description": "Validation"
+  },
+  "errGstinState": "This GSTIN belongs to another state",
+  "@errGstinState": {
+    "description": "Validation"
+  },
+  "errAcceptTerms": "Please agree to continue",
+  "@errAcceptTerms": {
+    "description": "Validation"
+  },
+  "errChooseState": "Choose your state",
+  "@errChooseState": {
+    "description": "Validation"
+  },
+  "errCheckField": "Check this",
+  "@errCheckField": {
+    "description": "The API rejected this field"
+  },
+  "setupFailed": "Couldn't save. Please try again.",
+  "@setupFailed": {
+    "description": "Saving the setup failed"
+  },
+  "account": "Account",
+  "@account": {
+    "description": "Settings section"
+  },
+  "signedInAs": "Signed in as {name}",
+  "@signedInAs": {
+    "description": "Who is signed in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

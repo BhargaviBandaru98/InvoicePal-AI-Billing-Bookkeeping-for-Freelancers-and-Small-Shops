@@ -1,0 +1,136 @@
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import type { TokenVerifier } from '../auth/verifier.js';
+import type { AccountStore, BusinessRecord, UserRecord } from '../data/accounts.js';
+import { sendError } from './errors.js';
+import type { RateLimiter } from './rate-limit.js';
+import { businessSchema, setupSchema, toDetails, updateSchema } from './validation.js';
+
+export type AccountDeps = { verifier: TokenVerifier; store: AccountStore; rateLimit: RateLimiter };
+
+/** Sign-in attempts allowed per Firebase account per window (NFR: rate limits on sign-in). */
+const SESSION_LIMIT = 30;
+const SESSION_WINDOW_SECONDS = 600;
+
+type Authed = { user: UserRecord };
+
+const userJson = (u: UserRecord) => ({
+  id: u.id,
+  name: u.name,
+  email: u.email,
+  phone: u.phone,
+  appLanguage: u.appLanguage,
+  termsAcceptedAt: u.termsAcceptedAt ? u.termsAcceptedAt.toISOString() : null,
+});
+
+const businessJson = (b: BusinessRecord) => ({
+  id: b.id,
+  name: b.name,
+  address: b.address,
+  stateCode: b.stateCode,
+  gstType: b.gstType,
+  gstin: b.gstin,
+  invoicePrefix: b.invoicePrefix,
+  language: b.language,
+  reminderDefaults: b.reminderDefaults,
+});
+
+const sessionJson = (user: UserRecord, business: BusinessRecord | null) => ({
+  user: userJson(user),
+  business: business ? businessJson(business) : null,
+});
+
+/** Verifies `Authorization: Bearer <Firebase ID token>` and loads (or creates) the user. */
+function requireUser(deps: AccountDeps) {
+  return async (req: Request, res: Response<unknown, Authed>, next: NextFunction) => {
+    const header = req.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
+    if (!token) {
+      sendError(res, 401, 'unauthorized', 'Sign in required', req.id);
+      return;
+    }
+    let identity;
+    try {
+      identity = await deps.verifier.verify(token);
+    } catch (err) {
+      // The reason (expired, wrong project, forged) is logged; the token itself never is.
+      req.log.info({ reason: err instanceof Error ? err.message : 'unknown' }, 'ID token rejected');
+      sendError(res, 401, 'unauthorized', 'Sign-in token is invalid or expired', req.id);
+      return;
+    }
+    res.locals.user = await deps.store.ensureUser(identity);
+    next();
+  };
+}
+
+export function accountRoutes(deps: AccountDeps): Router {
+  const router = Router();
+  const auth = requireUser(deps);
+
+  router.post('/auth/session', auth, async (req, res: Response<unknown, Authed>) => {
+    const { user } = res.locals;
+    const wait = await deps.rateLimit(`session:${user.id}`, SESSION_LIMIT, SESSION_WINDOW_SECONDS);
+    if (wait > 0) {
+      res.setHeader('retry-after', String(wait));
+      sendError(res, 429, 'rate_limited', 'Too many sign-in attempts', req.id);
+      return;
+    }
+    res.json(sessionJson(user, await deps.store.findBusiness(user.id)));
+  });
+
+  router.get('/me', auth, async (_req, res: Response<unknown, Authed>) => {
+    const { user } = res.locals;
+    res.json(sessionJson(user, await deps.store.findBusiness(user.id)));
+  });
+
+  router.get('/business', auth, async (req, res: Response<unknown, Authed>) => {
+    const business = await deps.store.findBusiness(res.locals.user.id);
+    if (!business) {
+      sendError(res, 404, 'setup_required', 'Business setup is not done yet', req.id);
+      return;
+    }
+    res.json(businessJson(business));
+  });
+
+  router.post('/business', auth, async (req, res: Response<unknown, Authed>) => {
+    const parsed = setupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(parsed.error));
+      return;
+    }
+    const { acceptTerms, ...input } = parsed.data;
+    const result = await deps.store.setUpBusiness(res.locals.user.id, input);
+    if (!result) {
+      sendError(res, 409, 'business_exists', 'This account already has a business', req.id);
+      return;
+    }
+    res.status(201).json(sessionJson(result.user, result.business));
+  });
+
+  router.patch('/business', auth, async (req, res: Response<unknown, Authed>) => {
+    const patch = updateSchema.safeParse(req.body);
+    if (!patch.success) {
+      sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(patch.error));
+      return;
+    }
+    const current = await deps.store.findBusiness(res.locals.user.id);
+    if (!current) {
+      sendError(res, 404, 'setup_required', 'Business setup is not done yet', req.id);
+      return;
+    }
+    // Check the merged result, so GST type, GSTIN and state always agree.
+    const { id, ...currentFields } = current;
+    const merged = businessSchema.safeParse({ ...currentFields, ...patch.data });
+    if (!merged.success) {
+      sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(merged.error));
+      return;
+    }
+    const updated = await deps.store.updateBusiness(res.locals.user.id, merged.data);
+    if (!updated) {
+      sendError(res, 404, 'setup_required', 'Business setup is not done yet', req.id);
+      return;
+    }
+    res.json(businessJson(updated));
+  });
+
+  return router;
+}

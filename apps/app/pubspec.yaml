@@ -7,6 +7,9 @@ environment:
   sdk: ^3.14.2
 
 dependencies:
+  dio: ^5.11.1
+  firebase_auth: ^7.1.0
+  firebase_core: ^5.2.0
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -17,8 +20,11 @@ dependencies:
   go_router: ^18.2.0
   google_fonts: ^9.0.0
   intl: ^0.20.3
+  invoicepal_api:
+    path: ../../packages/api_client_dart
   material_ui: ^1.1.0
   shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

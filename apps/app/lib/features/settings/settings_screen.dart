@@ -1,12 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/session.dart';
 import '../../core/settings.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 
-/// Phase 1 settings: theme and language. Business and account settings come with sign-in.
+/// Phase 1 settings: account (sign out), theme and language.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -27,6 +28,25 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             Text(l.navSettings, style: t.headlineMedium),
             const SizedBox(height: Space.xl),
+            if (ref.watch(sessionProvider) case SignedIn(:final session)) ...[
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l.account, style: t.titleLarge),
+                    const SizedBox(height: Space.sm),
+                    Text(l.signedInAs(session.user.email ?? session.user.name), style: t.bodyMedium),
+                    const SizedBox(height: Space.lg),
+                    OutlinedButton.icon(
+                      onPressed: () => ref.read(sessionProvider.notifier).signOut(),
+                      icon: const Icon(Icons.logout),
+                      label: Text(l.signOut),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Space.lg),
+            ],
             AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,23 +70,13 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: Space.xl),
                   Text(l.language, style: t.bodySmall),
                   const SizedBox(height: Space.sm),
-                  // Chips wrap to a new line instead of squeezing long names (SegmentedButton clipped them).
-                  Wrap(
-                    spacing: Space.sm,
-                    runSpacing: Space.sm,
-                    children: [
-                      for (final locale in supportedAppLocales)
-                        ChoiceChip(
-                          label: Text(languageName(locale)),
-                          selected: current.languageCode == locale.languageCode,
-                          showCheckmark: false,
-                          materialTapTargetSize: MaterialTapTargetSize.padded,
-                          onSelected: (_) async {
-                            await controller.setLocale(locale);
-                            if (context.mounted) showToast(context, AppLocalizations.of(context).settingsSaved);
-                          },
-                        ),
-                    ],
+                  ChoiceChips<String>(
+                    options: {for (final locale in supportedAppLocales) locale.languageCode: languageName(locale)},
+                    selected: current.languageCode,
+                    onSelected: (code) async {
+                      await controller.setLocale(Locale(code));
+                      if (context.mounted) showToast(context, AppLocalizations.of(context).settingsSaved);
+                    },
                   ),
                 ],
               ),
