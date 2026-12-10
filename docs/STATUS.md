@@ -30,6 +30,7 @@ _Last updated: 2026-12-10_
 - Collect sample bills and voice notes for the Phase 3 eval.
 
 ### Known issues / not yet verified
+- Dart client: generated, built and analyzed locally with Dart 3.14.2 (no errors).
 - Integration tests and `docker compose` have not yet been run on this machine (Docker Desktop was
   being installed). CI runs them on every push.
 - `docs/gst-invoice-fields.md` is written in Phase 2, with the CA review of D7.

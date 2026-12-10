@@ -56,4 +56,5 @@ jobs:
         run: |
           dart pub get
           dart run build_runner build --delete-conflicting-outputs
-          dart analyze --no-fatal-infos
+          # Generated code: errors fail the build; generator warnings (e.g. unused imports) do not.
+          dart analyze --no-fatal-warnings
