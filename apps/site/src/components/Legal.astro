@@ -1,0 +1,26 @@
+---
+import { strings, type Lang } from '../i18n';
+
+interface Props { lang: Lang; page: 'privacy' | 'terms' }
+const { lang, page } = Astro.props;
+const doc = strings[lang][page];
+---
+<article class="wrap legal">
+  <h1>{doc.title}</h1>
+  <p class="meta">{doc.updated}</p>
+  <p class="draft">{doc.draft}</p>
+  {doc.sections.map((sec) => (
+    <section>
+      <h2>{sec.h}</h2>
+      <p>{sec.p}</p>
+    </section>
+  ))}
+</article>
+<style>
+  .legal { max-width: 760px; padding-top: 56px; padding-bottom: 88px; }
+  h1 { margin: 0; font-size: clamp(34px, 5vw, 48px); line-height: 1.1; }
+  .meta { color: var(--mt); margin: 12px 0 0; }
+  .draft { margin: 20px 0 8px; padding: 12px 16px; border-radius: 12px; background: var(--acs); }
+  h2 { margin: 36px 0 8px; font-size: 22px; }
+  p { line-height: 1.7; margin: 0; }
+</style>

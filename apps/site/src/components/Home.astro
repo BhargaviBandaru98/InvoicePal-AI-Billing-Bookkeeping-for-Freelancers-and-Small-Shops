@@ -1,0 +1,231 @@
+---
+import { langName, strings, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = strings[lang];
+// The demo invoice is an illustration of the draft screen, not real data.
+const sample = {
+  en: { due: 'Due date', total: 'Total' },
+  hi: { due: 'देय तिथि', total: 'कुल' },
+  te: { due: 'గడువు తేదీ', total: 'మొత్తం' },
+} as const;
+const accents = ['var(--pr)', 'var(--ac)', 'var(--ok)', 'var(--tx)'];
+---
+<section class="wrap hero">
+  <div class="hero-text">
+    <p class="rise badge">{s.hero.badge}</p>
+    <h1 class="rise" style="animation-delay: .1s">{s.hero.title1}<br /><span class="hl">{s.hero.title2}</span></h1>
+    <p class="rise lead" style="animation-delay: .2s">{s.hero.body}</p>
+    <p class="rise disp talk" style="animation-delay: .3s">
+      {s.hero.talk} <span class="rot" aria-hidden="true"><span><b>English</b><b>हिन्दी</b><b>తెలుగు</b><b>English</b></span></span>
+      <span class="sr-only">English, हिन्दी, తెలుగు</span>
+    </p>
+    <div class="rise cta-row" style="animation-delay: .4s">
+      <a href="/app" class="btn btn-p big">{s.nav.getStarted}
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      </a>
+      <a href="#how" class="btn btn-g big">{s.hero.see}</a>
+    </div>
+    <p class="rise small" style="animation-delay: .5s">{s.hero.note}</p>
+  </div>
+
+  <div class="hero-demo">
+    <div class="card rise demo" style="animation-delay: .2s" role="img" aria-label={s.demo.draft}>
+      <div class="listen">
+        <span class="mic">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B2600" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+        </span>
+        <div class="grow">
+          <div class="muted13">{s.demo.listening}</div>
+          <div class="wave">{[-.9, -.7, -.2, -.5, -.1, -.8, -.4, -.6, -.3, -1, -.45, -.15].map((d) => <i style={`animation-delay: ${d}s`}></i>)}</div>
+        </div>
+        <span class="muted13 num">0:06</span>
+      </div>
+      <p class="rise said" style="animation-delay: .9s">“Ramesh ke naam, do kilo chawal sixty rupaye, ek Surf Excel one thirty five”</p>
+      <div class="rise draft-head" style="animation-delay: 1.3s">
+        <span class="disp">{s.demo.draft}</span><span class="pill">Ramesh Kumar</span>
+      </div>
+      <div class="num lines">
+        <div class="rise line" style="animation-delay: 1.6s"><span class="grow">{s.demo.rice}<br /><span class="muted12">HSN 1006 · GST 5%</span></span><span>₹120.00</span></div>
+        <div class="rise line" style="animation-delay: 1.9s"><span class="grow">Surf Excel 1 kg · 1 × ₹135<br /><span class="muted12">HSN 3402 · GST 18%</span></span><span>₹135.00</span></div>
+        <div class="rise sum" style="animation-delay: 2.2s"><span>CGST + SGST</span><span>₹30.30</span></div>
+        <div class="rise sum" style="animation-delay: 2.2s"><span>{s.demo.roundOff}</span><span>−₹0.30</span></div>
+        <div class="rise total" style="animation-delay: 2.4s"><span>{s.demo.total}</span><span class="disp">₹285.00</span></div>
+      </div>
+      <div class="rise demo-actions" style="animation-delay: 2.7s">
+        <span class="btn btn-g" style="flex: 1">{s.demo.edit}</span>
+        <span class="btn btn-p" style="flex: 2">{s.demo.confirm}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="strip" aria-label={s.features.eyebrow}>
+  <div class="wrap strip-row">
+    <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg>{s.highlights[0]}</span>
+    <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"></path></svg>{s.highlights[1]}</span>
+    <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"></path></svg>English · हिन्दी · తెలుగు</span>
+    <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--pr)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19h.01M8.5 15.5a5 5 0 0 1 7 0M5 12a10 10 0 0 1 14 0M3 3l18 18"></path></svg>{s.highlights[2]}</span>
+  </div>
+</section>
+
+<section id="how" class="wrap block reveal">
+  <p class="eyebrow">{s.how.eyebrow}</p>
+  <h2 class="section-title" style="max-width: 16em">{s.how.before}<span class="hl">{s.how.hl}</span>{s.how.after}</h2>
+  <div class="grid g260">
+    {s.how.steps.map((step, i) => (
+      <div class="card lift step">
+        <span class="disp step-no">{i + 1}</span>
+        <h3>{step.h}</h3>
+        <p class="muted">{step.p}</p>
+      </div>
+    ))}
+  </div>
+</section>
+
+<section id="features" class="wrap block reveal">
+  <p class="eyebrow">{s.features.eyebrow}</p>
+  <h2 class="section-title">{s.features.title}</h2>
+  <div class="grid g250">
+    {s.features.groups.map((g, i) => (
+      <div class="card lift feature" style={`border-top: 4px solid ${accents[i]}`}>
+        <h3>{g.h}</h3>
+        {g.items.map((item) => <p>{item}</p>)}
+      </div>
+    ))}
+  </div>
+</section>
+
+<section class="wrap block grid g320 reveal">
+  <div class="aud aud-shop">
+    <p class="aud-eyebrow">{s.audience.shop.eyebrow}</p>
+    <h3>{s.audience.shop.h}</h3>
+    <p>{s.audience.shop.p}</p>
+  </div>
+  <div class="aud aud-free">
+    <p class="aud-eyebrow" style="color: var(--pr)">{s.audience.freelancer.eyebrow}</p>
+    <h3>{s.audience.freelancer.h}</h3>
+    <p class="muted">{s.audience.freelancer.p}</p>
+  </div>
+</section>
+
+<section id="languages" class="wrap block reveal">
+  <p class="eyebrow">{s.languages.eyebrow}</p>
+  <h2 class="section-title">{s.languages.title}<span class="hl">{s.languages.hl}</span></h2>
+  <div class="grid g260 num">
+    {(['en', 'hi', 'te'] as const).map((l) => (
+      <div class="card lift lang-card" lang={l}>
+        <p class="lang-name">{l === 'en' ? 'ENGLISH' : langName[l]}</p>
+        <div class="lc-row"><span>{sample[l].due}</span><span>17-12-2026</span></div>
+        <div class="lc-total"><span>{sample[l].total}</span><span>₹285.00</span></div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<section id="faq" class="faq block reveal">
+  <h2>{s.faq.title}</h2>
+  {s.faq.items.map((q) => (
+    <details>
+      <summary>{q.h}<span class="pl" aria-hidden="true">+</span></summary>
+      <p class="muted">{q.p}</p>
+    </details>
+  ))}
+</section>
+
+<section class="wrap final reveal">
+  <div class="final-box">
+    <h2>{s.cta.h}</h2>
+    <a href="/app" class="btn btn-a big">{s.cta.button}</a>
+  </div>
+</section>
+
+<style>
+  .hero { padding-top: 72px; padding-bottom: 56px; display: flex; flex-wrap: wrap; gap: 56px; align-items: center; }
+  .hero-text { flex: 1 1 480px; min-width: 0; }
+  .hero-demo { flex: 1 1 400px; min-width: 0; display: flex; justify-content: center; }
+  .badge { display: inline-flex; margin: 0 0 22px; padding: 6px 14px; border-radius: 999px; background: var(--prs); color: var(--pr); font-size: 14px; font-weight: 600; }
+  h1 { margin: 0; font-size: clamp(42px, 5vw, 64px); line-height: 1.08; font-weight: 800; }
+  .lead { margin: 26px 0 0; font-size: 19px; line-height: 1.6; color: var(--mt); max-width: 34em; }
+  .talk { margin: 22px 0 0; font-size: 24px; font-weight: 600; }
+  .rot { display: inline-block; height: 1.5em; overflow: hidden; vertical-align: bottom; }
+  .rot > span { display: flex; flex-direction: column; animation: rot 9s cubic-bezier(.7, 0, .3, 1) infinite; }
+  .rot b { height: 1.5em; line-height: 1.5em; color: var(--pr); }
+  @keyframes rot { 0%, 28% { transform: translateY(0) } 33%, 61% { transform: translateY(-1.5em) } 66%, 94% { transform: translateY(-3em) } 100% { transform: translateY(-4.5em) } }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+  .big { min-height: 52px; padding: 0 24px; font-size: 16px; }
+  .small { margin: 18px 0 0; font-size: 14px; color: var(--mt); }
+  .rise { opacity: 0; animation: rise .6s ease-out forwards; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+
+  .demo { width: 100%; max-width: 440px; padding: 22px; box-shadow: 0 30px 60px -30px rgba(15, 60, 55, .35); }
+  .listen { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; background: var(--sf2); }
+  .mic { width: 44px; height: 44px; border-radius: 50%; background: var(--ac); display: grid; place-items: center; flex: none; }
+  .grow { flex: 1; min-width: 0; }
+  .muted13 { font-size: 13px; color: var(--mt); }
+  .muted12 { font-size: 12px; color: var(--mt); }
+  .wave { display: flex; align-items: center; gap: 4px; height: 28px; }
+  .wave i { display: inline-block; width: 4px; border-radius: 2px; background: var(--ac); animation: wv 1.1s ease-in-out infinite; }
+  @keyframes wv { 0%, 100% { height: 6px } 50% { height: 26px } }
+  .said { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px 12px 12px 4px; background: var(--prs); font-size: 15px; }
+  .draft-head { margin-top: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .draft-head .disp { font-size: 18px; font-weight: 700; }
+  .pill { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--sf2); color: var(--mt); font-weight: 600; }
+  .lines { margin-top: 10px; font-size: 14px; }
+  .line { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--bd); }
+  .sum { display: flex; justify-content: space-between; padding: 6px 0 0; color: var(--mt); }
+  .total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; font-weight: 600; }
+  .total .disp { font-size: 26px; font-weight: 800; }
+  .demo-actions { display: flex; gap: 10px; margin-top: 16px; }
+
+  .strip { border-top: 1px solid var(--bd); border-bottom: 1px solid var(--bd); background: var(--sf); }
+  .strip-row { padding-top: 22px; padding-bottom: 22px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; font-weight: 600; font-size: 15px; }
+  .strip-row span { display: flex; align-items: center; gap: 10px; }
+
+  .block { padding-top: 88px; padding-bottom: 32px; }
+  .grid { display: grid; gap: 20px; margin-top: 44px; }
+  .g260 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .g250 { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .g320 { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); margin-top: 0; }
+  .muted { color: var(--mt); line-height: 1.6; margin: 0; }
+  .step { padding: 28px; }
+  .step-no { font-size: 56px; font-weight: 800; color: var(--ac); line-height: 1; }
+  .step h3 { margin: 18px 0 8px; font-size: 24px; }
+  .feature { padding: 26px; }
+  .feature h3 { margin: 0 0 14px; font-size: 21px; }
+  .feature p { margin: 0 0 10px; line-height: 1.5; }
+  .aud { padding: 36px; border-radius: 20px; }
+  .aud h3 { margin: 12px 0 14px; font-size: 32px; line-height: 1.2; }
+  .aud p { margin: 0; line-height: 1.6; }
+  .aud-eyebrow { font-weight: 600; }
+  .aud-shop { background: var(--pr); color: var(--prt); }
+  .aud-shop p { opacity: .92; }
+  .aud-free { background: var(--sf); border: 1px solid var(--bd); }
+  .lang-card { padding: 24px; }
+  .lang-name { margin: 0 0 16px; font-weight: 700; color: var(--mt); font-size: 14px; }
+  .lc-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--bd); }
+  .lc-total { display: flex; justify-content: space-between; padding: 12px 0 0; font-weight: 700; font-size: 20px; }
+
+  .faq { max-width: 860px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+  .faq h2 { margin: 0 0 18px; font-size: clamp(32px, 4vw, 48px); }
+  details { border-bottom: 1px solid var(--bd); }
+  summary { cursor: pointer; list-style: none; font-weight: 600; font-size: 17px; padding: 18px 0; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  .pl { color: var(--pr); font-size: 24px; line-height: 1; transition: transform .2s; }
+  details[open] .pl { transform: rotate(45deg); }
+  details p { margin: 0 0 18px; }
+
+  .final { padding-top: 56px; padding-bottom: 88px; }
+  .final-box { padding: clamp(32px, 6vw, 64px); border-radius: 24px; background: var(--tx); color: var(--bg); display: flex; flex-wrap: wrap; gap: 28px; align-items: center; justify-content: space-between; }
+  .final-box h2 { margin: 0; font-size: clamp(30px, 4vw, 50px); line-height: 1.1; max-width: 14em; }
+  .btn-a.big { min-height: 56px; padding: 0 30px; font-size: 17px; }
+
+  @media (max-width: 767px) {
+    .hero { padding-top: 40px; gap: 40px; }
+    .block { padding-top: 64px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise { opacity: 1; }
+  }
+</style>

@@ -1,0 +1,188 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/app_localizations.dart';
+import 'tokens.dart';
+
+/// Marigold call-to-action used for voice capture and attention.
+class AccentButton extends StatelessWidget {
+  const AccentButton({super.key, required this.label, required this.onPressed, this.icon});
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final style = FilledButton.styleFrom(backgroundColor: c.accent, foregroundColor: c.onAccent);
+    return icon == null
+        ? FilledButton(style: style, onPressed: onPressed, child: Text(label))
+        : FilledButton.icon(style: style, onPressed: onPressed, icon: Icon(icon), label: Text(label));
+  }
+}
+
+enum InvoiceStatus { paid, partPaid, due, overdue, draft }
+
+/// Status pill. The caller may pass longer text, e.g. "Overdue 6 days".
+class StatusBadge extends StatelessWidget {
+  const StatusBadge(this.status, {super.key, this.text});
+  final InvoiceStatus status;
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final l = AppLocalizations.of(context);
+    final (fg, bg, label) = switch (status) {
+      InvoiceStatus.paid => (c.paid, c.paidSoft, l.statusPaid),
+      InvoiceStatus.partPaid => (c.due, c.dueSoft, l.statusPartPaid),
+      InvoiceStatus.due => (c.due, c.dueSoft, l.statusDue),
+      InvoiceStatus.overdue => (c.overdue, c.overdueSoft, l.statusOverdue),
+      InvoiceStatus.draft => (c.draft, c.draftSoft, l.statusDraft),
+    };
+    return AnimatedContainer(
+      duration: Motion.fast(context),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Radii.pill)),
+      child: Text(
+        text ?? label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: fg),
+      ),
+    );
+  }
+}
+
+/// Card with the design's border and corners.
+class AppCard extends StatelessWidget {
+  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(Space.lg)});
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) => Card(child: Padding(padding: padding, child: child));
+}
+
+/// Labelled text input: label above, 44 px tall field.
+class AppTextField extends StatelessWidget {
+  const AppTextField({super.key, required this.label, this.controller, this.hint, this.keyboardType});
+  final String label;
+  final String? hint;
+  final TextEditingController? controller;
+  final TextInputType? keyboardType;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          decoration: InputDecoration(hintText: hint),
+        ),
+      ],
+    );
+  }
+}
+
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, required this.body, this.action});
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final t = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: c.primarySoft, shape: BoxShape.circle),
+              child: Icon(icon, color: c.primary, size: 28),
+            ),
+            const SizedBox(height: Space.lg),
+            Text(title, style: t.titleLarge, textAlign: TextAlign.center),
+            const SizedBox(height: Space.sm),
+            Text(body, style: t.bodyMedium?.copyWith(color: c.muted), textAlign: TextAlign.center),
+            if (action != null) ...[const SizedBox(height: Space.lg), action!],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grey placeholder block shown while data loads. Pulses gently unless reduced motion is on.
+class Skeleton extends StatefulWidget {
+  const Skeleton({super.key, this.width, this.height = 16});
+  final double? width;
+  final double height;
+
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return FadeTransition(
+      opacity: Tween(begin: 0.55, end: 1.0).animate(_pulse),
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(6)),
+      ),
+    );
+  }
+}
+
+/// Short confirmation message at the bottom of the screen.
+void showToast(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 3)));
+}
+
+/// Bottom sheet with the design's surface, corners and drag handle.
+Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
+        child: builder(context),
+      ),
+    ),
+  );
+}
