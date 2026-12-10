@@ -68,15 +68,32 @@ jobs:
         working-directory: apps/app
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.2
           cache: true
+      # The app uses the Dart client generated from the contract (not committed).
+      - name: Generate the Dart API client
+        working-directory: .
+        run: |
+          npm ci
+          npm run contract:dart
+          cd packages/api_client_dart
+          dart pub get
+          dart run build_runner build --delete-conflicting-outputs
       - run: flutter pub get
       - run: flutter gen-l10n
       - run: flutter analyze
-      - name: Widget tests (layouts at 360/800/1280 px, languages, theme, 404)
+      - name: Widget tests (layouts, languages, theme, 404, sign-in gate, business setup)
         run: flutter test
       - name: Web build
         run: flutter build web --release

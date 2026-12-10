@@ -5,7 +5,8 @@ info:
   description: >-
     The single contract between the InvoicePal apps and the API. The server must match it,
     and the Dart client is generated from it. Phase 0 covers health checks and the shared
-    error shape; each later phase adds its endpoints here first.
+    error shape; Phase 1 adds sign-in and business setup. Each later phase adds its endpoints
+    here first.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -15,6 +16,11 @@ servers:
 tags:
   - name: system
     description: Health and readiness
+  - name: auth
+    description: Sign-in with a Firebase ID token (Google sign-in, decision D2)
+  - name: business
+    description: The signed-in owner's business (one business per owner)
+# Health and readiness are public; every other operation names its security below.
 security: []
 paths:
   /health:
@@ -62,8 +68,196 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Readiness'
+  /auth/session:
+    post:
+      tags: [auth]
+      operationId: createSession
+      summary: Start a session
+      description: >-
+        Called after Google sign-in. Verifies the Firebase ID token, creates the user on first
+        sign-in and returns the user with their business (null until business setup is done).
+        There is no refresh endpoint: the Firebase SDK refreshes the ID token.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: The signed-in user and their business
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The signed-in user.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /business:
+    get:
+      tags: [business]
+      operationId: getBusiness
+      summary: The owner's business
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The business.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [business]
+      operationId: setUpBusiness
+      summary: Business setup (first sign-in only)
+      description: >-
+        Creates the owner's business and saves the owner's WhatsApp number, app language and
+        acceptance of the terms, in one transaction. An owner has exactly one business.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessSetup'
+      responses:
+        '201':
+          description: Business created.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: This owner already has a business.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    patch:
+      tags: [business]
+      operationId: updateBusiness
+      summary: Change business details
+      description: Send only the fields to change. GST type, GSTIN and state are checked together.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessUpdate'
+      responses:
+        '200':
+          description: The updated business.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
 components:
+  securitySchemes:
+    firebaseIdToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Firebase ID token from Google sign-in, sent as `Authorization: Bearer <token>`."
   responses:
+    Unauthorized:
+      description: The Firebase ID token is missing, invalid or expired.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    SetupRequired:
+      description: The owner has not finished business setup yet.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationFailed:
+      description: The body failed validation; `details` names each field.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: Too many requests; try again later.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+        retry-after:
+          description: Seconds to wait.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     ClientError:
       description: The request was malformed (for example, invalid JSON) or the route does not exist.
       headers:
@@ -114,9 +308,202 @@ components:
             code:
               type: string
               description: Stable machine-readable code; the app maps it to a translated message.
-              enum: [invalid_json, payload_too_large, not_found, internal]
+              enum:
+                - invalid_json
+                - payload_too_large
+                - not_found
+                - internal
+                - unauthorized
+                - validation_failed
+                - setup_required
+                - business_exists
+                - rate_limited
             message:
               type: string
               description: English text for logs and developers, not shown to users.
             requestId:
               type: string
+            details:
+              type: array
+              description: For validation_failed, one entry per invalid field.
+              items:
+                type: object
+                required: [path, message]
+                properties:
+                  path:
+                    type: string
+                    description: Dotted field path, e.g. address.pincode.
+                  message:
+                    type: string
+    Language:
+      type: string
+      enum: [en, hi, te]
+      description: English, Hindi or Telugu.
+    StateCode:
+      type: string
+      description: >-
+        GST state code (two digits, as in the first two digits of a GSTIN). 25 and 28 are old codes
+        and not accepted for new businesses.
+      enum: ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15',
+        '16', '17', '18', '19', '20', '21', '22', '23', '24', '26', '27', '29', '30', '31', '32',
+        '33', '34', '35', '36', '37', '38', '97']
+    GstType:
+      type: string
+      enum: [regular, composition, unregistered]
+      description: Regular issues Tax Invoices; composition and unregistered issue Bills of Supply.
+    Gstin:
+      type: string
+      pattern: '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'
+      description: 15-character GSTIN; the API also checks its checksum and that it starts with the state code.
+    IndianMobile:
+      type: string
+      pattern: '^[6-9][0-9]{9}$'
+      description: 10-digit Indian mobile number without +91. Never logged, never sent to an AI.
+    InvoicePrefix:
+      type: string
+      pattern: '^[A-Z0-9]{1,3}$'
+      description: >-
+        1-3 capital letters or digits. Invoice numbers look like INV/2026-27/0001 and may be at
+        most 16 characters (FR-2.3), so the prefix is at most 3.
+    Address:
+      type: object
+      required: [line1, city, pincode]
+      additionalProperties: false
+      properties:
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 120
+        line2:
+          type: string
+          maxLength: 120
+        city:
+          type: string
+          minLength: 1
+          maxLength: 60
+        pincode:
+          type: string
+          pattern: '^[1-9][0-9]{5}$'
+    ReminderDefaults:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      description: Phase 1 keeps only on or off; the schedule is added in Phase 4.
+      properties:
+        enabled:
+          type: boolean
+    User:
+      type: object
+      required: [id, name, email, phone, appLanguage, termsAcceptedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Name from the Google account.
+        email:
+          type: ['string', 'null']
+        phone:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+          description: Owner's WhatsApp number; null until business setup.
+        appLanguage:
+          $ref: '#/components/schemas/Language'
+        termsAcceptedAt:
+          type: ['string', 'null']
+          format: date-time
+    Business:
+      type: object
+      required: [id, name, address, stateCode, gstType, gstin, invoicePrefix, language, reminderDefaults]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+          description: Null when unregistered.
+        invoicePrefix:
+          $ref: '#/components/schemas/InvoicePrefix'
+        language:
+          $ref: '#/components/schemas/Language'
+        reminderDefaults:
+          $ref: '#/components/schemas/ReminderDefaults'
+    Session:
+      type: object
+      required: [user, business]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        business:
+          oneOf:
+            - $ref: '#/components/schemas/Business'
+            - type: 'null'
+          description: Null until business setup is done.
+    BusinessSetup:
+      type: object
+      required: [name, address, stateCode, gstType, invoicePrefix, language, reminderDefaults, ownerPhone, appLanguage, acceptTerms]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          $ref: '#/components/schemas/Gstin'
+        invoicePrefix:
+          $ref: '#/components/schemas/InvoicePrefix'
+        language:
+          $ref: '#/components/schemas/Language'
+        reminderDefaults:
+          $ref: '#/components/schemas/ReminderDefaults'
+        ownerPhone:
+          $ref: '#/components/schemas/IndianMobile'
+        appLanguage:
+          $ref: '#/components/schemas/Language'
+        acceptTerms:
+          type: boolean
+          description: >-
+            The owner ticked "I agree to the Terms and Privacy policy" (DPDP Act consent). Must be true;
+            false is refused with validation_failed. (A plain boolean, not `const: true`: the Dart
+            generator turns const into an enum that is sent as the string "true".)
+    BusinessUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        invoicePrefix:
+          $ref: '#/components/schemas/InvoicePrefix'
+        language:
+          $ref: '#/components/schemas/Language'
+        reminderDefaults:
+          $ref: '#/components/schemas/ReminderDefaults'

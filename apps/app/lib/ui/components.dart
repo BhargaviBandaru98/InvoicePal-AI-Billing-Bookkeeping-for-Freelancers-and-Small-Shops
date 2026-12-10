@@ -186,3 +186,30 @@ Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder
     ),
   );
 }
+
+/// One choice out of a few, as chips that wrap to a new line instead of squeezing long labels
+/// (SegmentedButton clipped Telugu and Hindi labels).
+class ChoiceChips<T> extends StatelessWidget {
+  const ChoiceChips({super.key, required this.options, required this.selected, required this.onSelected});
+  final Map<T, String> options;
+  final T? selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: Space.sm,
+      runSpacing: Space.sm,
+      children: [
+        for (final MapEntry(:key, :value) in options.entries)
+          ChoiceChip(
+            label: Text(value),
+            selected: key == selected,
+            showCheckmark: false,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            onSelected: (_) => onSelected(key),
+          ),
+      ],
+    );
+  }
+}

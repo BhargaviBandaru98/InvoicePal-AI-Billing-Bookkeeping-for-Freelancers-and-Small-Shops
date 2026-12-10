@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../logger.js';
+import { accountRoutes, type AccountDeps } from './accounts.js';
 import { sendError } from './errors.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
@@ -10,6 +11,10 @@ export type AppDeps = {
   logger: Logger;
   version: string;
   checks: ReadinessCheck[];
+  /** Sign-in and business setup. */
+  accounts: AccountDeps;
+  /** Browser origins allowed to call the API (the Flutter web app). */
+  corsOrigins?: string[];
   /** Called for unexpected errors, e.g. to report them to Sentry. */
   onError?: (err: unknown) => void;
 };
@@ -51,6 +56,25 @@ export function createApp(deps: AppDeps): Express {
       autoLogging: { ignore: (req) => req.url === '/v1/health' },
     }),
   );
+  // CORS for the Flutter web app: only listed origins, and only what the app needs.
+  const allowed = new Set(deps.corsOrigins ?? []);
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowed.has(origin)) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('vary', 'Origin');
+      res.setHeader('access-control-expose-headers', 'x-request-id, retry-after');
+      if (req.method === 'OPTIONS') {
+        res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE');
+        res.setHeader('access-control-allow-headers', 'authorization, content-type, x-request-id');
+        res.setHeader('access-control-max-age', '600');
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '100kb' }));
 
   const v1 = express.Router();
@@ -74,6 +98,8 @@ export function createApp(deps: AppDeps): Express {
     const ready = results.every(([, state]) => state === 'up');
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready', checks: Object.fromEntries(results) });
   });
+
+  v1.use(accountRoutes(deps.accounts));
 
   app.use('/v1', v1);
 

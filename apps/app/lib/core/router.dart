@@ -1,18 +1,59 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/auth/loading_screen.dart';
+import '../features/auth/login_screen.dart';
 import '../features/common/coming_soon_screen.dart';
 import '../features/common/more_screen.dart';
 import '../features/common/not_found_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/setup/setup_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../shell/app_shell.dart';
 import '../shell/destinations.dart';
+import 'session.dart';
+
+/// Sign-in gate: signed out → /login, no business yet → /setup, otherwise the app.
+/// A deep link is kept in ?from= and opened once the session is ready. Null means stay.
+String? sessionRedirect(SessionState session, Uri uri) {
+  const gate = {'/loading', '/login', '/setup'};
+  final path = uri.path;
+
+  String? goTo(String target) {
+    if (path == target) return null;
+    // From one gate page to another, keep its ?from=; otherwise remember where the user was going.
+    return gate.contains(path)
+        ? uri.replace(path: target).toString()
+        : Uri(path: target, queryParameters: {'from': uri.toString()}).toString();
+  }
+
+  return switch (session) {
+    SessionLoading() => goTo('/loading'),
+    SignedOut() || SessionFailed() => goTo('/login'),
+    SignedIn(:final session) when session.business == null => goTo('/setup'),
+    SignedIn() => gate.contains(path) ? _safeFrom(uri.queryParameters['from']) : null,
+  };
+}
+
+/// Only a path on this site (no scheme or host, not a gate page), so ?from= cannot send the user elsewhere.
+String _safeFrom(String? from) {
+  final uri = from == null ? null : Uri.tryParse(from);
+  final ok = uri != null &&
+      !uri.hasScheme &&
+      !uri.hasAuthority &&
+      uri.path.startsWith('/') &&
+      !{'/loading', '/login', '/setup'}.contains(uri.path);
+  return ok ? from! : '/app';
+}
 
 /// Flutter serves /login, /setup and /app/...; the public site (Astro) serves the rest in production.
 /// Route names are the screen IDs reserved for the guide assistant.
-GoRouter createRouter({String initialLocation = '/app'}) {
+GoRouter createRouter({
+  String initialLocation = '/app',
+  required SessionState Function() session,
+  required Listenable refresh,
+}) {
   Widget screenFor(Destination d) => switch (d.screenId) {
         'dashboard' => const DashboardScreen(),
         'settings' => const SettingsScreen(),
@@ -24,9 +65,14 @@ GoRouter createRouter({String initialLocation = '/app'}) {
 
   return GoRouter(
     initialLocation: initialLocation,
+    refreshListenable: refresh,
+    redirect: (_, state) => sessionRedirect(session(), state.uri),
     errorBuilder: (context, state) => const NotFoundScreen(),
     routes: [
       GoRoute(path: '/', redirect: (_, _) => '/app'),
+      GoRoute(path: '/loading', name: 'loading', builder: (_, _) => const LoadingScreen()),
+      GoRoute(path: '/login', name: 'login', builder: (_, _) => const LoginScreen()),
+      GoRoute(path: '/setup', name: 'setup', builder: (_, _) => const SetupScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
         branches: [

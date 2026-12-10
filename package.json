@@ -16,7 +16,8 @@
     "test": "npm run test --workspaces",
     "contract:lint": "redocly lint packages/contract/openapi.yaml",
     "contract:dart": "openapi-generator-cli generate -i packages/contract/openapi.yaml -g dart-dio -o packages/api_client_dart --additional-properties=pubName=invoicepal_api",
-    "dev:site": "npm run dev --workspace apps/site"
+    "dev:site": "npm run dev --workspace apps/site",
+    "dev:auth": "npx --yes firebase-tools@15.39.0 emulators:start --only auth --project demo-invoicepal"
   },
   "devDependencies": {
     "@openapitools/openapi-generator-cli": "^2.44.1",

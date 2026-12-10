@@ -1,16 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoicepal_app/app.dart';
+import 'package:invoicepal_app/core/session.dart';
 import 'package:invoicepal_app/core/settings.dart';
 import 'package:invoicepal_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes.dart';
 
 Future<SharedPreferences> pumpApp(
   WidgetTester tester, {
   required Size size,
   String location = '/app',
   Map<String, Object> saved = const {},
+  FakeAuth? auth,
+  FakeAccountApi? api,
 }) async {
   loadGoogleFonts = false;
   SharedPreferences.setMockInitialValues(saved);
@@ -19,7 +24,12 @@ Future<SharedPreferences> pumpApp(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
-    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      // Signed in with a business set up, unless a test passes its own fakes.
+      authServiceProvider.overrideWithValue(auth ?? FakeAuth(signedIn: FakeAuth.owner)),
+      accountApiProvider.overrideWithValue(api ?? FakeAccountApi()),
+    ],
     child: InvoicePalApp(initialLocation: location),
   ));
   await tester.pumpAndSettle();
