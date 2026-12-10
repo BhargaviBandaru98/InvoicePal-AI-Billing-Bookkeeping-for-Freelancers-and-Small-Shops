@@ -1,0 +1,20 @@
+{
+  "name": "@invoicepal/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "lint": "astro check",
+    "test": "astro build && node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "astro": "^7.5.0"
+  }
+}

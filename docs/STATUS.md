@@ -2,7 +2,30 @@
 
 _Last updated: 2026-12-10_
 
-## Current phase: Phase 0 — foundations
+## Current phase: Phase 1 — design system, public site, sign-in (in progress)
+
+### Done in Phase 1 (branch `phase-1/app-shell`)
+- Flutter app `apps/app`: design tokens, light and dark themes, fonts (google_fonts, weight-matched
+  Hindi/Telugu fallbacks), shared components, responsive shell (sidebar >= 1024 px, icon sidebar
+  768-1023 px, bottom bar with raised New bill < 768 px), top bar with Help slot (screen IDs),
+  dashboard with empty states, settings (theme, language, saved), placeholders, 404.
+- English, Hindi and Telugu strings (ARB) with a language switch on every screen.
+- Public site `apps/site` (Astro): home with animations, privacy, terms, 404, in all three
+  languages, light/dark switch. Copy follows D5 (one-tap reminders).
+- Tests: 8 Flutter widget tests, 12 site build tests. CI jobs added for both.
+- Checked in the browser at 360, 768 and 1280 px, light and dark, all three languages.
+
+### Next in Phase 1
+- Google sign-in and business setup (needs the Firebase project).
+- "Sign in" and "Get started" on the site point to `/app` until `/login` exists.
+
+### Known issues (Phase 1)
+- Hindi and Telugu text (app and site) needs review by native speakers.
+- Privacy and terms are drafts: need contact details and a review before public launch.
+- Fonts load from Google Fonts at runtime; bundling for offline use is Phase 7.
+- `npm audit`: 4 moderate advisories in Astro's dependencies (build-time only).
+
+## Phase 0 — foundations
 
 ### Done
 - UI mockups approved (design canvas linked in README).

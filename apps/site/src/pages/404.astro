@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+// One 404 for every language: the server cannot know which one the visitor reads.
+---
+<Base lang="en" page={null} title="Page not found · InvoicePal" description="Page not found">
+  <section class="wrap nf">
+    <p class="code disp">404</p>
+    <h1>Page not found</h1>
+    <p lang="hi">यह पेज नहीं मिला।</p>
+    <p lang="te">ఈ పేజీ కనబడలేదు.</p>
+    <div class="row">
+      <a class="btn btn-p" href="/">Home</a>
+      <a class="btn btn-g" href="/hi" lang="hi">होम</a>
+      <a class="btn btn-g" href="/te" lang="te">హోమ్</a>
+    </div>
+  </section>
+</Base>
+<style>
+  .nf { padding-top: 96px; padding-bottom: 120px; text-align: center; }
+  .code { margin: 0; font-size: 96px; font-weight: 800; color: var(--ac); line-height: 1; }
+  h1 { margin: 16px 0 12px; font-size: 40px; }
+  p { margin: 4px 0; color: var(--mt); font-size: 18px; }
+  .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+</style>

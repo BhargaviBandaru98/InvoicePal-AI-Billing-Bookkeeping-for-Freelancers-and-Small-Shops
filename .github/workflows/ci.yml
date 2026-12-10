@@ -24,10 +24,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
+      - run: npm run lint --workspace services/api
+      - run: npm run typecheck --workspace services/api
       - name: Unit tests
-        run: npm test
+        run: npm test --workspace services/api
       - name: Integration tests (real MongoDB and Redis in Docker)
         run: npm run test:integration --workspace services/api
       - name: Docker image builds
@@ -58,3 +58,41 @@ jobs:
           dart run build_runner build --delete-conflicting-outputs
           # Generated code: errors fail the build; generator warnings (e.g. unused imports) do not.
           dart analyze --no-fatal-warnings
+
+  app:
+    name: Flutter app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: flutter analyze
+      - name: Widget tests (layouts at 360/800/1280 px, languages, theme, 404)
+        run: flutter test
+      - name: Web build
+        run: flutter build web --release
+
+  site:
+    name: Public site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck --workspace apps/site
+      - name: Build and test the built pages
+        run: npm test --workspace apps/site

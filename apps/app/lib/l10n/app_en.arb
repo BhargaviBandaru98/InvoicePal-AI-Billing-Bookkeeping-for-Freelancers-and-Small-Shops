@@ -1,0 +1,183 @@
+{
+  "@@locale": "en",
+  "appTitle": "InvoicePal",
+  "@appTitle": {
+    "description": "Product name; not translated"
+  },
+  "navDashboard": "Dashboard",
+  "@navDashboard": {
+    "description": "Sidebar item"
+  },
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Phone bottom bar item for the dashboard"
+  },
+  "navInvoices": "Invoices",
+  "@navInvoices": {
+    "description": "Navigation item"
+  },
+  "navCustomers": "Customers",
+  "@navCustomers": {
+    "description": "Navigation item"
+  },
+  "navItems": "Items",
+  "@navItems": {
+    "description": "Navigation item: products and services"
+  },
+  "navExpenses": "Expenses",
+  "@navExpenses": {
+    "description": "Navigation item"
+  },
+  "navReports": "Reports",
+  "@navReports": {
+    "description": "Navigation item"
+  },
+  "navSettings": "Settings",
+  "@navSettings": {
+    "description": "Navigation item"
+  },
+  "navMore": "More",
+  "@navMore": {
+    "description": "Phone bottom bar item that opens the other screens"
+  },
+  "newBill": "New bill",
+  "@newBill": {
+    "description": "Main action: start a new invoice"
+  },
+  "searchHint": "Search invoices, customers, items",
+  "@searchHint": {
+    "description": "Search box placeholder"
+  },
+  "search": "Search",
+  "@search": {
+    "description": "Search button label for screen readers"
+  },
+  "help": "Help",
+  "@help": {
+    "description": "Help button label"
+  },
+  "helpComingSoon": "A guide that helps you find your way around is coming in a later version.",
+  "@helpComingSoon": {
+    "description": "Shown when Help is tapped before the guide exists"
+  },
+  "language": "Language",
+  "@language": {
+    "description": "Language picker label"
+  },
+  "theme": "Theme",
+  "@theme": {
+    "description": "Theme picker label"
+  },
+  "themeSystem": "System",
+  "@themeSystem": {
+    "description": "Theme follows the device setting"
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+    "description": "Light theme"
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+    "description": "Dark theme"
+  },
+  "switchTheme": "Switch light or dark theme",
+  "@switchTheme": {
+    "description": "Theme toggle button label for screen readers"
+  },
+  "profile": "Profile",
+  "@profile": {
+    "description": "Profile button label"
+  },
+  "speakBill": "Speak a bill",
+  "@speakBill": {
+    "description": "Quick action: create a bill by voice"
+  },
+  "speakBillHint": "English, हिन्दी, తెలుగు",
+  "@speakBillHint": {
+    "description": "Languages accepted; keep each in its own script"
+  },
+  "snapBill": "Snap a bill",
+  "@snapBill": {
+    "description": "Quick action: create a bill from a photo"
+  },
+  "snapBillHint": "Photo of a written bill",
+  "@snapBillHint": {
+    "description": "Quick action subtitle"
+  },
+  "typeBill": "Type a bill",
+  "@typeBill": {
+    "description": "Quick action: type a bill"
+  },
+  "typeBillHint": "One line or the full form",
+  "@typeBillHint": {
+    "description": "Quick action subtitle"
+  },
+  "newBillHow": "How do you want to make this bill?",
+  "@newBillHow": {
+    "description": "Title of the New bill sheet"
+  },
+  "recentInvoices": "Recent invoices",
+  "@recentInvoices": {
+    "description": "Dashboard section title"
+  },
+  "viewAll": "View all",
+  "@viewAll": {
+    "description": "Link to the full list"
+  },
+  "noInvoicesTitle": "No invoices yet",
+  "@noInvoicesTitle": {
+    "description": "Empty state title"
+  },
+  "noInvoicesBody": "Your first bill will show here.",
+  "@noInvoicesBody": {
+    "description": "Empty state body"
+  },
+  "comingSoonTitle": "Coming soon",
+  "@comingSoonTitle": {
+    "description": "Placeholder screen title"
+  },
+  "comingSoonBody": "This part of InvoicePal is being built.",
+  "@comingSoonBody": {
+    "description": "Placeholder screen body"
+  },
+  "notFoundTitle": "Page not found",
+  "@notFoundTitle": {
+    "description": "404 title"
+  },
+  "notFoundBody": "This link doesn't lead anywhere.",
+  "@notFoundBody": {
+    "description": "404 body"
+  },
+  "backToDashboard": "Back to dashboard",
+  "@backToDashboard": {
+    "description": "404 button"
+  },
+  "statusPaid": "Paid",
+  "@statusPaid": {
+    "description": "Invoice status"
+  },
+  "statusPartPaid": "Part paid",
+  "@statusPartPaid": {
+    "description": "Invoice status"
+  },
+  "statusDue": "Due",
+  "@statusDue": {
+    "description": "Invoice status: not yet overdue"
+  },
+  "statusOverdue": "Overdue",
+  "@statusOverdue": {
+    "description": "Invoice status: past due date"
+  },
+  "statusDraft": "Draft",
+  "@statusDraft": {
+    "description": "Invoice status: not issued yet"
+  },
+  "settingsAppearance": "Appearance",
+  "@settingsAppearance": {
+    "description": "Settings section title"
+  },
+  "settingsSaved": "Saved",
+  "@settingsSaved": {
+    "description": "Toast after a setting changes"
+  }
+}
