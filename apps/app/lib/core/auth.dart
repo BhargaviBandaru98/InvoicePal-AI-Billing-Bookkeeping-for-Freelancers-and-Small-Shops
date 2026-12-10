@@ -31,7 +31,19 @@ class FirebaseAuthService implements AuthService {
   /// Connects to the emulator (local) or the real project (staging, production).
   static Future<FirebaseAuthService> start() async {
     if (AppConfig.authEmulator.isNotEmpty) {
-      final app = await Firebase.initializeApp(demoProjectId: AppConfig.demoProjectId);
+      // Demo-project settings for the emulator. Google sign-in on the web refuses to start without an
+      // authDomain; with the emulator connected, its sign-in page is served by the emulator itself.
+      const project = AppConfig.demoProjectId;
+      final app = await Firebase.initializeApp(
+        name: project,
+        options: const FirebaseOptions(
+          apiKey: 'demo-api-key',
+          appId: '1:1:web:1',
+          messagingSenderId: '1',
+          projectId: project,
+          authDomain: '$project.firebaseapp.com',
+        ),
+      );
       final auth = fb.FirebaseAuth.instanceFor(app: app);
       final [host, port] = AppConfig.authEmulator.split(':');
       await auth.useAuthEmulator(host, int.parse(port));
@@ -67,7 +79,14 @@ class FirebaseAuthService implements AuthService {
     final provider = fb.GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
     // Web opens Google's account chooser in a popup; Android and iOS use the system browser flow.
     if (kIsWeb) {
-      await _auth.signInWithPopup(provider);
+      try {
+        await _auth.signInWithPopup(provider);
+      } on fb.FirebaseAuthException catch (e) {
+        // Popups are blocked in some browsers (e.g. in-app browsers of WhatsApp and Instagram):
+        // fall back to a full-page redirect. Firebase restores the sign-in when the page returns.
+        if (e.code != 'popup-blocked' && e.code != 'operation-not-supported-in-this-environment') rethrow;
+        await _auth.signInWithRedirect(provider);
+      }
     } else {
       await _auth.signInWithProvider(provider);
     }

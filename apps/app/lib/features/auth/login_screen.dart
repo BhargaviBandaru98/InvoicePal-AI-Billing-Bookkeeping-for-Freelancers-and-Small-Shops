@@ -25,8 +25,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _busy = true);
     try {
       await action();
-    } catch (_) {
-      // Popup closed, popup blocked or no network. Nothing sensitive is shown or logged.
+    } catch (e) {
+      // Popup closed, popup blocked or no network. Only the error (code and message, never a token)
+      // goes to the browser console, to help find sign-in problems.
+      debugPrint('Sign-in step failed: $e');
       if (mounted && failure != null) showToast(context, failure);
     } finally {
       if (mounted) setState(() => _busy = false);

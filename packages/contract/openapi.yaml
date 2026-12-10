@@ -478,8 +478,10 @@ components:
           $ref: '#/components/schemas/Language'
         acceptTerms:
           type: boolean
-          const: true
-          description: The owner ticked "I agree to the Terms and Privacy policy" (DPDP Act consent).
+          description: >-
+            The owner ticked "I agree to the Terms and Privacy policy" (DPDP Act consent). Must be true;
+            false is refused with validation_failed. (A plain boolean, not `const: true`: the Dart
+            generator turns const into an enum that is sent as the string "true".)
     BusinessUpdate:
       type: object
       additionalProperties: false

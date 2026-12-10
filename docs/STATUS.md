@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Current phase: Phase 1 — design system, public site, sign-in (in progress)
 
@@ -22,15 +22,23 @@ _Last updated: 2026-12-10_
   data layer (setup in one transaction, one business per owner, every lookup by owner), GSTIN checks
   (format, check digit, state) in `src/domain/gst.ts`, zod validation, Redis rate limit on sign-in
   (30 per 10 min per account), CORS allowlist, phone and token redaction in logs.
-- App: Google sign-in (popup on web), session state, sign-in gate (`/loading`, `/login`, `/setup`,
+- App: Google sign-in (popup on web; full-page redirect when the browser blocks popups), session state, sign-in gate (`/loading`, `/login`, `/setup`,
   deep links kept), login page, three-step setup (state names in three languages, GSTIN checked on the
   device), sign out (profile menu and Settings → Account). Dart client from the contract.
 - Local sign-in uses the Firebase Auth emulator (`firebase.json`, `npm run dev:auth`, demo project).
 - Tests: API 37 unit tests (GSTIN, sign-in, setup, validation, isolation, CORS, settings) plus
-  integration tests of the MongoDB store; Flutter 20 tests (gate, login, setup, sign out, 360 px Telugu).
+  integration tests of the MongoDB store (pass in CI); Flutter 21 tests (gate, login, setup, sign out,
+  360 px Telugu, JSON types the Dart client sends).
+- Run end to end on 2026-12-11 against MongoDB Atlas (M0, Mumbai, database `invoicepal_dev`; transactions
+  work) and Upstash Redis (Mumbai, TLS), with the Auth emulator and the app in debug mode: sign-in by
+  redirect, setup (wrong GSTIN check digit caught, valid one saved), dashboard, reload keeps the session,
+  sign out. The saved user and business were read back from Atlas. Login and setup screens checked at
+  360 px (Telugu, light), 768 px (Hindi, dark, with error messages) and 1280 px (English, dark).
+- Fixes found by that run: `acceptTerms` in the contract is now a plain boolean (`const: true` made the
+  Dart client send the string "true", so setup was refused); setup shows "not saved" for any refused
+  field; emulator mode gives Firebase an `authDomain` (needed by the redirect).
 
 ### Next in Phase 1
-- Run sign-in end to end locally (needs MongoDB and Redis on this machine, or Atlas and a Redis host).
 - Real Firebase project for staging (team task), then its web config as `--dart-define`s.
 - Native-speaker review; final privacy and terms text.
 
@@ -39,8 +47,10 @@ _Last updated: 2026-12-10_
 - Privacy and terms are drafts: need contact details and a review before public launch.
 - Fonts load from Google Fonts at runtime; bundling for offline use is Phase 7.
 - `npm audit`: 4 moderate advisories in Astro's dependencies (build-time only).
-- Not yet run: sign-in end to end (emulator + API + app), and the new MongoDB integration tests
-  (`test/integration/accounts.test.ts`) — no Docker here; CI runs them.
+- MongoDB integration tests and `docker compose` are not run on this machine (drive C: is full, so
+  Docker Desktop cannot install); CI runs the integration tests. Local runs use Atlas and Upstash.
+- A release build (`flutter build web`) with the Auth emulator showed a blank page after the redirect
+  back; the same code in debug mode works. Not yet checked with a real Firebase project.
 - Hindi and Telugu state names and setup strings need the native-speaker review too.
 - The API upserts the user on every signed-in request (simple, one write per request); revisit if it shows up in load.
 

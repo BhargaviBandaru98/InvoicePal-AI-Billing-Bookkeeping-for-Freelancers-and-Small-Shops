@@ -128,7 +128,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       ..reminderDefaults.enabled = _reminders
       ..ownerPhone = _phone.text
       ..appLanguage = Language.valueOf(_appLanguage!)
-      ..acceptTerms = BusinessSetupAcceptTermsEnum.true_);
+      ..acceptTerms = true);
     try {
       final session = await ref.read(accountApiProvider).setUpBusiness(setup);
       await ref.read(settingsProvider.notifier).setLocale(Locale(_appLanguage!));
@@ -144,6 +144,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           _step = e.fields.keys.map(_stepOf).reduce((a, b) => a < b ? a : b);
         });
         WidgetsBinding.instance.addPostFrameCallback((_) => _forms[_step].currentState?.validate());
+        // Not every field the API can reject has a place to show it, so always say it was not saved.
+        showToast(context, l.setupFailed);
       } else {
         showToast(context, l.setupFailed);
       }
