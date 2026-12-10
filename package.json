@@ -1,0 +1,23 @@
+{
+  "name": "invoicepal",
+  "private": true,
+  "workspaces": [
+    "services/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:api": "npm run dev:api --workspace services/api",
+    "dev:worker": "npm run dev:worker --workspace services/api",
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces",
+    "contract:lint": "redocly lint packages/contract/openapi.yaml",
+    "contract:dart": "openapi-generator-cli generate -i packages/contract/openapi.yaml -g dart-dio -o packages/api_client_dart --additional-properties=pubName=invoicepal_api"
+  },
+  "devDependencies": {
+    "@openapitools/openapi-generator-cli": "^2.44.1",
+    "@redocly/cli": "^2.89.0"
+  }
+}

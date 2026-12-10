@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: InvoicePal API
+  version: 0.1.0
+  description: >-
+    The single contract between the InvoicePal apps and the API. The server must match it,
+    and the Dart client is generated from it. Phase 0 covers health checks and the shared
+    error shape; each later phase adds its endpoints here first.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8080/v1
+    description: Local development
+tags:
+  - name: system
+    description: Health and readiness
+security: []
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness check
+      description: Answers as long as the process is running. Does not touch the database.
+      responses:
+        '200':
+          description: The process is alive.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /ready:
+    get:
+      tags: [system]
+      operationId: getReady
+      summary: Readiness check
+      description: Checks MongoDB and Redis. Returns 503 when either is unreachable.
+      responses:
+        '200':
+          description: Every dependency is reachable.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+        '503':
+          description: At least one dependency is down.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+components:
+  responses:
+    ClientError:
+      description: The request was malformed (for example, invalid JSON) or the route does not exist.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  headers:
+    RequestId:
+      description: Request ID, echoed from the request when valid, otherwise generated. Quote it when reporting a problem.
+      schema:
+        type: string
+  schemas:
+    Health:
+      type: object
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          const: ok
+        version:
+          type: string
+          description: Build version of the API.
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        checks:
+          type: object
+          description: State of each dependency, by name (mongo, redis).
+          additionalProperties:
+            type: string
+            enum: [up, down]
+    ErrorResponse:
+      type: object
+      description: The one error shape every endpoint returns.
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable code; the app maps it to a translated message.
+              enum: [invalid_json, payload_too_large, not_found, internal]
+            message:
+              type: string
+              description: English text for logs and developers, not shown to users.
+            requestId:
+              type: string

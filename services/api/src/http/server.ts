@@ -1,0 +1,42 @@
+import { loadEnv } from '../config/env.js';
+import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
+import { onShutdown } from '../lifecycle.js';
+import { createLogger } from '../logger.js';
+import { initSentry, Sentry } from '../observability/sentry.js';
+import { createRedis } from '../queue/redis.js';
+import { createApp } from './app.js';
+
+const env = loadEnv();
+const logger = createLogger(env.LOG_LEVEL, 'api');
+const sentryOn = initSentry(env, 'api');
+
+try {
+  await connectMongo(env.MONGODB_URI);
+  const redis = createRedis(env.REDIS_URL);
+  await redis.connect();
+
+  const app = createApp({
+    logger,
+    version: env.APP_VERSION,
+    checks: [
+      { name: 'mongo', check: pingMongo },
+      { name: 'redis', check: async () => void (await redis.ping()) },
+    ],
+    ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),
+  });
+
+  const server = app.listen(env.PORT, () => {
+    logger.info({ port: env.PORT, version: env.APP_VERSION }, 'API listening');
+  });
+
+  onShutdown(logger, async () => {
+    await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    await redis.quit();
+    await disconnectMongo();
+    await Sentry.flush(2_000);
+  });
+} catch (err) {
+  logger.fatal({ err }, 'API failed to start');
+  await Sentry.flush(2_000);
+  process.exit(1);
+}

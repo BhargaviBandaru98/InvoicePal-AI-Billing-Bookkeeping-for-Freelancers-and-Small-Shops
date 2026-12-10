@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # The local server URL is intentional; staging and production URLs are added when they exist.
+  no-server-example.com: off

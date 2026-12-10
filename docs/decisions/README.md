@@ -1,0 +1,17 @@
+# Decisions
+
+One short file per decision. The requirements doc (section 13) holds the same list; a decision
+changes only by editing both, with the new reason and the date.
+
+| # | Topic | Status |
+|---|---|---|
+| [D1](D1-ui-technology.md) | UI technology | Decided |
+| [D2](D2-sign-in.md) | Sign-in method | Decided (changed 2026-12-10: zero budget) |
+| [D3](D3-ai-provider.md) | AI model provider | Decided (changed 2026-12-10: zero budget) |
+| [D4](D4-speech-to-text.md) | Speech-to-text provider | Decided (changed 2026-12-10: zero budget) |
+| [D5](D5-whatsapp-sending.md) | WhatsApp sending | Decided (changed 2026-12-10: zero budget) |
+| [D6](D6-stock-increases.md) | How stock goes up | Decided |
+| [D7](D7-invoice-correction.md) | Correcting an issued invoice | Decided; CA must confirm before Phase 2 ends |
+| [D8](D8-hosting.md) | Hosting | Decided (changed 2026-12-10: zero budget) |
+| [D9](D9-mobile-platforms.md) | Mobile platforms | Decided |
+| [D10](D10-agent-tracing.md) | Agent tracing | Decided (changed 2026-12-10: zero budget) |

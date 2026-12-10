@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+# Flutter / Dart
+.dart_tool/
+build/
+.flutter-plugins*
+# generated API client is rebuilt from the contract
+packages/api_client_dart/
