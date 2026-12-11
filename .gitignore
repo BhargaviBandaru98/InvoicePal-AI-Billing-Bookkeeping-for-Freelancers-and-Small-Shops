@@ -18,3 +18,7 @@ apps/app/lib/l10n/app_localizations*.dart
 apps/site/.astro/
 # Local invoice PDFs while R2 is not set up (D14)
 .data/
+
+# End-to-end test output
+e2e/playwright-report/
+e2e/test-results/

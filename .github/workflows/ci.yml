@@ -98,6 +98,56 @@ jobs:
       - name: Web build
         run: flutter build web --release
 
+  e2e:
+    name: End-to-end (browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The tests' own services (e2e/services.ts) use database "invoicepal_e2e" on this server.
+      MONGODB_URI: mongodb://localhost:27017/invoicepal?replicaSet=rs0
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # Java for the Dart client generator and the Firebase Auth emulator.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+      - name: Start MongoDB (replica set) and Redis
+        run: docker compose up -d --wait
+      - run: npm ci
+      - name: Generate the Dart API client
+        run: |
+          npm run contract:dart
+          cd packages/api_client_dart
+          dart pub get
+          dart run build_runner build --delete-conflicting-outputs
+      - name: Build the web app for the test ports
+        working-directory: apps/app
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define=API_BASE_URL=http://localhost:8181/v1 --dart-define=AUTH_EMULATOR=localhost:9099
+      - name: End-to-end tests (installed Chrome)
+        run: npm run test:e2e
+      - name: Keep the report when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
+
   site:
     name: Public site
     runs-on: ubuntu-latest

@@ -6,7 +6,7 @@ import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
-import { QUEUE, redisConnection, type PdfJobData } from '../queue/queues.js';
+import { QUEUE, queueBase, type PdfJobData } from '../queue/queues.js';
 import { createPdfMaker } from './pdf.js';
 import { pdfProcessor } from './processors/pdf.js';
 import { processSystemJob } from './processors/system.js';
@@ -20,8 +20,9 @@ try {
   if (!env.CHROME_PATH) throw new Error('CHROME_PATH is not set: the worker needs Chrome or Chromium for PDFs');
   const maker = createPdfMaker(env.CHROME_PATH, { noSandbox: env.CHROME_NO_SANDBOX });
 
+  const base = queueBase(env.REDIS_URL, env.QUEUE_PREFIX);
   const workers = [
-    new Worker(QUEUE.system, processSystemJob, { connection: redisConnection(env.REDIS_URL), concurrency: 5 }),
+    new Worker(QUEUE.system, processSystemJob, { ...base, concurrency: 5 }),
     new Worker<PdfJobData>(
       QUEUE.pdf,
       pdfProcessor({
@@ -30,7 +31,7 @@ try {
         maker,
       }),
       // One browser; a few pages at a time is enough for a small shop's bills.
-      { connection: redisConnection(env.REDIS_URL), concurrency: 2 },
+      { ...base, concurrency: 2 },
     ),
   ];
 

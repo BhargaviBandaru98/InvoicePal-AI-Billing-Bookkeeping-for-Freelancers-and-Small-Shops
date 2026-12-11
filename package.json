@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "services/*",
-    "apps/site"
+    "apps/site",
+    "e2e"
   ],
   "engines": {
     "node": ">=24"
@@ -17,7 +18,8 @@
     "contract:lint": "redocly lint packages/contract/openapi.yaml",
     "contract:dart": "openapi-generator-cli generate -i packages/contract/openapi.yaml -g dart-dio -o packages/api_client_dart --additional-properties=pubName=invoicepal_api",
     "dev:site": "npm run dev --workspace apps/site",
-    "dev:auth": "npx --yes firebase-tools@15.39.0 emulators:start --only auth --project demo-invoicepal"
+    "dev:auth": "npx --yes firebase-tools@15.39.0 emulators:start --only auth --project demo-invoicepal",
+    "test:e2e": "npm run test:e2e --workspace e2e"
   },
   "devDependencies": {
     "@openapitools/openapi-generator-cli": "^2.44.1",
