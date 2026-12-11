@@ -6,12 +6,12 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryMasters, memoryInvoices } from '../fakes.js';
+import { fakeAccounts, memoryMasters, memoryInvoices, pdfDeps } from '../fakes.js';
 
 type Schema = { $ref?: string; required?: string[] };
-type Operation = { responses: Record<string, { content?: { 'application/json'?: { schema: Schema } } }> };
+type Operation = { responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
 type Contract = {
-  paths: Record<string, { get?: Operation }>;
+  paths: Record<string, { get?: Operation; servers?: { url: string }[] }>;
   components: { schemas: Record<string, Schema> };
 };
 
@@ -23,7 +23,10 @@ const resolve = (schema: Schema): Schema =>
   schema.$ref ? (contract.components.schemas[schema.$ref.split('/').at(-1) ?? ''] ?? {}) : schema;
 
 const app = createApp({
-  accounts: fakeAccounts(), masters: memoryMasters(), invoices: memoryInvoices(),
+  accounts: fakeAccounts(),
+  masters: memoryMasters(),
+  invoices: memoryInvoices(),
+  ...pdfDeps(),
   logger: pino({ level: 'silent' }),
   version: 'test',
   checks: [{ name: 'mongo', check: async () => {} }],
@@ -33,10 +36,14 @@ describe('API matches openapi.yaml', () => {
   for (const [path, item] of Object.entries(contract.paths)) {
     if (!item.get) continue;
     const operation = item.get;
-    it(`GET ${path}`, async () => {
-      const res = await request(app).get(`/v1${path}`);
+    // Public pages carry their own server (the API's root); everything else is under /v1.
+    const base = item.servers?.[0] ? new URL(item.servers[0].url).pathname.replace(/\/$/, '') : '/v1';
+    it(`GET ${base}${path}`, async () => {
+      const res = await request(app).get(`${base}${path}`);
       const documented = operation.responses[String(res.status)];
       expect(documented, `status ${res.status} is not documented`).toBeDefined();
+      const type = String(res.headers['content-type'] ?? '').split(';')[0] ?? '';
+      if (documented?.content) expect(Object.keys(documented.content), `content type ${type}`).toContain(type);
       const schema = documented?.content?.['application/json']?.schema;
       for (const field of schema ? (resolve(schema).required ?? []) : []) {
         expect(res.body).toHaveProperty(field);

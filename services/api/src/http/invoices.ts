@@ -1,6 +1,9 @@
 import { Router, type Request, type Response } from 'express';
 import type { BusinessRecord } from '../data/accounts.js';
 import type { DraftFields, InvoiceRecord, InvoiceStore, PartyCustomer } from '../data/invoices.js';
+import type { PdfQueue } from '../queue/queues.js';
+import { indianDate, rupees } from '../render/format.js';
+import { t } from '../render/strings.js';
 import type { CustomerRecord, MasterStore } from '../data/masters.js';
 import {
   docTypeFor,
@@ -9,6 +12,7 @@ import {
   invoiceTotals,
   InvoiceMathsError,
   lineAmounts,
+  missingBuyerAddress,
   supplyFor,
 } from '../domain/invoice.js';
 import { requireUser, type AccountDeps } from './accounts.js';
@@ -18,6 +22,7 @@ import {
   draftSchema,
   idempotencyKeySchema,
   invoiceListSchema,
+  shareSchema,
   type DraftInput,
 } from './invoice-validation.js';
 import { invalid, recordId, requireBusiness, type WithBusiness } from './masters.js';
@@ -25,6 +30,9 @@ import { invalid, recordId, requireBusiness, type WithBusiness } from './masters
 export type InvoiceDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
   masters: MasterStore;
   invoices: InvoiceStore;
+  pdfQueue: PdfQueue;
+  /** Address customer links start with, without a trailing slash (D14). */
+  publicBaseUrl: string;
   /** The clock, so tests can pin the date. */
   now?: () => Date;
 };
@@ -204,6 +212,14 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
     const business = res.locals.business;
     const fields = buildDraft(business, input, checked.customer);
     if (Array.isArray(fields)) return badFields(req, res, fields);
+    if (missingBuyerAddress(fields.docType, fields.totals.taxablePaise, fields.customer)) {
+      return badFields(req, res, [
+        {
+          path: 'customerId',
+          message: 'From Rs 50,000 taxable value, choose a customer with an address or a GSTIN',
+        },
+      ]);
+    }
 
     const issued = await deps.invoices.issue(
       businessId(res),
@@ -220,10 +236,20 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
           gstin: business.gstin,
         },
         prefix: business.invoicePrefix,
+        // The customer's language, or the shop's bill language for a walk-in sale (FR-8.2).
+        language: checked.customer?.language ?? business.language,
       },
       at,
     );
     if (!issued) return wrongState(req, res, null);
+    if (issued.language) {
+      await deps.pdfQueue.request({
+        businessId: businessId(res),
+        invoiceId: issued.id,
+        status: issued.status,
+        language: issued.language,
+      });
+    }
     res.json(issued);
   });
 
@@ -237,7 +263,46 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
     if (current.status !== 'issued') return wrongState(req, res, current);
     const cancelled = await deps.invoices.cancel(businessId(res), id, body.data.reason, now());
     if (!cancelled) return wrongState(req, res, null);
+    // The link keeps working; its PDF is made again with the Cancelled stamp.
+    if (cancelled.language) {
+      await deps.pdfQueue.request({
+        businessId: businessId(res),
+        invoiceId: cancelled.id,
+        status: cancelled.status,
+        language: cancelled.language,
+      });
+    }
     res.json(cancelled);
+  });
+
+  router.post('/invoices/:id/share', async (req, res: Res) => {
+    const id = recordId(req, res);
+    if (!id) return;
+    const body = shareSchema.safeParse(req.body);
+    if (!body.success) return invalid(req, res, body.error);
+    const invoice = await deps.invoices.get(businessId(res), id);
+    if (!invoice) return sendError(res, 404, 'not_found', 'No such invoice', req.id);
+    if (invoice.status === 'draft' || invoice.status === 'cancelled' || !invoice.number || !invoice.language) {
+      return wrongState(req, res, invoice);
+    }
+    const info = await deps.invoices.share(businessId(res), id);
+    if (!info) return wrongState(req, res, null);
+    const language = body.data.language ?? invoice.language;
+    if (!info.pdfs[language]) {
+      await deps.pdfQueue.request({ businessId: businessId(res), invoiceId: id, status: invoice.status, language });
+    }
+    const url = `${deps.publicBaseUrl}/i/${info.token}${language === invoice.language ? '' : `?lang=${language}`}`;
+    const message = t(language, 'shareMessage', {
+      shop: res.locals.business.name,
+      number: invoice.number,
+      amount: rupees(invoice.totals.totalPaise),
+      date: indianDate(invoice.dueDate),
+      url,
+    });
+    const customer = invoice.customerId ? await deps.masters.getCustomer(businessId(res), invoice.customerId) : null;
+    const to = customer?.whatsapp ? `91${customer.whatsapp}` : '';
+    const whatsappUrl = `https://wa.me/${to}?text=${encodeURIComponent(message)}`;
+    res.json({ url, language, message, whatsappUrl });
   });
 
   return router;

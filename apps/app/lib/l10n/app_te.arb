@@ -207,5 +207,14 @@
   "errDuePast": "చెల్లింపు తేదీ ఈరోజు కంటే ముందు ఉంది",
   "errNoLines": "కనీసం ఒక వస్తువు చేర్చండి",
   "cancelledOn": "{date}న రద్దయింది",
-  "reasonLabel": "కారణం: {reason}"
+  "reasonLabel": "కారణం: {reason}",
+  "shareBill": "షేర్ చేయండి",
+  "shareTitle": "బిల్ {number} షేర్ చేయండి",
+  "shareLanguage": "బిల్ భాష",
+  "shareMessageLabel": "సందేశం",
+  "openWhatsApp": "WhatsApp తెరవండి",
+  "copyLink": "లింక్ కాపీ చేయండి",
+  "linkCopied": "లింక్ కాపీ అయింది",
+  "shareFailed": "లింక్ రాలేదు. ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.",
+  "closeDialog": "మూసివేయండి"
 }

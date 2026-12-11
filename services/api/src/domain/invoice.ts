@@ -169,3 +169,20 @@ export function invoiceNumber(prefix: string, fy: string, seq: number): string {
   if (short.length <= INVOICE_NUMBER_MAX) return short;
   throw new Error('invoice number would pass 16 characters');
 }
+
+/** Rule 46(e): from this taxable value, a tax invoice to a buyer without a GSTIN names the buyer and address. */
+export const UNREGISTERED_ADDRESS_FROM_PAISE = 5_000_000;
+
+/**
+ * True when Rule 46(e) needs the buyer's name and address and the bill does not have them: a tax invoice
+ * of ₹50,000 or more taxable value to a walk-in buyer, or to a customer with no GSTIN and no address.
+ */
+export function missingBuyerAddress(
+  docType: DocType,
+  taxablePaise: number,
+  customer: { gstin: string | null; address: unknown } | null,
+): boolean {
+  if (docType !== 'tax_invoice' || taxablePaise < UNREGISTERED_ADDRESS_FROM_PAISE) return false;
+  if (customer?.gstin) return false;
+  return !customer?.address;
+}

@@ -207,5 +207,14 @@
   "errDuePast": "भुगतान की तारीख आज से पहले की है",
   "errNoLines": "कम से कम एक सामान जोड़ें",
   "cancelledOn": "{date} को रद्द",
-  "reasonLabel": "कारण: {reason}"
+  "reasonLabel": "कारण: {reason}",
+  "shareBill": "शेयर करें",
+  "shareTitle": "बिल {number} शेयर करें",
+  "shareLanguage": "बिल की भाषा",
+  "shareMessageLabel": "संदेश",
+  "openWhatsApp": "WhatsApp खोलें",
+  "copyLink": "लिंक कॉपी करें",
+  "linkCopied": "लिंक कॉपी हो गया",
+  "shareFailed": "लिंक नहीं मिल सका। इंटरनेट जाँचें और फिर कोशिश करें।",
+  "closeDialog": "बंद करें"
 }

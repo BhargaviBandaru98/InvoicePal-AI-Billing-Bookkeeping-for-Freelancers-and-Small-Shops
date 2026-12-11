@@ -1,10 +1,13 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api.dart';
 import '../../core/session.dart';
+import '../../core/settings.dart' show languageName;
 import '../../domain/invoice_maths.dart' as maths;
 import '../../domain/numbers.dart';
 import '../../domain/units.dart';
@@ -657,17 +660,134 @@ class _DetailState extends ConsumerState<_Detail> {
             Text(l.cancelledOn(showDate(isoDate(at.toLocal()))), style: t.bodyMedium),
           if (invoice.cancelReason case final reason?) Text(l.reasonLabel(reason), style: t.bodyMedium),
         ],
-        if (invoice.status == InvoiceStatus.issued) ...[
+        if (invoice.status != InvoiceStatus.draft && invoice.status != InvoiceStatus.cancelled) ...[
           const SizedBox(height: Space.lg),
-          Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: _busy ? null : _cancel,
-              icon: const Icon(Icons.block),
-              label: Text(l.cancelBill),
-            ),
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: Space.sm,
+            runSpacing: Space.sm,
+            children: [
+              if (invoice.status == InvoiceStatus.issued)
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _cancel,
+                  icon: const Icon(Icons.block),
+                  label: Text(l.cancelBill),
+                ),
+              FilledButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => showDialog<void>(
+                        context: context,
+                        builder: (_) => _ShareDialog(invoice: invoice),
+                      ),
+                icon: const Icon(Icons.share),
+                label: Text(l.shareBill),
+              ),
+            ],
           ),
         ],
+      ],
+    );
+  }
+}
+
+/// Share (FR-2.8): pick the language, then open WhatsApp or copy the customer's link. The link is fetched
+/// when the dialog opens and when the language changes, so the WhatsApp button opens it straight from the
+/// tap (a browser blocks a new tab opened after waiting on the network).
+class _ShareDialog extends ConsumerStatefulWidget {
+  const _ShareDialog({required this.invoice});
+  final Invoice invoice;
+
+  @override
+  ConsumerState<_ShareDialog> createState() => _ShareDialogState();
+}
+
+class _ShareDialogState extends ConsumerState<_ShareDialog> {
+  late Language _language = widget.invoice.language ?? Language.en;
+  ShareLink? _link;
+  bool _failed = false;
+  int _asked = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final asked = ++_asked;
+    setState(() {
+      _link = null;
+      _failed = false;
+    });
+    try {
+      final link = await ref.read(invoiceApiProvider).share(widget.invoice.id, _language);
+      if (mounted && asked == _asked) setState(() => _link = link);
+    } catch (_) {
+      if (mounted && asked == _asked) setState(() => _failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final t = Theme.of(context).textTheme;
+    final link = _link;
+    return AlertDialog(
+      title: Text(l.shareTitle(widget.invoice.number ?? '')),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.shareLanguage, style: t.titleSmall),
+            const SizedBox(height: Space.sm),
+            Wrap(
+              spacing: Space.sm,
+              children: [
+                for (final language in [Language.en, Language.hi, Language.te])
+                  ChoiceChip(
+                    label: Text(languageName(Locale(language.name))),
+                    selected: _language == language,
+                    onSelected: (_) {
+                      if (_language == language) return;
+                      _language = language;
+                      _load();
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: Space.md),
+            Text(l.shareMessageLabel, style: t.titleSmall),
+            const SizedBox(height: Space.sm),
+            if (link != null)
+              SelectableText(link.message, style: t.bodyMedium)
+            else if (_failed)
+              Text(l.shareFailed, style: t.bodyMedium)
+            else
+              const LinearProgressIndicator(),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.closeDialog)),
+        if (_failed) TextButton(onPressed: _load, child: Text(l.tryAgain)),
+        TextButton.icon(
+          onPressed: link == null
+              ? null
+              : () async {
+                  await Clipboard.setData(ClipboardData(text: link.url));
+                  if (context.mounted) showToast(context, l.linkCopied);
+                },
+          icon: const Icon(Icons.link),
+          label: Text(l.copyLink),
+        ),
+        FilledButton.icon(
+          onPressed: link == null ? null : () => launchUrl(Uri.parse(link.whatsappUrl)),
+          icon: const Icon(Icons.chat),
+          label: Text(l.openWhatsApp),
+        ),
       ],
     );
   }

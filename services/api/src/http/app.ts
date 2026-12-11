@@ -3,11 +3,14 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../logger.js';
 import type { InvoiceStore } from '../data/invoices.js';
+import type { FileStore } from '../files/store.js';
+import type { PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
 import { sendError } from './errors.js';
 import { invoiceRoutes } from './invoices.js';
 import { masterRoutes } from './masters.js';
+import { hideLinkToken, publicRoutes } from './public.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
 
@@ -21,6 +24,11 @@ export type AppDeps = {
   masters: MasterStore;
   /** Invoices (F2). */
   invoices: InvoiceStore;
+  /** Invoice PDFs: the queue that makes them and where they are kept (D14). */
+  pdfQueue: PdfQueue;
+  files: FileStore;
+  /** Address customer links start with, without a trailing slash. */
+  publicBaseUrl: string;
   /** The clock; tests pin it to a date. */
   now?: () => Date;
   /** Browser origins allowed to call the API (the Flutter web app). */
@@ -64,6 +72,18 @@ export function createApp(deps: AppDeps): Express {
         return id;
       },
       autoLogging: { ignore: (req) => req.url === '/v1/health' },
+      // A customer link's token opens the bill, so it never reaches the logs: not in the address, and not in
+      // the Referer a browser sends when the bill page loads its fonts.
+      serializers: {
+        req: (req: { url: string; headers?: Record<string, unknown> }) => {
+          const referer = req.headers?.referer;
+          return {
+            ...req,
+            url: hideLinkToken(req.url),
+            ...(typeof referer === 'string' ? { headers: { ...req.headers, referer: hideLinkToken(referer) } } : {}),
+          };
+        },
+      },
     }),
   );
   // CORS for the Flutter web app: only listed origins, and only what the app needs.
@@ -111,9 +131,26 @@ export function createApp(deps: AppDeps): Express {
 
   v1.use(accountRoutes(deps.accounts));
   v1.use(masterRoutes({ ...deps.accounts, masters: deps.masters }));
-  v1.use(invoiceRoutes({ ...deps.accounts, masters: deps.masters, invoices: deps.invoices, ...(deps.now ? { now: deps.now } : {}) }));
+  v1.use(
+    invoiceRoutes({
+      ...deps.accounts,
+      masters: deps.masters,
+      invoices: deps.invoices,
+      pdfQueue: deps.pdfQueue,
+      publicBaseUrl: deps.publicBaseUrl,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
 
   app.use('/v1', v1);
+  app.use(
+    publicRoutes({
+      invoices: deps.invoices,
+      files: deps.files,
+      pdfQueue: deps.pdfQueue,
+      rateLimit: deps.accounts.rateLimit,
+    }),
+  );
 
   app.use((req, res) => {
     sendError(res, 404, 'not_found', `No route for ${req.method} ${req.path}`, req.id);

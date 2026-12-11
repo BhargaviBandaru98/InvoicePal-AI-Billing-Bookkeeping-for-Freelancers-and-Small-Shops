@@ -66,6 +66,7 @@ const issueFields = (d: DraftFields, financialYear = '2026-27'): IssueFields => 
     gstin: null,
   },
   prefix: 'INV',
+  language: 'te',
 });
 
 describe('MongoDB invoice store', () => {
@@ -161,5 +162,29 @@ describe('MongoDB invoice store', () => {
     expect((await store.list(shopA, { q: '2026-27/0001', limit: 50, offset: 0 })).data).toHaveLength(1);
     expect((await store.list(shopA, { q: '.*', limit: 50, offset: 0 })).data).toHaveLength(0);
     expect((await store.list(shopA, { status: 'cancelled', limit: 50, offset: 0 })).data).toHaveLength(1);
+  });
+  it('keeps one link token per bill, finds the bill by it, and records PDFs per status', async () => {
+    const { invoice } = await store.createDraft(shopA, key(), draft());
+    expect(await store.share(shopA, invoice.id)).toBeNull(); // a draft has no link
+    const issued = await store.issue(shopA, invoice.id, issueFields(draft()), at);
+    expect(issued?.language).toBe('te');
+    const first = await store.share(shopA, invoice.id);
+    expect(first?.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect((await store.share(shopA, invoice.id))?.token).toBe(first?.token);
+    expect(await store.share(shopB, invoice.id)).toBeNull();
+
+    const found = await store.findByShareToken(first?.token ?? '');
+    expect(found).toMatchObject({ businessId: shopA, invoice: { id: invoice.id } });
+    expect(await store.findByShareToken('x'.repeat(32))).toBeNull();
+
+    expect(await store.setPdf(shopA, invoice.id, 'issued', 'te', 'k1')).toBe(true);
+    expect(await store.setPdf(shopB, invoice.id, 'issued', 'te', 'k1')).toBe(false);
+    expect((await store.share(shopA, invoice.id))?.pdfs).toEqual({ en: null, hi: null, te: 'k1' });
+
+    await store.cancel(shopA, invoice.id, null, at);
+    expect(await store.setPdf(shopA, invoice.id, 'issued', 'en', 'k2')).toBe(false);
+    expect((await store.share(shopA, invoice.id))?.pdfs).toEqual({ en: null, hi: null, te: null });
+    // The link still opens the cancelled bill.
+    expect((await store.findByShareToken(first?.token ?? ''))?.invoice.status).toBe('cancelled');
   });
 });

@@ -48,9 +48,37 @@ _Last updated: 2026-12-11_
   with `sale` and `cancel` movements. Checked at 800 px (English, dark) and 375 px (Telugu, dark). The
   test bill stays in the dev database as cancelled.
 
+### Done in Phase 2 (branch `phase-2/invoice-pdf-share`, FR-2.2, FR-2.7, FR-2.8)
+- Decision D14: one HTML template for the customer page and the PDF; the bill's language copied on Issue
+  (customer's, or the shop's bill language for a walk-in sale) and changeable when sharing; Noto fonts
+  from `@fontsource`, self-hosted; PDF made by the worker with `puppeteer-core` and an installed Chrome;
+  Cloudflare R2 with a local folder until keys are set; `/i/{token}` link that always works and shows a
+  cancelled bill as cancelled. `docs/gst-invoice-fields.md`: Rule 46 and Rule 49 fields, where each comes
+  from, and the points for the CA.
+- Rule 46(e): Issue refuses a tax invoice of ₹50,000 or more taxable value to a buyer without a GSTIN
+  unless the customer has an address (pure check in `src/domain/invoice.ts`).
+- Contract: `POST /invoices/{id}/share`, `Invoice.language`, public `/i/{token}`, `/i/{token}/pdf` and
+  `/assets/{file}` with their own server (not under `/v1`); the contract test calls them there.
+- API: `src/render/` (template, strings in three languages, Indian formats, state and unit names taken
+  from the app's files with a test that they match), `src/files/store.ts` (R2 or local folder),
+  `pdf` queue, worker job, public routes (no scripts, noindex, no referrer, rate limit, 202 page while the
+  PDF is made), link token in no log line. Config: `PUBLIC_BASE_URL`, `CHROME_PATH`, `CHROME_NO_SANDBOX`,
+  `R2_*`, `FILES_DIR`; production refuses to start without R2 and `PUBLIC_BASE_URL`. Docker image installs
+  Chromium.
+- App: Share on an issued, part-paid or paid bill: language chips (bill's language first), the message,
+  Open WhatsApp and Copy link.
+- Tests: API 151 unit tests (template, formats, names, fonts, share, public pages, PDF job, env, logs)
+  plus a store integration test for the link token and PDF records (CI); Flutter 71 tests (share dialog,
+  failure and retry, 360 px Telugu).
+- Run end to end on 2026-12-11 against Atlas with the Auth emulator, the worker using local Chrome and the
+  local folder: bill for Ravi Kumar (prefers Hindi) issued as `INV/2026-27/0001` in Hindi; the worker made
+  the Hindi PDF; Share showed the Hindi message, `wa.me/91…` to his number; shared in Telugu → Telugu page
+  and PDF; Cancel → the same link shows the Cancelled banner with ₹0.00 due and a PDF with the stamp. The
+  test shop "Share Test Kirana" and its cancelled bill stay in the dev database.
+
 ### Next in Phase 2
-- Next branch: invoice PDF in three languages and the WhatsApp share link (FR-2.2, FR-2.7, FR-2.8),
-  stacked on this one; then payments. `docs/gst-invoice-fields.md` with the CA review of D7 and D13.
+- R2: the owner creates the bucket and keys and adds the four `R2_` lines to `.env`; then one run with R2.
+- Next branch: payments (part-paid and paid, amount due on the page), stacked on this one.
 
 ### Known issues (Phase 2)
 - `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.
@@ -58,6 +86,12 @@ _Last updated: 2026-12-11_
 - New Hindi and Telugu strings need the native-speaker review.
 - Integration tests for the masters and bills run only in CI (no Docker here).
 - CA to confirm the D13 rounding, discount before tax, walk-in bills without a name, and D7.
+- CA to confirm the field checklist in `docs/gst-invoice-fields.md` (billing address as delivery address,
+  the computer-generated line, composition wording, HSN digits).
+- PDFs are kept in the local folder until R2 is set up; the R2 code path has not run yet.
+- The Docker image's Chromium is only built in CI, not run (no Docker here).
+- R2 has no India-only region; stored PDFs may sit outside India (D14 notes this against D8).
+- When payments arrive, a paid bill's PDF must be made again so the amount due is right.
 - Bills: no draft delete, no one-off line without an item, no "add customer" from the bill picker, and
   no audit log yet. The bills list shows issued bills past due as Overdue only by the device's date.
 

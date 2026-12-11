@@ -4,11 +4,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, testGstin, validSetup, memoryMasters, memoryInvoices } from '../fakes.js';
+import { fakeAccounts, testGstin, validSetup, memoryMasters, memoryInvoices, pdfDeps } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const newApp = (overrides: Parameters<typeof fakeAccounts>[0] = {}) =>
-  createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(overrides), masters: memoryMasters(), invoices: memoryInvoices(), corsOrigins: ['http://localhost:8090'] });
+  createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(overrides), masters: memoryMasters(), invoices: memoryInvoices(), ...pdfDeps(), corsOrigins: ['http://localhost:8090'] });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
 
 describe('sign-in', () => {

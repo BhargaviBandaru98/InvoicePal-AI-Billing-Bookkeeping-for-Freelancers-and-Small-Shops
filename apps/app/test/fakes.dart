@@ -220,6 +220,7 @@ class FakeInvoiceApi implements InvoiceApi {
   InvoiceDraft? lastDraft;
   String? lastKey;
   String? lastCancelReason;
+  final shareLanguages = <Language?>[];
   ApiError? failWith;
   int _next = 1;
   int _number = 1;
@@ -318,6 +319,7 @@ class FakeInvoiceApi implements InvoiceApi {
       ..totals.roundOffPaise = t.roundOffPaise
       ..totals.totalPaise = t.totalPaise
       ..notes = d.notes
+      ..language = from?.language
       ..createdAt = from?.createdAt ?? DateTime.utc(2026, 12, 11)
       ..issuedAt = from?.issuedAt
       ..cancelledAt = from?.cancelledAt
@@ -379,6 +381,7 @@ class FakeInvoiceApi implements InvoiceApi {
           ..seller.stateCode = business.stateCode
           ..seller.gstType = business.gstType
           ..seller.gstin = business.gstin
+          ..language = masters?.customers.where((c) => c.id == old.customerId).firstOrNull?.language ?? business.language
           ..issuedAt = DateTime.utc(2026, 12, 11, 5));
         _put(invoice);
         return invoice;
@@ -395,5 +398,27 @@ class FakeInvoiceApi implements InvoiceApi {
           ..cancelReason = reason);
         _put(invoice);
         return invoice;
+      });
+
+  /// Messages as the API words them, enough to tell the languages apart.
+  @override
+  Future<ShareLink> share(String id, Language? language) => _answer(() {
+        shareLanguages.add(language);
+        final bill = _find(id);
+        if (bill.status == InvoiceStatus.draft || bill.status == InvoiceStatus.cancelled) {
+          throw const ApiError('invalid_state');
+        }
+        final lang = language ?? bill.language ?? Language.en;
+        final url = 'https://bills.test/i/${'t' * 32}${lang == bill.language ? '' : '?lang=${lang.name}'}';
+        final message = switch (lang) {
+          Language.hi => '${business.name}: बिल ${bill.number} $url',
+          Language.te => '${business.name}: బిల్ ${bill.number} $url',
+          _ => '${business.name}: bill ${bill.number} $url',
+        };
+        return ShareLink((b) => b
+          ..url = url
+          ..language = lang
+          ..message = message
+          ..whatsappUrl = 'https://wa.me/?text=${Uri.encodeComponent(message)}');
       });
 }

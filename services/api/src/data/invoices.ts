@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import mongoose, { Schema, Types } from 'mongoose';
 import { GST_TYPES, STATE_CODES, type GstType, type StateCode } from '../domain/gst.js';
 import { invoiceNumber, type DocType, type Discount, type LineAmounts, type Totals } from '../domain/invoice.js';
-import type { Address } from './accounts.js';
+import { LANGUAGES, type Address, type Language } from './accounts.js';
 import { escapeRegex, UNITS, type Page, type Unit } from './masters.js';
 
 export const INVOICE_STATUSES = ['draft', 'issued', 'partially_paid', 'paid', 'cancelled'] as const;
@@ -53,6 +54,8 @@ export type IssueFields = DraftFields & {
   financialYear: string;
   seller: PartySeller;
   prefix: string;
+  /** The customer's page and PDF language (D14). */
+  language: Language;
 };
 
 export type InvoiceRecord = Omit<DraftFields, 'docType'> & {
@@ -63,11 +66,31 @@ export type InvoiceRecord = Omit<DraftFields, 'docType'> & {
   financialYear: string | null;
   invoiceDate: string | null;
   seller: PartySeller | null;
+  /** Copied on Issue; null on a draft. */
+  language: Language | null;
   createdAt: Date;
   issuedAt: Date | null;
   cancelledAt: Date | null;
   cancelReason: string | null;
 };
+
+/** Storage keys of the PDFs made so far, by language. */
+export type PdfKeys = Record<Language, string | null>;
+
+/** What sharing needs: the link token and the PDFs already made. */
+export type ShareInfo = { token: string; pdfs: PdfKeys };
+
+/** A bill found by its link token, with the business it belongs to (D14). */
+export type PublicInvoice = { businessId: string; invoice: InvoiceRecord; pdfs: PdfKeys };
+
+/** 32 random URL-safe characters (192 bits). */
+export const newShareToken = (): string => randomBytes(24).toString('base64url');
+
+/** Where a PDF is stored; the status is part of the key, so a cancelled bill's PDF is a new file. */
+export const pdfKey = (businessId: string, id: string, status: InvoiceStatus, language: Language): string =>
+  `invoices/${businessId}/${id}/${status}-${language}.pdf`;
+
+const NO_PDFS: PdfKeys = { en: null, hi: null, te: null };
 
 export type InvoiceListQuery = {
   status?: InvoiceStatus | undefined;
@@ -94,6 +117,15 @@ export interface InvoiceStore {
   issue(businessId: string, id: string, fields: IssueFields, now: Date): Promise<InvoiceRecord | null>;
   /** Cancels an issued invoice (its number is kept) and puts back the stock it took, in one transaction. */
   cancel(businessId: string, id: string, reason: string | null, now: Date): Promise<InvoiceRecord | null>;
+  /** The link token (made now for a bill issued before links existed) and PDFs; null for a draft. */
+  share(businessId: string, id: string): Promise<ShareInfo | null>;
+  /**
+   * The one lookup not started from a signed-in business: the customer's link. Everything after it is
+   * scoped by the business ID it returns.
+   */
+  findByShareToken(token: string): Promise<PublicInvoice | null>;
+  /** Records a PDF made for the bill in `status`; false (nothing saved) if the bill's status changed since. */
+  setPdf(businessId: string, id: string, status: InvoiceStatus, language: Language, key: string): Promise<boolean>;
 }
 
 type LineDoc = Omit<InvoiceLine, 'itemId'> & { itemId: Types.ObjectId | null };
@@ -102,6 +134,8 @@ type InvoiceDoc = Omit<InvoiceRecord, 'id' | 'customerId' | 'lines'> & {
   customerId: Types.ObjectId | null;
   lines: LineDoc[];
   idempotencyKey: string;
+  shareToken: string | null;
+  pdfs: PdfKeys;
 };
 type CounterDoc = {
   businessId: Types.ObjectId;
@@ -215,7 +249,14 @@ const invoiceSchema = new Schema<InvoiceDoc>(
       totalPaise: amount,
     },
     notes: { type: String, default: null },
+    language: { type: String, enum: LANGUAGES, default: null },
     idempotencyKey: { type: String, required: true },
+    shareToken: { type: String, default: null },
+    pdfs: {
+      en: { type: String, default: null },
+      hi: { type: String, default: null },
+      te: { type: String, default: null },
+    },
     issuedAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
     cancelReason: { type: String, default: null },
@@ -230,6 +271,9 @@ invoiceSchema.index(
   { businessId: 1, number: 1 },
   { unique: true, partialFilterExpression: { number: { $type: 'string' } } },
 );
+
+// The customer's link finds one bill.
+invoiceSchema.index({ shareToken: 1 }, { unique: true, partialFilterExpression: { shareToken: { $type: 'string' } } });
 
 const counterSchema = new Schema<CounterDoc>({
   businessId: { type: Schema.Types.ObjectId, ref: 'Business', required: true },
@@ -333,10 +377,17 @@ const toInvoice = (doc: InvoiceDoc & { _id: Types.ObjectId; createdAt?: Date }):
     totalPaise: doc.totals.totalPaise,
   },
   notes: doc.notes,
+  language: doc.language ?? null,
   createdAt: doc.createdAt ?? new Date(0),
   issuedAt: doc.issuedAt,
   cancelledAt: doc.cancelledAt,
   cancelReason: doc.cancelReason,
+});
+
+const toPdfs = (pdfs: Partial<PdfKeys> | null | undefined): PdfKeys => ({
+  en: pdfs?.en ?? null,
+  hi: pdfs?.hi ?? null,
+  te: pdfs?.te ?? null,
 });
 
 const toDoc = (fields: DraftFields) => ({
@@ -406,7 +457,10 @@ export function createMongoInvoiceStore(): InvoiceStore {
           financialYear: null,
           invoiceDate: null,
           seller: null,
+          language: null,
           idempotencyKey,
+          shareToken: null,
+          pdfs: NO_PDFS,
           issuedAt: null,
           cancelledAt: null,
           cancelReason: null,
@@ -463,6 +517,9 @@ export function createMongoInvoiceStore(): InvoiceStore {
                   financialYear: fields.financialYear,
                   invoiceDate: fields.invoiceDate,
                   seller: fields.seller,
+                  language: fields.language,
+                  shareToken: newShareToken(),
+                  pdfs: NO_PDFS,
                   issuedAt: now,
                 },
               },
@@ -517,6 +574,8 @@ export function createMongoInvoiceStore(): InvoiceStore {
                 status: 'cancelled',
                 cancelledAt: now,
                 cancelReason: reason,
+                // The issued PDFs no longer match; the next ones carry the Cancelled stamp.
+                pdfs: NO_PDFS,
               },
             },
             { returnDocument: 'after', lean: true, session },
@@ -551,6 +610,32 @@ export function createMongoInvoiceStore(): InvoiceStore {
         if (err instanceof WrongState) return null;
         throw err;
       }
+    },
+
+    async share(businessId, id) {
+      const filter = { ...scoped(businessId, id), status: { $ne: 'draft' as const } };
+      let doc = await Invoices.findOne(filter).lean();
+      if (!doc) return null;
+      if (!doc.shareToken) {
+        // Only one of two racing calls sets it; both then read the same token.
+        await Invoices.updateOne({ ...filter, shareToken: null }, { $set: { shareToken: newShareToken() } });
+        doc = await Invoices.findOne(filter).lean();
+        if (!doc?.shareToken) return null;
+      }
+      return { token: doc.shareToken, pdfs: toPdfs(doc.pdfs) };
+    },
+
+    async findByShareToken(token) {
+      const doc = await Invoices.findOne({ shareToken: token, status: { $ne: 'draft' as const } }).lean();
+      return doc ? { businessId: doc.businessId.toString(), invoice: toInvoice(doc), pdfs: toPdfs(doc.pdfs) } : null;
+    },
+
+    async setPdf(businessId, id, status, language, key) {
+      const result = await Invoices.updateOne(
+        { ...scoped(businessId, id), status },
+        { $set: { [`pdfs.${language}`]: key } },
+      );
+      return result.matchedCount === 1;
     },
   };
 }

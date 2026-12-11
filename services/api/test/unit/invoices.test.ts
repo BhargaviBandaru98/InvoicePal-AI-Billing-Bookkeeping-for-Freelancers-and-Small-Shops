@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryInvoices, memoryMasters, testGstin, validSetup } from '../fakes.js';
+import { fakeAccounts, memoryInvoices, pdfDeps, memoryMasters, testGstin, validSetup } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
@@ -22,7 +22,7 @@ beforeEach(async () => {
     checks: [],
     accounts: fakeAccounts(),
     masters,
-    invoices: memoryInvoices(masters),
+    invoices: memoryInvoices(masters), ...pdfDeps(),
     now: () => now,
   });
   // Owner "a": regular GST business in Telangana (36), prefix INV.

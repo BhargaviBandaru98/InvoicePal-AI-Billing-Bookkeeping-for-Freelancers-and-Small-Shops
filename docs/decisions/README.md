@@ -18,3 +18,4 @@ changes only by editing both, with the new reason and the date.
 | [D11](D11-business-setup.md) | Business setup details | Decided 2026-12-10 |
 | [D12](D12-customer-item-masters.md) | Customer and item masters | Decided 2026-12-11 |
 | [D13](D13-manual-invoice.md) | Manual invoice: maths, numbering, draft, issue, cancel | Decided 2026-12-11; CA to confirm rounding and walk-in |
+| [D14](D14-invoice-pdf-share.md) | Invoice PDF, customer page and WhatsApp share | Decided 2026-12-11; CA to confirm the field checklist |

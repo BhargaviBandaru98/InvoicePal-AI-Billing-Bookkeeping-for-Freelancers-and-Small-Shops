@@ -1,7 +1,9 @@
 // In-memory stand-ins for Firebase and MongoDB, for fast unit tests of the HTTP layer.
 import type { Identity, TokenVerifier } from '../src/auth/verifier.js';
 import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
-import type { InvoiceRecord, InvoiceStore } from '../src/data/invoices.js';
+import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
+import type { FileStore } from '../src/files/store.js';
+import type { PdfJobData, PdfQueue } from '../src/queue/queues.js';
 import type { CustomerRecord, ItemRecord, ListQuery, MasterStore, Page } from '../src/data/masters.js';
 import { invoiceNumber } from '../src/domain/invoice.js';
 import type { AccountDeps } from '../src/http/accounts.js';
@@ -176,7 +178,8 @@ export function memoryMasters(): MemoryMasters {
 export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
   movements: { invoiceId: string; itemId: string; qtyChange: number }[];
 } {
-  const rows: (InvoiceRecord & { businessId: string; key: string })[] = [];
+  type Row = InvoiceRecord & { businessId: string; key: string; shareToken: string | null; pdfs: PdfKeys };
+  const rows: Row[] = [];
   const counters = new Map<string, number>();
   const movements: {
     businessId: string;
@@ -187,7 +190,8 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
   }[] = [];
   let next = 1;
   const newId = () => `f${(next++).toString(16).padStart(23, '0')}`;
-  const strip = ({ businessId, key, ...rest }: (typeof rows)[number]): InvoiceRecord => structuredClone(rest);
+  const strip = ({ businessId, key, shareToken, pdfs, ...rest }: Row): InvoiceRecord => structuredClone(rest);
+  const noPdfs = (): PdfKeys => ({ en: null, hi: null, te: null });
   const find = (businessId: string, id: string) => rows.find((r) => r.businessId === businessId && r.id === id);
   return {
     movements,
@@ -222,6 +226,9 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
         financialYear: null,
         invoiceDate: null,
         seller: null,
+        language: null,
+        shareToken: null,
+        pdfs: noPdfs(),
         createdAt: new Date(),
         issuedAt: null,
         cancelledAt: null,
@@ -246,6 +253,8 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
       Object.assign(found, structuredClone(rest), {
         status: 'issued',
         number: invoiceNumber(prefix, fields.financialYear, seq),
+        shareToken: newShareToken(),
+        pdfs: noPdfs(),
         issuedAt: now,
       });
       for (const line of found.lines) {
@@ -268,6 +277,7 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
         status: 'cancelled',
         cancelledAt: now,
         cancelReason: reason,
+        pdfs: noPdfs(),
       });
       for (const sale of movements.filter(
         (m) => m.businessId === businessId && m.invoiceId === id && m.reason === 'sale',
@@ -281,5 +291,53 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
       }
       return strip(found);
     },
+    async share(businessId, id) {
+      const found = find(businessId, id);
+      if (!found || found.status === 'draft') return null;
+      found.shareToken ??= newShareToken();
+      return { token: found.shareToken, pdfs: { ...found.pdfs } };
+    },
+    async findByShareToken(token) {
+      const found = rows.find((r) => r.shareToken === token && r.status !== 'draft');
+      return found ? { businessId: found.businessId, invoice: strip(found), pdfs: { ...found.pdfs } } : null;
+    },
+    async setPdf(businessId, id, status, language, key) {
+      const found = find(businessId, id);
+      if (!found || found.status !== status) return false;
+      found.pdfs[language] = key;
+      return true;
+    },
   };
 }
+
+/** PDF requests in memory, in the order they were asked for. */
+export function memoryPdfQueue(): PdfQueue & { requests: (PdfJobData & { status: string })[] } {
+  const requests: (PdfJobData & { status: string })[] = [];
+  return {
+    requests,
+    async request(job) {
+      requests.push(job);
+    },
+  };
+}
+
+/** Files in memory. */
+export function memoryFiles(): FileStore & { files: Map<string, Uint8Array> } {
+  const files = new Map<string, Uint8Array>();
+  return {
+    files,
+    async put(key, body) {
+      files.set(key, body);
+    },
+    async get(key) {
+      return files.get(key) ?? null;
+    },
+  };
+}
+
+/** The PDF queue, file store and link address every test app needs. */
+export const pdfDeps = () => ({
+  pdfQueue: memoryPdfQueue(),
+  files: memoryFiles(),
+  publicBaseUrl: 'https://bills.test',
+});

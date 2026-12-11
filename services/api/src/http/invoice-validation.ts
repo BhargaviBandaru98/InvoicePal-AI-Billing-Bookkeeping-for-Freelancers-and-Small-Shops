@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LANGUAGES } from '../data/accounts.js';
 import { INVOICE_STATUSES } from '../data/invoices.js';
 import { UNITS } from '../data/masters.js';
 import { MAX_LINES } from '../domain/invoice.js';
@@ -58,6 +59,9 @@ export const draftSchema = z.strictObject({
 export type DraftInput = z.infer<typeof draftSchema>;
 
 export const cancelSchema = z.strictObject({ reason: optionalText(200) });
+
+/** null: the bill's own language. */
+export const shareSchema = z.strictObject({ language: z.enum(LANGUAGES).nullable() });
 
 export const idempotencyKeySchema = z
   .string()
