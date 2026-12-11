@@ -1,7 +1,7 @@
 import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { LANGUAGES } from '../data/accounts.js';
-import type { InvoiceStore } from '../data/invoices.js';
+import { pdfStateName, type InvoiceStore } from '../data/invoices.js';
 import type { FileStore } from '../files/store.js';
 import type { PdfQueue } from '../queue/queues.js';
 import { fontBytes } from '../render/fonts.js';
@@ -106,7 +106,7 @@ export function publicRoutes(deps: PublicDeps): Router {
     await deps.pdfQueue.request({
       businessId: bill.businessId,
       invoiceId: bill.invoice.id,
-      status: bill.invoice.status,
+      state: pdfStateName(bill.invoice),
       language: bill.lang,
     });
     res

@@ -947,5 +947,239 @@
   "closeDialog": "Close",
   "@closeDialog": {
     "description": "Closes a dialog"
+  },
+  "recordPayment": "Record payment",
+  "@recordPayment": {
+    "description": "Button and dialog title to record money received"
+  },
+  "amountLabel": "Amount (₹)",
+  "@amountLabel": {
+    "description": "Money field label"
+  },
+  "entryDate": "Date",
+  "@entryDate": {
+    "description": "Date of a payment or udhaar entry"
+  },
+  "modeCash": "Cash",
+  "@modeCash": {
+    "description": "Payment mode"
+  },
+  "modeUpi": "UPI",
+  "@modeUpi": {
+    "description": "Payment mode"
+  },
+  "modeBank": "Bank",
+  "@modeBank": {
+    "description": "Payment mode"
+  },
+  "modeOther": "Other",
+  "@modeOther": {
+    "description": "Payment mode"
+  },
+  "modeAdjustment": "Discount / write-off",
+  "@modeAdjustment": {
+    "description": "An adjustment: reduces what is owed, no money received"
+  },
+  "noteOptional": "Note (optional)",
+  "@noteOptional": {
+    "description": "Optional note field"
+  },
+  "paymentSaved": "Payment saved",
+  "@paymentSaved": {
+    "description": "Toast after recording a payment"
+  },
+  "amountTooMuch": "More than is left to pay on this bill",
+  "@amountTooMuch": {
+    "description": "Error under the amount field"
+  },
+  "amountNeeded": "Enter an amount above zero",
+  "@amountNeeded": {
+    "description": "Error under the amount field"
+  },
+  "paidSoFar": "Paid {amount}",
+  "@paidSoFar": {
+    "description": "Amount paid on a bill",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹100.00"
+      }
+    }
+  },
+  "leftToPay": "Left to pay {amount}",
+  "@leftToPay": {
+    "description": "Amount still due on a bill",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹136.00"
+      }
+    }
+  },
+  "paymentsHeading": "Payments",
+  "@paymentsHeading": {
+    "description": "Heading over the list of payments on a bill"
+  },
+  "voidEntry": "Void",
+  "@voidEntry": {
+    "description": "Button to void a payment or udhaar entry recorded by mistake"
+  },
+  "voidTitle": "Void this entry?",
+  "@voidTitle": {
+    "description": "Title of the void dialog"
+  },
+  "voidBody": "It stays in the ledger, crossed out, and no longer counts.",
+  "@voidBody": {
+    "description": "Explains voiding"
+  },
+  "voidReason": "Reason",
+  "@voidReason": {
+    "description": "Required reason for voiding"
+  },
+  "keepEntry": "Keep it",
+  "@keepEntry": {
+    "description": "Closes the void dialog without voiding"
+  },
+  "voidedToast": "Entry voided",
+  "@voidedToast": {
+    "description": "Toast after voiding"
+  },
+  "voidedReason": "Voided: {reason}",
+  "@voidedReason": {
+    "description": "Shown under a voided entry",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "Wrong amount"
+      }
+    }
+  },
+  "hasPaymentsError": "Void the payments on this bill first",
+  "@hasPaymentsError": {
+    "description": "Cancel refused because money is paid on the bill"
+  },
+  "addUdhaar": "Add udhaar",
+  "@addUdhaar": {
+    "description": "Button and dialog title: credit given without a bill"
+  },
+  "udhaarNote": "What was it for?",
+  "@udhaarNote": {
+    "description": "Required note on an udhaar entry"
+  },
+  "udhaarSaved": "Udhaar added",
+  "@udhaarSaved": {
+    "description": "Toast after adding udhaar"
+  },
+  "noteNeeded": "Write what it was for",
+  "@noteNeeded": {
+    "description": "Error when the udhaar note is empty"
+  },
+  "kindBill": "Bill {number}",
+  "@kindBill": {
+    "description": "Ledger row for a bill",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "kindUdhaar": "Udhaar",
+  "@kindUdhaar": {
+    "description": "Ledger row for credit given without a bill"
+  },
+  "kindPayment": "Payment",
+  "@kindPayment": {
+    "description": "Ledger row for money received"
+  },
+  "balanceDue": "Owes {amount}",
+  "@balanceDue": {
+    "description": "Customer balance when they owe money",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹436.00"
+      }
+    }
+  },
+  "balanceAdvance": "Advance {amount}",
+  "@balanceAdvance": {
+    "description": "Customer balance when they paid in advance",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹78.00"
+      }
+    }
+  },
+  "balanceClear": "Nothing due",
+  "@balanceClear": {
+    "description": "Customer balance of zero"
+  },
+  "unpaidSince": "Unpaid since {date}",
+  "@unpaidSince": {
+    "description": "Oldest unpaid date",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "11-12-2026"
+      }
+    }
+  },
+  "ledgerHeading": "Ledger",
+  "@ledgerHeading": {
+    "description": "Heading over the customer ledger"
+  },
+  "noLedgerEntries": "No bills or payments yet",
+  "@noLedgerEntries": {
+    "description": "Empty ledger"
+  },
+  "shareStatement": "Share statement",
+  "@shareStatement": {
+    "description": "Button: send what the customer owes on WhatsApp"
+  },
+  "statementTitle": "Statement for {name}",
+  "@statementTitle": {
+    "description": "Title of the statement dialog",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ravi Kumar"
+      }
+    }
+  },
+  "dashTodaySales": "Today's sales",
+  "@dashTodaySales": {
+    "description": "Dashboard figure"
+  },
+  "dashBillCount": "Bills: {count}",
+  "@dashBillCount": {
+    "description": "Number of bills under a dashboard figure",
+    "placeholders": {
+      "count": {
+        "type": "String",
+        "example": "3"
+      }
+    }
+  },
+  "dashMoneyDue": "Money due",
+  "@dashMoneyDue": {
+    "description": "Dashboard figure: left to pay on all bills and udhaar"
+  },
+  "dashOverdue": "Overdue",
+  "@dashOverdue": {
+    "description": "Dashboard figure: left to pay on bills past their due date"
+  },
+  "copyMessage": "Copy message",
+  "@copyMessage": {
+    "description": "Copies the statement message"
+  },
+  "messageCopied": "Message copied",
+  "@messageCopied": {
+    "description": "Toast after copying the statement message"
+  },
+  "reasonNeeded": "Write a reason",
+  "@reasonNeeded": {
+    "description": "Error when the void reason is empty"
   }
 }

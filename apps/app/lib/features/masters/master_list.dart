@@ -28,6 +28,7 @@ class MasterList<T> extends StatefulWidget {
     required this.onOpen,
     this.filters,
     this.savedToast = true,
+    this.reloadKey,
   });
 
   final String title;
@@ -48,6 +49,9 @@ class MasterList<T> extends StatefulWidget {
 
   /// Show "Saved" when a form returns true (bills show their own messages).
   final bool savedToast;
+
+  /// The list reloads when this changes, e.g. after money changes in another tab (balances, bill status).
+  final Object? reloadKey;
 
   @override
   State<MasterList<T>> createState() => _MasterListState<T>();
@@ -71,6 +75,12 @@ class _MasterListState<T> extends State<MasterList<T>> {
   void initState() {
     super.initState();
     _reload();
+  }
+
+  @override
+  void didUpdateWidget(MasterList<T> old) {
+    super.didUpdateWidget(old);
+    if (old.reloadKey != widget.reloadKey) _reload();
   }
 
   @override

@@ -2,6 +2,8 @@
 import type { Identity, TokenVerifier } from '../src/auth/verifier.js';
 import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
 import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
+import type { EntryKind, LedgerEntryRecord, LedgerStore, PaymentMode } from '../src/data/ledger.js';
+import { applyLedger, billStatus } from '../src/domain/ledger.js';
 import type { FileStore } from '../src/files/store.js';
 import type { PdfJobData, PdfQueue } from '../src/queue/queues.js';
 import type { CustomerRecord, ItemRecord, ListQuery, MasterStore, Page } from '../src/data/masters.js';
@@ -99,6 +101,7 @@ export const validSetup = () => ({
 /** Stock can be changed by the invoice fake, as Issue and Cancel do in MongoDB. */
 export type MemoryMasters = MasterStore & {
   changeStock(businessId: string, itemId: string, delta: number, onlyTracked: boolean): boolean;
+  setLedger(businessId: string, id: string, balancePaise: number, oldestUnpaidDate: string | null): boolean;
 };
 
 export function memoryMasters(): MemoryMasters {
@@ -137,7 +140,7 @@ export function memoryMasters(): MemoryMasters {
       return found ? strip(found) : null;
     },
     async createCustomer(businessId, fields) {
-      const customer = { ...fields, archived: false, id: newId() };
+      const customer = { ...fields, archived: false, id: newId(), balancePaise: 0, oldestUnpaidDate: null };
       customers.push({ ...customer, businessId });
       return customer;
     },
@@ -171,15 +174,28 @@ export function memoryMasters(): MemoryMasters {
       found.stockQty += delta;
       return true;
     },
+    setLedger(businessId, id, balancePaise, oldestUnpaidDate) {
+      const found = customers.find((c) => c.businessId === businessId && c.id === id);
+      if (!found) return false;
+      Object.assign(found, { balancePaise, oldestUnpaidDate });
+      return true;
+    },
   };
 }
 
-/** Invoices in memory, with the same rules as the MongoDB store: state checks, numbering, stock. */
-export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
+export type InvoiceRow = InvoiceRecord & { businessId: string; key: string; shareToken: string | null; pdfs: PdfKeys };
+export type MemoryInvoices = InvoiceStore & {
   movements: { invoiceId: string; itemId: string; qtyChange: number }[];
-} {
-  type Row = InvoiceRecord & { businessId: string; key: string; shareToken: string | null; pdfs: PdfKeys };
+  rows: InvoiceRow[];
+  /** Set by memoryLedger: applies a customer's ledger again after Issue or Cancel, as the MongoDB store does. */
+  hooks: { applyLedger?: (businessId: string, customerId: string) => void };
+};
+
+/** Invoices in memory, with the same rules as the MongoDB store: state checks, numbering, stock. */
+export function memoryInvoices(masters?: MemoryMasters): MemoryInvoices {
+  type Row = InvoiceRow;
   const rows: Row[] = [];
+  const hooks: MemoryInvoices['hooks'] = {};
   const counters = new Map<string, number>();
   const movements: {
     businessId: string;
@@ -195,6 +211,8 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
   const find = (businessId: string, id: string) => rows.find((r) => r.businessId === businessId && r.id === id);
   return {
     movements,
+    rows,
+    hooks,
     async list(businessId, query) {
       const q = query.q?.toLowerCase();
       const found = rows
@@ -229,6 +247,7 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
         language: null,
         shareToken: null,
         pdfs: noPdfs(),
+        paidPaise: 0,
         createdAt: new Date(),
         issuedAt: null,
         cancelledAt: null,
@@ -268,6 +287,7 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
           });
         }
       }
+      if (found.customerId) hooks.applyLedger?.(businessId, found.customerId);
       return strip(found);
     },
     async cancel(businessId, id, reason, now) {
@@ -289,6 +309,7 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
           reason: 'cancel',
         });
       }
+      if (found.customerId) hooks.applyLedger?.(businessId, found.customerId);
       return strip(found);
     },
     async share(businessId, id) {
@@ -301,9 +322,9 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
       const found = rows.find((r) => r.shareToken === token && r.status !== 'draft');
       return found ? { businessId: found.businessId, invoice: strip(found), pdfs: { ...found.pdfs } } : null;
     },
-    async setPdf(businessId, id, status, language, key) {
+    async setPdf(businessId, id, state, language, key) {
       const found = find(businessId, id);
-      if (!found || found.status !== status) return false;
+      if (!found || found.status !== state.status || found.paidPaise !== state.paidPaise) return false;
       found.pdfs[language] = key;
       return true;
     },
@@ -311,8 +332,8 @@ export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
 }
 
 /** PDF requests in memory, in the order they were asked for. */
-export function memoryPdfQueue(): PdfQueue & { requests: (PdfJobData & { status: string })[] } {
-  const requests: (PdfJobData & { status: string })[] = [];
+export function memoryPdfQueue(): PdfQueue & { requests: (PdfJobData & { state: string })[] } {
+  const requests: (PdfJobData & { state: string })[] = [];
   return {
     requests,
     async request(job) {
@@ -341,3 +362,238 @@ export const pdfDeps = () => ({
   files: memoryFiles(),
   publicBaseUrl: 'https://bills.test',
 });
+
+type EntryRow = {
+  id: string;
+  businessId: string;
+  key: string;
+  customerId: string | null;
+  invoiceId: string | null;
+  invoiceNumber: string | null;
+  kind: EntryKind;
+  date: string;
+  amountPaise: number;
+  paidPaise: number;
+  mode: PaymentMode | null;
+  note: string | null;
+  voidReason: string | null;
+  voided: boolean;
+  createdAt: Date;
+};
+
+/** The ledger in memory, with the same rules as the MongoDB store (D15), wired to the invoice and customer fakes. */
+export function memoryLedger(
+  invoices: MemoryInvoices,
+  masters: MemoryMasters,
+  clock: () => Date = () => new Date(),
+): LedgerStore & { entries: EntryRow[] } {
+  const entries: EntryRow[] = [];
+  let next = 1;
+  let ticks = 0;
+  const newId = () => `e${(next++).toString(16).padStart(23, '0')}`;
+  const open = (r: InvoiceRow) => r.status === 'issued' || r.status === 'partially_paid' || r.status === 'paid';
+  const toRecord = (e: EntryRow): LedgerEntryRecord => ({
+    id: e.id,
+    kind: e.kind,
+    date: e.date,
+    amountPaise: e.amountPaise,
+    paidPaise: e.kind === 'udhaar' ? e.paidPaise : 0,
+    mode: e.mode,
+    note: e.note,
+    invoiceId: e.invoiceId,
+    invoiceNumber: e.invoiceNumber,
+    customerId: e.customerId,
+    voided: e.voided,
+    voidReason: e.voidReason,
+    createdAt: e.createdAt,
+  });
+  const billRecord = (r: InvoiceRow): LedgerEntryRecord => ({
+    id: r.id,
+    kind: 'bill',
+    date: r.invoiceDate ?? '',
+    amountPaise: r.totals.totalPaise,
+    paidPaise: r.paidPaise,
+    mode: null,
+    note: null,
+    invoiceId: r.id,
+    invoiceNumber: r.number,
+    customerId: r.customerId,
+    voided: r.status === 'cancelled',
+    voidReason: r.status === 'cancelled' ? r.cancelReason : null,
+    createdAt: r.issuedAt ?? new Date(0),
+  });
+  const debt = (e: LedgerEntryRecord) => ({
+    id: e.id,
+    date: e.date,
+    order: e.createdAt.getTime(),
+    amountPaise: e.amountPaise,
+  });
+  const credit = (e: LedgerEntryRecord) => ({ ...debt(e), invoiceId: e.invoiceId });
+
+  function apply(businessId: string, group: { customerId: string } | { walkInInvoiceId: string }) {
+    const bills = invoices.rows.filter(
+      (r) =>
+        r.businessId === businessId &&
+        open(r) &&
+        ('customerId' in group ? r.customerId === group.customerId : r.id === group.walkInInvoiceId && !r.customerId),
+    );
+    const live = entries.filter(
+      (e) =>
+        e.businessId === businessId &&
+        !e.voided &&
+        ('customerId' in group
+          ? e.customerId === group.customerId
+          : e.invoiceId === group.walkInInvoiceId && !e.customerId),
+    );
+    const applied = applyLedger(
+      [...bills.map(billRecord), ...live.filter((e) => e.kind === 'udhaar').map(toRecord)].map(debt),
+      live
+        .filter((e) => e.kind !== 'udhaar')
+        .map(toRecord)
+        .map(credit),
+    );
+    for (const bill of bills) {
+      const paid = applied.paid.get(bill.id) ?? 0;
+      const status = billStatus(bill.totals.totalPaise, paid);
+      if (paid === bill.paidPaise && status === bill.status) continue;
+      Object.assign(bill, { paidPaise: paid, status, pdfs: { en: null, hi: null, te: null } });
+    }
+    for (const e of live) if (e.kind === 'udhaar') e.paidPaise = applied.paid.get(e.id) ?? 0;
+    if ('customerId' in group) {
+      masters.setLedger(businessId, group.customerId, applied.balancePaise, applied.oldestUnpaidDate);
+    }
+  }
+  invoices.hooks.applyLedger = (businessId, customerId) => apply(businessId, { customerId });
+
+  const add = (row: Omit<EntryRow, 'id' | 'createdAt'>) => {
+    // createdAt orders entries of the same date, as MongoDB's timestamps do; ticks keep it unique.
+    const entry = { ...row, id: newId(), createdAt: new Date(clock().getTime() + ticks++) };
+    entries.push(entry);
+    return entry;
+  };
+  const earlier = (businessId: string, key: string) =>
+    entries.find((e) => e.businessId === businessId && e.key === key);
+
+  return {
+    entries,
+    async record(businessId, key, input) {
+      const first = earlier(businessId, key);
+      if (first) return { entry: toRecord(first), created: false };
+      let customerId = input.customerId;
+      let invoiceNumber: string | null = null;
+      if (input.invoiceId) {
+        const bill = invoices.rows.find((r) => r.businessId === businessId && r.id === input.invoiceId);
+        if (!bill) return { error: 'not_found' };
+        if (!open(bill)) return { error: 'wrong_state' };
+        if (input.amountPaise > bill.totals.totalPaise - bill.paidPaise) return { error: 'too_much' };
+        customerId = bill.customerId;
+        invoiceNumber = bill.number;
+      } else if (!customerId || !(await masters.getCustomer(businessId, customerId))) {
+        return { error: 'not_found' };
+      }
+      const entry = add({
+        businessId,
+        key,
+        customerId,
+        invoiceId: input.invoiceId,
+        invoiceNumber,
+        kind: input.kind,
+        date: input.date,
+        amountPaise: input.amountPaise,
+        paidPaise: 0,
+        mode: input.kind === 'payment' ? input.mode : null,
+        note: input.note,
+        voided: false,
+        voidReason: null,
+      });
+      apply(businessId, customerId ? { customerId } : { walkInInvoiceId: input.invoiceId ?? '' });
+      return { entry: toRecord(entry), created: true };
+    },
+    async addUdhaar(businessId, customerId, key, input) {
+      const first = earlier(businessId, key);
+      if (first) return { entry: toRecord(first), created: false };
+      if (!(await masters.getCustomer(businessId, customerId))) return { error: 'not_found' };
+      const entry = add({
+        businessId,
+        key,
+        customerId,
+        invoiceId: null,
+        invoiceNumber: null,
+        kind: 'udhaar',
+        date: input.date,
+        amountPaise: input.amountPaise,
+        paidPaise: 0,
+        mode: null,
+        note: input.note,
+        voided: false,
+        voidReason: null,
+      });
+      apply(businessId, { customerId });
+      return { entry: toRecord(entry), created: true };
+    },
+    async void(businessId, id, reason) {
+      const found = entries.find((e) => e.businessId === businessId && e.id === id);
+      if (!found) return { error: 'not_found' };
+      if (found.voided) return { error: 'already_voided' };
+      Object.assign(found, { voided: true, voidReason: reason });
+      apply(
+        businessId,
+        found.customerId ? { customerId: found.customerId } : { walkInInvoiceId: found.invoiceId ?? '' },
+      );
+      return toRecord(found);
+    },
+    async ledger(businessId, customerId) {
+      if (!(await masters.getCustomer(businessId, customerId))) return null;
+      const all = [
+        ...invoices.rows
+          .filter((r) => r.businessId === businessId && r.customerId === customerId && r.status !== 'draft')
+          .map(billRecord),
+        ...entries.filter((e) => e.businessId === businessId && e.customerId === customerId).map(toRecord),
+      ];
+      const live = all.filter((e) => !e.voided);
+      const applied = applyLedger(
+        live.filter((e) => e.kind === 'bill' || e.kind === 'udhaar').map(debt),
+        live.filter((e) => e.kind === 'payment' || e.kind === 'adjustment').map(credit),
+      );
+      all.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.getTime() - a.createdAt.getTime());
+      return {
+        customerId,
+        balancePaise: applied.balancePaise,
+        advancePaise: applied.advancePaise,
+        oldestUnpaidDate: applied.oldestUnpaidDate,
+        entries: all,
+      };
+    },
+    async invoiceEntries(businessId, invoiceId) {
+      if (!invoices.rows.some((r) => r.businessId === businessId && r.id === invoiceId)) return null;
+      return entries
+        .filter((e) => e.businessId === businessId && e.invoiceId === invoiceId)
+        .reverse()
+        .map(toRecord);
+    },
+    async dashboard(businessId, today) {
+      const mine = invoices.rows.filter((r) => r.businessId === businessId);
+      const unpaid = mine.filter((r) => r.status === 'issued' || r.status === 'partially_paid');
+      const left = (r: InvoiceRow) => r.totals.totalPaise - r.paidPaise;
+      const sales = mine.filter((r) => open(r) && r.invoiceDate === today);
+      const overdue = unpaid.filter((r) => r.dueDate < today);
+      const udhaar = entries.filter((e) => e.businessId === businessId && e.kind === 'udhaar' && !e.voided);
+      return {
+        todaySalesPaise: sales.reduce((sum, r) => sum + r.totals.totalPaise, 0),
+        todayBillCount: sales.length,
+        receivablePaise:
+          unpaid.reduce((sum, r) => sum + left(r), 0) + udhaar.reduce((sum, e) => sum + e.amountPaise - e.paidPaise, 0),
+        overduePaise: overdue.reduce((sum, r) => sum + left(r), 0),
+        overdueBillCount: overdue.length,
+      };
+    },
+  };
+}
+
+/** Customers, invoices and the ledger in memory, wired together as the MongoDB stores are. */
+export function memoryStores(clock?: () => Date) {
+  const masters = memoryMasters();
+  const invoices = memoryInvoices(masters);
+  const ledger = memoryLedger(invoices, masters, clock);
+  return { masters, invoices, ledger };
+}

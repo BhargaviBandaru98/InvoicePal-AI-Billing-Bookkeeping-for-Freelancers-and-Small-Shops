@@ -32,7 +32,9 @@ Customer ravi({bool archived = false}) => Customer((b) => b
   ..address.city = 'Hyderabad'
   ..address.pincode = '500001'
   ..language = Language.hi
-  ..archived = archived);
+  ..archived = archived
+  ..balancePaise = 0
+  ..oldestUnpaidDate = null);
 
 Item rice() => Item((b) => b
   ..id = 'a' * 24
@@ -98,8 +100,9 @@ void main() {
       final api = FakeMasterApi()..customers.add(ravi());
       await pumpApp(tester, size: desktop, saved: en, location: '/app/customers', masters: api);
       expect(find.text('Ravi'), findsOneWidget);
+      // A row opens the customer's ledger; the details are edited from there.
       await tapText(tester, 'Ravi');
-      expect(find.text('Edit customer'), findsOneWidget);
+      await tapText(tester, 'Edit customer');
       await tapText(tester, 'Archive');
 
       final sent = api.lastCustomerUpdate!;
@@ -107,6 +110,8 @@ void main() {
       expect(sent.whatsapp, '9876543210');
       expect(sent.address?.city, 'Hyderabad');
       expect(sent.language, Language.hi);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
       expect(find.text('Ravi'), findsNothing);
 
       await tapText(tester, 'Show archived');
@@ -118,6 +123,7 @@ void main() {
       final api = FakeMasterApi()..customers.add(ravi());
       await pumpApp(tester, size: desktop, saved: en, location: '/app/customers', masters: api);
       await tapText(tester, 'Ravi');
+      await tapText(tester, 'Edit customer');
       await enter(tester, 'WhatsApp number (optional)', '');
       for (final label in ['Address', 'City or town', 'PIN code']) {
         await enter(tester, label, '');

@@ -15,7 +15,8 @@ export type CustomerFields = {
   language: Language;
 };
 export type CustomerSave = CustomerFields & { archived: boolean };
-export type CustomerRecord = CustomerSave & { id: string };
+/** The ledger figures are written only by the ledger (D15), never by a customer save. */
+export type CustomerRecord = CustomerSave & { id: string; balancePaise: number; oldestUnpaidDate: string | null };
 
 /** Money is whole paise, quantities are thousandths of the unit, GST rate is hundredths of a percent. */
 export type ItemFields = {
@@ -52,7 +53,12 @@ export interface MasterStore {
   saveItem(businessId: string, id: string, fields: ItemSave): Promise<ItemRecord | null>;
 }
 
-type CustomerDoc = CustomerSave & { businessId: Types.ObjectId };
+type CustomerDoc = CustomerSave & {
+  businessId: Types.ObjectId;
+  balancePaise?: number;
+  oldestUnpaidDate?: string | null;
+  ledgerVersion?: number;
+};
 type ItemDoc = ItemSave & { businessId: Types.ObjectId; stockQty: number };
 
 const addressSchema = new Schema<Address>(
@@ -75,6 +81,10 @@ const customerSchema = new Schema<CustomerDoc>(
     address: { type: addressSchema, default: null },
     language: { type: String, enum: LANGUAGES, required: true },
     archived: { type: Boolean, required: true, default: false },
+    // Kept by the ledger (D15); ledgerVersion is written first in every ledger change to lock the customer.
+    balancePaise: { type: Number, default: 0 },
+    oldestUnpaidDate: { type: String, default: null },
+    ledgerVersion: { type: Number, default: 0 },
   },
   { timestamps: true },
 );
@@ -114,6 +124,8 @@ const toCustomer = (doc: CustomerDoc & { _id: Types.ObjectId }): CustomerRecord 
   address: toAddress(doc.address),
   language: doc.language,
   archived: doc.archived,
+  balancePaise: doc.balancePaise ?? 0,
+  oldestUnpaidDate: doc.oldestUnpaidDate ?? null,
 });
 
 const toItem = (doc: ItemDoc & { _id: Types.ObjectId }): ItemRecord => ({

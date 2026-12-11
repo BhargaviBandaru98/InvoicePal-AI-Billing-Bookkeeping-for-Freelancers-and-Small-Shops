@@ -76,9 +76,42 @@ _Last updated: 2026-12-11_
   and PDF; Cancel → the same link shows the Cancelled banner with ₹0.00 due and a PDF with the stamp. The
   test shop "Share Test Kirana" and its cancelled bill stay in the dev database.
 
+### Done in Phase 2 (branch `phase-2/payments-ledger`, FR-5.1 to FR-5.4)
+- Decision D15: a customer's ledger is debts (issued bills, udhaar) and credits (payments, discount /
+  write-off adjustments). A payment for a bill pays that bill; a general payment pays the oldest debts
+  first and the rest stays as advance. Bill status (due, part paid, paid) and the customer's balance come
+  from applying the whole ledger again after every change. Wrong entries are voided with a reason, never
+  deleted; a bill with payments cannot be cancelled until they are voided. Dates no later than today.
+  Statement: a WhatsApp message with the amount due, the oldest unpaid date and links to the unpaid bills.
+- Contract: `POST /payments`, `GET /invoices/{id}/payments`, `GET`/`POST /customers/{id}/ledger`,
+  `POST /ledger/{id}/void`, `POST /customers/{id}/statement`, `GET /dashboard`; `Invoice.paidPaise`,
+  `Customer.balancePaise` and `oldestUnpaidDate`; errors `has_payments` and `nothing_due`.
+- API: `applyLedger` and `billStatus` in `src/domain/ledger.ts` (pure); `ledgerEntries` data layer
+  (every query by `businessId`, `Idempotency-Key` unique per business). Each change runs in one
+  transaction that first bumps a `ledgerVersion` on the customer (or the walk-in bill), so two changes for
+  one customer at once cannot both win; Issue and Cancel apply the ledger too. The PDF key and job name
+  carry the status and paid amount, so a payment makes a new PDF; the page and PDF show "Amount paid"
+  and the amount due. Statement text in three languages.
+- App: on a bill, paid and left to pay, Record payment (amount starts at what is left; cash, UPI, bank,
+  other, or discount / write-off; date; note), its payments with Void. A customer row opens the ledger:
+  balance and unpaid-since date, Add udhaar, Share statement, Record payment, every entry with Void, bills
+  open from it; Edit customer moved there. Customers list shows each balance. Dashboard: today's sales
+  and bill count, money due, overdue, latest five bills. Bills list chips: All, Draft, Due, Part paid,
+  Paid, Cancelled. Screens left open in other tabs reload after any money change.
+- Tests: API 177 unit tests (ledger maths, payment routes, statement, dashboard, PDF state) plus a ledger
+  store integration test (CI: oldest first and advance, two payments at once, retried payment, void and
+  cancel, isolation, dashboard); Flutter 78 tests (payment, too much, void, udhaar, statement, dashboard,
+  a bill open in another tab, 360 px Telugu).
+- Run end to end on 2026-12-11 against Atlas with the Auth emulator and the worker: bill
+  `INV/2026-27/0002` for Ravi Kumar (₹61.00) issued; ₹20 UPI payment → Part paid, ₹41 left, the page
+  showed "Amount paid ₹20.00 / Amount due ₹41.00" and the worker made the `partially_paid-2000` PDF;
+  Hindi statement with the bill's link; void → bill Due again; ₹15 udhaar, then a general ₹70 → bill paid,
+  udhaar ₹9 paid, ₹6 owed; dashboard ₹61 sales, ₹76 due after voiding the ₹70. Fixes from the run: a bill
+  open in another tab showed old figures; a bill cancelled without a reason read "Voided:". The test bill
+  and ledger entries stay in the dev database.
+
 ### Next in Phase 2
 - R2: the owner creates the bucket and keys and adds the four `R2_` lines to `.env`; then one run with R2.
-- Next branch: payments (part-paid and paid, amount due on the page), stacked on this one.
 
 ### Known issues (Phase 2)
 - `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.
@@ -91,7 +124,9 @@ _Last updated: 2026-12-11_
 - PDFs are kept in the local folder until R2 is set up; the R2 code path has not run yet.
 - The Docker image's Chromium is only built in CI, not run (no Docker here).
 - R2 has no India-only region; stored PDFs may sit outside India (D14 notes this against D8).
-- When payments arrive, a paid bill's PDF must be made again so the amount due is right.
+- CA to confirm D15: a discount / write-off adjustment as the way to record a settlement discount.
+- Reminders (Phase 4) must stop once a bill is paid (D15 open point).
+- The statement message lists at most 10 unpaid bills; the rest are counted, not linked.
 - Bills: no draft delete, no one-off line without an item, no "add customer" from the bill picker, and
   no audit log yet. The bills list shows issued bills past due as Overdue only by the device's date.
 

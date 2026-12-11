@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryInvoices, pdfDeps, memoryMasters, testGstin, validSetup } from '../fakes.js';
+import { fakeAccounts, memoryStores, pdfDeps, testGstin, validSetup } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
@@ -15,14 +15,13 @@ const key = () => `test-key-${String(++keys).padStart(8, '0')}`;
 
 beforeEach(async () => {
   now = new Date('2026-12-11T05:00:00Z'); // 10:30 in India
-  const masters = memoryMasters();
   app = createApp({
     logger,
     version: 'test',
     checks: [],
     accounts: fakeAccounts(),
-    masters,
-    invoices: memoryInvoices(masters), ...pdfDeps(),
+    ...memoryStores(),
+    ...pdfDeps(),
     now: () => now,
   });
   // Owner "a": regular GST business in Telangana (36), prefix INV.

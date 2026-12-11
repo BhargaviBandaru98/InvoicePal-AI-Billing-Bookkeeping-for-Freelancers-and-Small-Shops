@@ -34,6 +34,7 @@ const STRINGS = {
   roundOff: { en: 'Round off', hi: 'राउंड ऑफ़', te: 'రౌండ్ ఆఫ్' },
   total: { en: 'Total', hi: 'कुल', te: 'మొత్తం' },
   amountDue: { en: 'Amount due', hi: 'बकाया रकम', te: 'చెల్లించాల్సిన మొత్తం' },
+  amountPaid: { en: 'Amount paid', hi: 'भुगतान हो चुका', te: 'చెల్లించిన మొత్తం' },
   note: { en: 'Note', hi: 'नोट', te: 'నోట్' },
   forShop: { en: 'For {shop}', hi: '{shop} के लिए', te: '{shop} తరఫున' },
   signatory: { en: 'Authorised signatory', hi: 'अधिकृत हस्ताक्षरकर्ता', te: 'అధీకృత సంతకందారు' },
@@ -67,6 +68,13 @@ const STRINGS = {
     hi: '{shop}: बिल {number}, रकम {amount}, {date} तक देय। देखें और डाउनलोड करें: {url}',
     te: '{shop}: బిల్ {number}, మొత్తం {amount}, {date} లోపు చెల్లించాలి. చూడండి, డౌన్‌లోడ్ చేయండి: {url}',
   },
+  statementMessage: {
+    en: '{shop}: you have {amount} to pay, unpaid since {date}.',
+    hi: '{shop}: आपको {amount} चुकाने हैं, {date} से बकाया।',
+    te: '{shop}: మీరు {amount} చెల్లించాలి, {date} నుండి బాకీ ఉంది.',
+  },
+  statementBills: { en: 'Unpaid bills:', hi: 'बकाया बिल:', te: 'చెల్లించని బిల్లులు:' },
+  statementMore: { en: 'and {count} more', hi: 'और {count} बिल', te: 'మరో {count} బిల్లులు' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
 export type StringKey = keyof typeof STRINGS;

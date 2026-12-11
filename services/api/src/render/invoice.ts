@@ -71,6 +71,7 @@ th{font-size:11px;background:#f3f3f3}
 .totals{margin-left:auto;margin-top:12px;max-width:340px}
 .totals td{border:none;padding:3px 4px}
 .grand td{font-weight:700;font-size:14px;border-top:2px solid #1a1a1a}
+.paid{margin-top:12px;padding:0 10px;display:flex;justify-content:space-between;font-size:14px}
 .due{margin-top:12px;padding:10px;border:1px solid #1a1a1a;display:flex;justify-content:space-between;font-size:14px;font-weight:700}
 .banner{background:#b3261e;color:#fff;padding:10px 12px;font-weight:700;margin-bottom:16px}
 .stamp{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:64px;font-weight:700;color:rgba(179,38,30,.25);transform:rotate(-20deg);pointer-events:none}
@@ -87,7 +88,8 @@ export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: Rende
   const { seller, customer, totals } = invoice;
   const cancelled = invoice.status === 'cancelled';
   const title = taxed ? t(lang, 'taxInvoice') : t(lang, 'billOfSupply');
-  const amountDue = cancelled ? 0 : totals.totalPaise;
+  const paid = cancelled ? 0 : invoice.paidPaise;
+  const amountDue = cancelled ? 0 : totals.totalPaise - paid;
 
   const sellerBlock = [
     `<h1>${esc(seller.name)}</h1>`,
@@ -169,6 +171,7 @@ ${taxRows}
 ${roundRow}
 <tr class="grand"><td>${esc(t(lang, 'total'))}</td><td class="num">${rupees(totals.totalPaise)}</td></tr>
 </table>
+${paid > 0 ? `<div class="paid"><span>${esc(t(lang, 'amountPaid'))}</span><span>${rupees(paid)}</span></div>` : ''}
 <div class="due"><span>${esc(t(lang, 'amountDue'))}</span><span>${rupees(amountDue)}</span></div>
 ${invoice.notes ? `<p><span class="label">${esc(t(lang, 'note'))}:</span> ${esc(invoice.notes)}</p>` : ''}
 <div class="foot">

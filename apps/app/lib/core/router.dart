@@ -11,6 +11,7 @@ import '../features/invoices/invoice_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/masters/customers_screen.dart';
 import '../features/masters/items_screen.dart';
+import '../features/payments/ledger_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/setup_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -98,6 +99,18 @@ GoRouter createRouter({
                             path: ':id',
                             name: 'invoices.detail',
                             builder: (_, state) => InvoiceScreen(key: ValueKey(state.pathParameters['id']), id: state.pathParameters['id']),
+                          ),
+                        ]
+                      // A customer's ledger opens inside the Customers branch.
+                      : d.screenId == 'customers.list'
+                      ? [
+                          GoRoute(
+                            path: ':id',
+                            name: 'customers.ledger',
+                            builder: (_, state) => LedgerScreen(
+                              key: ValueKey(state.pathParameters['id']),
+                              customerId: state.pathParameters['id']!,
+                            ),
                           ),
                         ]
                       : const [],

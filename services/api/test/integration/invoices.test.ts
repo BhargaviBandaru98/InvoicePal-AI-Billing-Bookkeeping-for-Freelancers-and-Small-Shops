@@ -177,12 +177,12 @@ describe('MongoDB invoice store', () => {
     expect(found).toMatchObject({ businessId: shopA, invoice: { id: invoice.id } });
     expect(await store.findByShareToken('x'.repeat(32))).toBeNull();
 
-    expect(await store.setPdf(shopA, invoice.id, 'issued', 'te', 'k1')).toBe(true);
-    expect(await store.setPdf(shopB, invoice.id, 'issued', 'te', 'k1')).toBe(false);
+    expect(await store.setPdf(shopA, invoice.id, { status: 'issued', paidPaise: 0 }, 'te', 'k1')).toBe(true);
+    expect(await store.setPdf(shopB, invoice.id, { status: 'issued', paidPaise: 0 }, 'te', 'k1')).toBe(false);
     expect((await store.share(shopA, invoice.id))?.pdfs).toEqual({ en: null, hi: null, te: 'k1' });
 
     await store.cancel(shopA, invoice.id, null, at);
-    expect(await store.setPdf(shopA, invoice.id, 'issued', 'en', 'k2')).toBe(false);
+    expect(await store.setPdf(shopA, invoice.id, { status: 'issued', paidPaise: 0 }, 'en', 'k2')).toBe(false);
     expect((await store.share(shopA, invoice.id))?.pdfs).toEqual({ en: null, hi: null, te: null });
     // The link still opens the cancelled bill.
     expect((await store.findByShareToken(first?.token ?? ''))?.invoice.status).toBe('cancelled');

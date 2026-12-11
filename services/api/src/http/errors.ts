@@ -11,7 +11,9 @@ export type ErrorCode =
   | 'setup_required'
   | 'business_exists'
   | 'rate_limited'
-  | 'invalid_state';
+  | 'invalid_state'
+  | 'has_payments'
+  | 'nothing_due';
 
 export type ErrorDetail = { path: string; message: string };
 

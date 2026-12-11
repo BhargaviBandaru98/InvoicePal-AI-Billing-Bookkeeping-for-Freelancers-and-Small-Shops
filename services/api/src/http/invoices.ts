@@ -1,6 +1,12 @@
 import { Router, type Request, type Response } from 'express';
 import type { BusinessRecord } from '../data/accounts.js';
-import type { DraftFields, InvoiceRecord, InvoiceStore, PartyCustomer } from '../data/invoices.js';
+import {
+  pdfStateName,
+  type DraftFields,
+  type InvoiceRecord,
+  type InvoiceStore,
+  type PartyCustomer,
+} from '../data/invoices.js';
 import type { PdfQueue } from '../queue/queues.js';
 import { indianDate, rupees } from '../render/format.js';
 import { t } from '../render/strings.js';
@@ -246,7 +252,7 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
       await deps.pdfQueue.request({
         businessId: businessId(res),
         invoiceId: issued.id,
-        status: issued.status,
+        state: pdfStateName(issued),
         language: issued.language,
       });
     }
@@ -260,6 +266,9 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
     if (!body.success) return invalid(req, res, body.error);
     const current = await deps.invoices.get(businessId(res), id);
     if (!current) return sendError(res, 404, 'not_found', 'No such invoice', req.id);
+    if (current.status === 'partially_paid' || current.status === 'paid') {
+      return sendError(res, 409, 'has_payments', 'Void the payments on this bill first', req.id);
+    }
     if (current.status !== 'issued') return wrongState(req, res, current);
     const cancelled = await deps.invoices.cancel(businessId(res), id, body.data.reason, now());
     if (!cancelled) return wrongState(req, res, null);
@@ -268,7 +277,7 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
       await deps.pdfQueue.request({
         businessId: businessId(res),
         invoiceId: cancelled.id,
-        status: cancelled.status,
+        state: pdfStateName(cancelled),
         language: cancelled.language,
       });
     }
@@ -289,7 +298,12 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
     if (!info) return wrongState(req, res, null);
     const language = body.data.language ?? invoice.language;
     if (!info.pdfs[language]) {
-      await deps.pdfQueue.request({ businessId: businessId(res), invoiceId: id, status: invoice.status, language });
+      await deps.pdfQueue.request({
+        businessId: businessId(res),
+        invoiceId: id,
+        state: pdfStateName(invoice),
+        language,
+      });
     }
     const url = `${deps.publicBaseUrl}/i/${info.token}${language === invoice.language ? '' : `?lang=${language}`}`;
     const message = t(language, 'shareMessage', {

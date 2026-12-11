@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LANGUAGES } from '../data/accounts.js';
 import { INVOICE_STATUSES } from '../data/invoices.js';
+import { PAYMENT_MODES } from '../data/ledger.js';
 import { UNITS } from '../data/masters.js';
 import { MAX_LINES } from '../domain/invoice.js';
 
@@ -79,3 +80,33 @@ export const invoiceListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
+
+// Mirrors PaymentCreate, UdhaarCreate and LedgerVoid (D15).
+const amountSchema = z.number().int().min(1).max(100_000_000_000);
+
+export const paymentSchema = z
+  .strictObject({
+    customerId: recordId.nullable(),
+    invoiceId: recordId.nullable(),
+    kind: z.enum(['payment', 'adjustment']),
+    amountPaise: amountSchema,
+    date: indiaDateSchema,
+    mode: z.enum(PAYMENT_MODES).nullable(),
+    note: optionalText(200),
+  })
+  .refine((p) => (p.customerId === null) !== (p.invoiceId === null), {
+    message: 'Give a customer or a bill, not both',
+    path: ['invoiceId'],
+  })
+  .refine((p) => (p.kind === 'payment') === (p.mode !== null), {
+    message: 'A payment needs a mode; an adjustment has none',
+    path: ['mode'],
+  });
+
+export const udhaarSchema = z.strictObject({
+  amountPaise: amountSchema,
+  date: indiaDateSchema,
+  note: z.string().trim().min(1).max(200),
+});
+
+export const voidSchema = z.strictObject({ reason: z.string().trim().min(1).max(200) });

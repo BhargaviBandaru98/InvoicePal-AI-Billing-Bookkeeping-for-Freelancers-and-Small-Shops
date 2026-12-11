@@ -16,6 +16,19 @@ final masterApiProvider = Provider<MasterApi>((ref) => GeneratedMasterApi(ref.wa
 
 final invoiceApiProvider = Provider<InvoiceApi>((ref) => GeneratedInvoiceApi(ref.watch(authServiceProvider)));
 
+/// Counts changes to money owed or paid (D15): payments, udhaar, voids, and issuing or cancelling a bill.
+/// Each tab keeps its screens open, so screens that show balances or paid amounts reload when it changes.
+class LedgerChanges extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void changed() => state++;
+}
+
+final ledgerChangesProvider = NotifierProvider<LedgerChanges, int>(LedgerChanges.new);
+
+final paymentApiProvider = Provider<PaymentApi>((ref) => GeneratedPaymentApi(ref.watch(authServiceProvider)));
+
 sealed class SessionState {
   const SessionState();
 }

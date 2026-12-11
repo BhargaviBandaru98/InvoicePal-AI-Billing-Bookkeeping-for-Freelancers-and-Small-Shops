@@ -3,6 +3,7 @@ import mongoose, { Schema, Types } from 'mongoose';
 import { GST_TYPES, STATE_CODES, type GstType, type StateCode } from '../domain/gst.js';
 import { invoiceNumber, type DocType, type Discount, type LineAmounts, type Totals } from '../domain/invoice.js';
 import { LANGUAGES, type Address, type Language } from './accounts.js';
+import { applyAgain } from './ledger.js';
 import { escapeRegex, UNITS, type Page, type Unit } from './masters.js';
 
 export const INVOICE_STATUSES = ['draft', 'issued', 'partially_paid', 'paid', 'cancelled'] as const;
@@ -68,6 +69,8 @@ export type InvoiceRecord = Omit<DraftFields, 'docType'> & {
   seller: PartySeller | null;
   /** Copied on Issue; null on a draft. */
   language: Language | null;
+  /** Paid so far, kept by the ledger (D15). */
+  paidPaise: number;
   createdAt: Date;
   issuedAt: Date | null;
   cancelledAt: Date | null;
@@ -86,9 +89,13 @@ export type PublicInvoice = { businessId: string; invoice: InvoiceRecord; pdfs: 
 /** 32 random URL-safe characters (192 bits). */
 export const newShareToken = (): string => randomBytes(24).toString('base64url');
 
-/** Where a PDF is stored; the status is part of the key, so a cancelled bill's PDF is a new file. */
-export const pdfKey = (businessId: string, id: string, status: InvoiceStatus, language: Language): string =>
-  `invoices/${businessId}/${id}/${status}-${language}.pdf`;
+/** What a PDF shows that can change after Issue: a cancel, or a payment (D14, D15). */
+export type PdfState = { status: InvoiceStatus; paidPaise: number };
+export const pdfStateName = (state: PdfState): string => `${state.status}-${state.paidPaise}`;
+
+/** Where a PDF is stored; the state is part of the key, so a cancelled or paid bill's PDF is a new file. */
+export const pdfKey = (businessId: string, id: string, state: PdfState, language: Language): string =>
+  `invoices/${businessId}/${id}/${pdfStateName(state)}-${language}.pdf`;
 
 const NO_PDFS: PdfKeys = { en: null, hi: null, te: null };
 
@@ -124,18 +131,20 @@ export interface InvoiceStore {
    * scoped by the business ID it returns.
    */
   findByShareToken(token: string): Promise<PublicInvoice | null>;
-  /** Records a PDF made for the bill in `status`; false (nothing saved) if the bill's status changed since. */
-  setPdf(businessId: string, id: string, status: InvoiceStatus, language: Language, key: string): Promise<boolean>;
+  /** Records a PDF made for the bill in `state`; false (nothing saved) if the bill changed since. */
+  setPdf(businessId: string, id: string, state: PdfState, language: Language, key: string): Promise<boolean>;
 }
 
 type LineDoc = Omit<InvoiceLine, 'itemId'> & { itemId: Types.ObjectId | null };
-type InvoiceDoc = Omit<InvoiceRecord, 'id' | 'customerId' | 'lines'> & {
+type InvoiceDoc = Omit<InvoiceRecord, 'id' | 'customerId' | 'lines' | 'paidPaise'> & {
+  paidPaise?: number;
   businessId: Types.ObjectId;
   customerId: Types.ObjectId | null;
   lines: LineDoc[];
   idempotencyKey: string;
   shareToken: string | null;
   pdfs: PdfKeys;
+  ledgerVersion?: number;
 };
 type CounterDoc = {
   businessId: Types.ObjectId;
@@ -257,6 +266,9 @@ const invoiceSchema = new Schema<InvoiceDoc>(
       hi: { type: String, default: null },
       te: { type: String, default: null },
     },
+    // Kept by the ledger (D15); ledgerVersion locks a walk-in bill while its payments change.
+    paidPaise: { type: Number, default: 0 },
+    ledgerVersion: { type: Number, default: 0 },
     issuedAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
     cancelReason: { type: String, default: null },
@@ -378,6 +390,7 @@ const toInvoice = (doc: InvoiceDoc & { _id: Types.ObjectId; createdAt?: Date }):
   },
   notes: doc.notes,
   language: doc.language ?? null,
+  paidPaise: doc.paidPaise ?? 0,
   createdAt: doc.createdAt ?? new Date(0),
   issuedAt: doc.issuedAt,
   cancelledAt: doc.cancelledAt,
@@ -461,6 +474,7 @@ export function createMongoInvoiceStore(): InvoiceStore {
           idempotencyKey,
           shareToken: null,
           pdfs: NO_PDFS,
+          paidPaise: 0,
           issuedAt: null,
           cancelledAt: null,
           cancelReason: null,
@@ -553,7 +567,11 @@ export function createMongoInvoiceStore(): InvoiceStore {
                 );
               }
             }
-            return toInvoice(doc);
+            if (!doc.customerId) return toInvoice(doc);
+            // Advance credit the customer has pays the new bill at once (D15).
+            await applyAgain(session, businessId, { customerId: doc.customerId.toString() });
+            const after = await Invoices.findOne({ _id: doc._id, businessId: bid }, null, { session }).lean();
+            return toInvoice(after ?? doc);
           });
         } catch (err) {
           if (err instanceof WrongState) return null;
@@ -567,6 +585,7 @@ export function createMongoInvoiceStore(): InvoiceStore {
       const bid = new Types.ObjectId(businessId);
       try {
         return await mongoose.connection.transaction(async (session) => {
+          // Only a bill with nothing paid on it: 'issued' (D15).
           const doc = await Invoices.findOneAndUpdate(
             { ...scoped(businessId, id), status: 'issued' },
             {
@@ -604,6 +623,8 @@ export function createMongoInvoiceStore(): InvoiceStore {
               { session },
             );
           }
+          // The bill no longer counts; the customer's balance and their other bills are worked out again.
+          if (doc.customerId) await applyAgain(session, businessId, { customerId: doc.customerId.toString() });
           return toInvoice(doc);
         });
       } catch (err) {
@@ -630,9 +651,14 @@ export function createMongoInvoiceStore(): InvoiceStore {
       return doc ? { businessId: doc.businessId.toString(), invoice: toInvoice(doc), pdfs: toPdfs(doc.pdfs) } : null;
     },
 
-    async setPdf(businessId, id, status, language, key) {
+    async setPdf(businessId, id, state, language, key) {
       const result = await Invoices.updateOne(
-        { ...scoped(businessId, id), status },
+        {
+          ...scoped(businessId, id),
+          status: state.status,
+          // Bills issued before payments existed have no paidPaise yet.
+          paidPaise: state.paidPaise === 0 ? { $in: [0, null] } : state.paidPaise,
+        },
         { $set: { [`pdfs.${language}`]: key } },
       );
       return result.matchedCount === 1;

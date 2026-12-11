@@ -6,7 +6,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryMasters, memoryInvoices, pdfDeps } from '../fakes.js';
+import { fakeAccounts, memoryStores, pdfDeps } from '../fakes.js';
 
 type Schema = { $ref?: string; required?: string[] };
 type Operation = { responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
@@ -24,8 +24,7 @@ const resolve = (schema: Schema): Schema =>
 
 const app = createApp({
   accounts: fakeAccounts(),
-  masters: memoryMasters(),
-  invoices: memoryInvoices(),
+  ...memoryStores(),
   ...pdfDeps(),
   logger: pino({ level: 'silent' }),
   version: 'test',
