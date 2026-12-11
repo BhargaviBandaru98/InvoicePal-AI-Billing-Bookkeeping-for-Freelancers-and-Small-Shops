@@ -1,0 +1,31 @@
+import { z } from 'zod';
+
+/**
+ * What the Extractor returns, from our own parser or from a model (requirements, section 7). Amounts are rupees as
+ * said; code turns them into paise later. Units are as said by a model, or a D12 unit code from our parser.
+ */
+export const Extraction = z.object({
+  intent: z.enum(['sale', 'expense']),
+  language: z.enum(['en', 'hi', 'te', 'mixed']),
+  party: z.object({
+    name: z.string().nullable(), // customer for a sale, vendor for an expense
+    confidence: z.number().min(0).max(1),
+  }),
+  items: z.array(
+    z.object({
+      name: z.string(),
+      quantity: z.number().positive(),
+      unit: z.string().nullable(),
+      rate: z.number().nonnegative().nullable(),
+      discount: z.number().nonnegative().nullable(),
+      confidence: z.number().min(0).max(1),
+    }),
+  ),
+  statedTotal: z.number().nullable(), // only if the owner said or wrote one
+  notes: z.string().nullable(),
+});
+export type Extraction = z.infer<typeof Extraction>;
+export type ExtractionItem = Extraction['items'][number];
+
+/** Below this a field is highlighted for the owner (FR-1.4, D17). */
+export const LOW_CONFIDENCE = 0.75;
