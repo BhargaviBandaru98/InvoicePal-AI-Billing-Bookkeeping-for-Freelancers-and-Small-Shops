@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** Flutter web draws on a canvas; switching on its accessibility tree gives the controls roles and labels. */
 export async function enableSemantics(page: Page): Promise<void> {
@@ -6,11 +6,18 @@ export async function enableSemantics(page: Page): Promise<void> {
   await page.evaluate(() => (document.querySelector('flt-semantics-placeholder') as HTMLElement | null)?.click());
 }
 
-/** Click the field, then type, as a person does: Flutter moves its own input element on focus. */
+/**
+ * Click the field, then type, as a person does. Flutter moves focus to its own input a moment after the click, and
+ * keys sent before that are lost (seen in CI: "Hyderabad" arrived as "derabad"), so check the field and type again.
+ */
 export async function type(page: Page, name: string, text: string): Promise<void> {
-  await page.getByRole('textbox', { name, exact: true }).last().click();
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type(text);
+  const field = page.getByRole('textbox', { name, exact: true }).last();
+  await expect(async () => {
+    await field.click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(text);
+    await expect(field).toHaveValue(text, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 /** Opens a dropdown and picks an entry, scrolling the menu until the entry is drawn. */
