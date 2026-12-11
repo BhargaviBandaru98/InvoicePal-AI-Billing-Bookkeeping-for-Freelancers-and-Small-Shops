@@ -98,7 +98,8 @@ _Last updated: 2026-12-11_
   open from it; Edit customer moved there. Customers list shows each balance. Dashboard: today's sales
   and bill count, money due, overdue, latest five bills. Bills list chips: All, Draft, Due, Part paid,
   Paid, Cancelled. Screens left open in other tabs reload after any money change.
-- Tests: API 177 unit tests (ledger maths, payment routes, statement, dashboard, PDF state) plus a ledger
+- Tests: API 178 unit tests (ledger maths, payment routes, statement, dashboard, PDF state, and IGST for a
+  customer without a GSTIN in another state) plus a ledger
   store integration test (CI: oldest first and advance, two payments at once, retried payment, void and
   cancel, isolation, dashboard); Flutter 78 tests (payment, too much, void, udhaar, statement, dashboard,
   a bill open in another tab, 360 px Telugu).
@@ -112,6 +113,9 @@ _Last updated: 2026-12-11_
 
 ### Next in Phase 2
 - R2: the owner creates the bucket and keys and adds the four `R2_` lines to `.env`; then one run with R2.
+- CA review of sample invoices (tax invoice, bill of supply, other state, discount, round-off, cancelled,
+  part paid) together with the CA points under Known issues.
+- Merge PRs #1 to #6 in order (the owner merges).
 
 ### Known issues (Phase 2)
 - `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.
