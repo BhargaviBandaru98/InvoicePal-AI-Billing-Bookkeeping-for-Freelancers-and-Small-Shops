@@ -46,6 +46,7 @@ function provider(name: ProviderName, reply: (call: ModelCall) => Promise<string
     perMinute: 30,
     perDay: 100,
     trainsOnData: false,
+    visionModel: null,
     adapter: { call: async (call) => ({ text: await reply(call), tokens: 42 }) },
     ...over,
   };

@@ -5,6 +5,7 @@ import type { Logger } from '../logger.js';
 import type { CaptureStore } from '../data/captures.js';
 import type { InvoiceStore } from '../data/invoices.js';
 import type { LedgerStore } from '../data/ledger.js';
+import { MAX_CAPTURE_FILE_BYTES } from '../files/capture-files.js';
 import type { FileStore } from '../files/store.js';
 import type { CaptureQueue, PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
@@ -163,9 +164,30 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
 
-  v1.use(captureRoutes({ ...deps.accounts, captures: deps.captures, captureQueue: deps.captureQueue, ai: deps.ai }));
+  v1.use(
+    captureRoutes({
+      ...deps.accounts,
+      captures: deps.captures,
+      captureQueue: deps.captureQueue,
+      ai: deps.ai,
+      files: deps.files,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
 
   app.use('/v1', v1);
+
+  // Development only, while files are in a local folder: the target of its signed upload links (D20). S3 storage
+  // takes the PUT itself, so this route does not exist there.
+  const acceptUpload = deps.files.acceptUpload;
+  if (acceptUpload) {
+    app.put('/dev-uploads', express.raw({ type: () => true, limit: MAX_CAPTURE_FILE_BYTES }), async (req, res) => {
+      const body = Buffer.isBuffer(req.body) ? new Uint8Array(req.body) : new Uint8Array();
+      const ok = await acceptUpload(req.query, req.get('content-type'), body);
+      if (!ok) return sendError(res, 401, 'unauthorized', 'The upload link is not valid or has expired', req.id);
+      res.status(200).end();
+    });
+  }
   app.use(
     publicRoutes({
       invoices: deps.invoices,

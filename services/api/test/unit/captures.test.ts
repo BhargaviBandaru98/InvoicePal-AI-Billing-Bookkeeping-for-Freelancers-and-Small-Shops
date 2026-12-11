@@ -6,10 +6,21 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ProviderLimited, type ModelCall } from '../../src/ai/model.js';
 import type { Provider } from '../../src/ai/providers.js';
 import { createAiRouter } from '../../src/ai/router.js';
+import { createSpeechRouter } from '../../src/ai/speech.js';
 import { createApp } from '../../src/http/app.js';
 import type { CaptureJobData } from '../../src/queue/queues.js';
 import { captureProcessor, processCapture, type AiSettings } from '../../src/worker/processors/capture.js';
-import { fakeAccounts, memoryAiUsage, memoryProviderQuota, memoryRuns, memoryStores, noAi, pdfDeps, validSetup } from '../fakes.js';
+import {
+  fakeAccounts,
+  memoryAiUsage,
+  memoryFiles,
+  memoryProviderQuota,
+  memoryRuns,
+  memoryStores,
+  noAi,
+  pdfDeps,
+  validSetup,
+} from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
@@ -17,6 +28,7 @@ const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
 let app: Express;
 let stores: ReturnType<typeof memoryStores>;
 let runs: ReturnType<typeof memoryRuns>;
+let files: ReturnType<typeof memoryFiles>;
 let businessId: string;
 let keys = 0;
 const key = () => `capture-key-${String(++keys).padStart(8, '0')}`;
@@ -24,7 +36,8 @@ const key = () => `capture-key-${String(++keys).padStart(8, '0')}`;
 beforeEach(async () => {
   stores = memoryStores();
   runs = memoryRuns();
-  app = createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(), ...stores, ...pdfDeps() });
+  files = memoryFiles();
+  app = createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(), ...stores, ...pdfDeps(), files });
   const setup = await request(app).post('/v1/business').set(as('a')).send(validSetup());
   businessId = setup.body.business.id;
   await request(app).post('/v1/customers').set(as('a')).send({ name: 'Ravi Kumar', stateCode: '36' });
@@ -37,7 +50,7 @@ beforeEach(async () => {
 const capture = (text: string, k = key(), uid = 'a', over: object = {}) =>
   request(app).post('/v1/captures').set(as(uid)).set('Idempotency-Key', k).send({ kind: 'text', intent: 'sale', text, ...over });
 
-const deps = () => ({ captures: stores.captures, masters: stores.masters, runs, ai: noAi() });
+const deps = () => ({ captures: stores.captures, masters: stores.masters, runs, files, ai: noAi() });
 const process = (captureId: string) => processCapture(deps(), { businessId, captureId, jobId: captureId });
 
 describe('POST /v1/captures (D18)', () => {
@@ -51,6 +64,8 @@ describe('POST /v1/captures (D18)', () => {
       status: 'queued',
       step: null,
       text: 'Ravi Kumar, 2 kg chawal 60',
+      fileKey: null,
+      transcript: null,
       extraction: null,
       sure: null,
       aiBusyUntil: null,
@@ -120,7 +135,7 @@ describe('the capture job (D18)', () => {
       expect.objectContaining({
         businessId,
         agent: 'extractor',
-        version: '2',
+        version: '3',
         step: 'extract',
         captureId: body.id,
         jobId: body.id,
@@ -212,10 +227,12 @@ function withAi(reply: (call: ModelCall) => Promise<string>, over: Partial<AiSet
     perMinute: 30,
     perDay: 100,
     trainsOnData: false,
+    visionModel: null,
     adapter: { call: async (call) => (calls.push(call), { text: await reply(call), tokens: 42 }) },
   };
   const ai: AiSettings = {
     router: createAiRouter({ providers: [groq], quota: memoryProviderQuota(), clock: () => NOW }),
+    speech: noAi().speech,
     usage: memoryAiUsage(),
     enabled: true,
     dailyLimit: 20,
@@ -341,5 +358,212 @@ describe('GET /v1/ai/usage (D19)', () => {
     expect((await request(app).get('/v1/ai/usage').set(as('a'))).body).toEqual({ enabled: true, limit: 20, used: 1, left: 19 });
     expect((await request(app).get('/v1/ai/usage')).status).toBe(401);
     expect((await request(app).get('/v1/ai/usage').set(as('new-user'))).status).toBe(404);
+  });
+});
+
+describe('POST /v1/uploads (D20)', () => {
+  const upload = (body: object, uid = 'a') => request(app).post('/v1/uploads').set(as(uid)).send(body);
+
+  it('gives a 15-minute link to upload a voice note or photo under the business folder', async () => {
+    const res = await upload({ kind: 'audio', contentType: 'audio/webm', size: 120_000 });
+    expect(res.status).toBe(201);
+    expect(res.body).toEqual({
+      fileKey: expect.stringMatching(new RegExp(`^captures/${businessId}/audio/[0-9a-f-]{36}\\.webm$`)),
+      uploadUrl: expect.stringContaining('expires=900'),
+      headers: { 'Content-Type': 'audio/webm' },
+      expiresAt: expect.any(String),
+    });
+    expect(Date.parse(res.body.expiresAt) - Date.now()).toBeGreaterThan(14 * 60_000);
+    expect((await upload({ kind: 'image', contentType: 'image/png', size: 5 })).body.fileKey).toMatch(/\/image\/.+\.png$/);
+  });
+
+  it('refuses other types, files over 10 MB, and asking too often', async () => {
+    expect((await upload({ kind: 'audio', contentType: 'image/png', size: 5 })).status).toBe(400);
+    expect((await upload({ kind: 'image', contentType: 'image/gif', size: 5 })).status).toBe(400);
+    expect((await upload({ kind: 'image', contentType: 'image/png', size: 10 * 1024 * 1024 + 1 })).status).toBe(400);
+    expect((await request(app).post('/v1/uploads').send({ kind: 'image', contentType: 'image/png', size: 5 })).status).toBe(401);
+    const limited = createApp({
+      logger,
+      version: 'test',
+      checks: [],
+      accounts: fakeAccounts({ rateLimit: async () => 120 }),
+      ...memoryStores(),
+      ...pdfDeps(),
+    });
+    await request(limited).post('/v1/business').set(as('a')).send(validSetup());
+    const res = await request(limited).post('/v1/uploads').set(as('a')).send({ kind: 'image', contentType: 'image/png', size: 5 });
+    expect(res.status).toBe(429);
+    expect(res.headers['retry-after']).toBe('120');
+  });
+});
+
+/** Uploads a file the way the app does: a link from the API, then the bytes to storage. */
+async function uploaded(kind: 'audio' | 'image', contentType: string, bytes = new Uint8Array([1, 2, 3])) {
+  const { body } = await request(app).post('/v1/uploads').set(as('a')).send({ kind, contentType, size: bytes.length });
+  await files.put(body.fileKey, bytes, contentType);
+  return body.fileKey as string;
+}
+
+const fileCapture = (kind: 'audio' | 'image', fileKey: string, k = key()) =>
+  request(app).post('/v1/captures').set(as('a')).set('Idempotency-Key', k).send({ kind, intent: 'sale', fileKey });
+
+describe('POST /v1/captures with a voice note or photo (D20)', () => {
+  it('saves a capture for an uploaded file', async () => {
+    const fileKey = await uploaded('audio', 'audio/webm');
+    const res = await fileCapture('audio', fileKey);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ kind: 'audio', text: null, fileKey, transcript: null, status: 'queued' });
+    expect(stores.captureQueue.requests).toHaveLength(1);
+  });
+
+  it('refuses a file that was not uploaded, is of another kind or business, or is too large', async () => {
+    const fileKey = await uploaded('audio', 'audio/webm');
+    expect((await fileCapture('image', fileKey)).status).toBe(400);
+    const missing = fileKey.replace(/[0-9a-f]{8}-/, '00000000-');
+    expect((await fileCapture('audio', missing)).body.error.details).toEqual([{ path: 'fileKey', message: 'Upload the file first' }]);
+    const other = fileKey.replace(businessId, 'f'.repeat(24));
+    await files.put(other, new Uint8Array([1]), 'audio/webm');
+    expect((await fileCapture('audio', other)).status).toBe(400);
+    expect((await fileCapture('audio', '../secret.webm')).status).toBe(400);
+    const big = await uploaded('image', 'image/png');
+    await files.put(big, new Uint8Array(10 * 1024 * 1024 + 1), 'image/png');
+    expect((await fileCapture('image', big)).body.error.details).toEqual([{ path: 'fileKey', message: 'At most 10 MB' }]);
+    const wrongType = await uploaded('image', 'image/png');
+    await files.put(wrongType, new Uint8Array([1]), 'text/html');
+    expect((await fileCapture('image', wrongType)).status).toBe(400);
+  });
+
+  it('needs text for a typed bill and a fileKey for a file, never both', async () => {
+    const fileKey = await uploaded('audio', 'audio/webm');
+    const send = (body: object) => request(app).post('/v1/captures').set(as('a')).set('Idempotency-Key', key()).send(body);
+    expect((await send({ kind: 'text', intent: 'sale' })).status).toBe(400);
+    expect((await send({ kind: 'text', intent: 'sale', text: '2 kg rice', fileKey })).status).toBe(400);
+    expect((await send({ kind: 'audio', intent: 'sale' })).status).toBe(400);
+    expect((await send({ kind: 'audio', intent: 'sale', fileKey, text: 'x' })).status).toBe(400);
+  });
+});
+
+/** Groq Whisper answering with heard(); every voice note it gets is kept. */
+function withSpeech(heard: () => Promise<string>, over: Partial<AiSettings> = {}) {
+  const notes: { model: string; contentType: string; fileName: string; size: number }[] = [];
+  const speech = createSpeechRouter({
+    providers: [
+      {
+        name: 'groq',
+        model: 'whisper-test',
+        perMinute: 20,
+        perDay: 2000,
+        adapter: {
+          async transcribe(call) {
+            notes.push({ model: call.model, contentType: call.contentType, fileName: call.fileName, size: call.bytes.length });
+            return { text: await heard() };
+          },
+        },
+      },
+    ],
+    quota: memoryProviderQuota(),
+    clock: () => NOW,
+  });
+  const ai: AiSettings = { ...noAi(), speech, ...over };
+  const run = (captureId: string) => processCapture({ ...deps(), ai, clock: () => NOW }, { businessId, captureId, jobId: captureId });
+  return { ai, notes, run };
+}
+
+describe('reading a voice note (D4, D20)', () => {
+  it('turns the note into text, keeps it, then reads the bill from it', async () => {
+    const fileKey = await uploaded('audio', 'audio/mp4');
+    const { body } = await fileCapture('audio', fileKey);
+    const { notes, run } = withSpeech(async () => '  Ravi Kumar ko 2 kilo chawal 120 ');
+    expect(await run(body.id)).toEqual({ status: 'ready', sure: true });
+    expect(notes).toEqual([{ model: 'whisper-test', contentType: 'audio/mp4', fileName: expect.stringMatching(/\.m4a$/), size: 3 }]);
+    expect(await stores.captures.get(businessId, body.id)).toMatchObject({
+      status: 'ready',
+      transcript: 'Ravi Kumar ko 2 kilo chawal 120',
+      extraction: { party: { name: 'Ravi Kumar' }, items: [{ quantity: 2, unit: 'KGS' }] },
+    });
+    expect(runs.runs.map((r) => [r.step, r.model])).toEqual([
+      ['transcribe', 'groq:whisper-test'],
+      ['extract', null],
+    ]);
+  });
+
+  it('does not send the note again when the job runs again after the transcript was saved', async () => {
+    const fileKey = await uploaded('audio', 'audio/webm');
+    const { body } = await fileCapture('audio', fileKey);
+    const { notes, ai } = withSpeech(async () => '2 kilo chawal');
+    const crashing = { ...stores.captures, finish: async () => Promise.reject(new Error('worker killed')) };
+    const target = { businessId, captureId: body.id, jobId: null };
+    await expect(processCapture({ ...deps(), ai, captures: crashing }, target)).rejects.toThrow();
+    expect(await processCapture({ ...deps(), ai }, target)).toEqual({ status: 'ready', sure: true });
+    expect(notes).toHaveLength(1);
+  });
+
+  it('fails as ai_unavailable when AI is off, not set up or used up today, without sending the note', async () => {
+    for (const over of [{ enabled: false }, { dailyLimit: 0 }]) {
+      const { body } = await fileCapture('audio', await uploaded('audio', 'audio/webm'));
+      const { notes, run } = withSpeech(async () => '2 kilo chawal', over);
+      expect(await run(body.id)).toEqual({ status: 'failed' });
+      expect(notes).toHaveLength(0);
+      expect(await stores.captures.get(businessId, body.id)).toMatchObject({ status: 'failed', error: 'ai_unavailable' });
+    }
+    const { body } = await fileCapture('audio', await uploaded('audio', 'audio/webm'));
+    expect(await process(body.id)).toEqual({ status: 'failed' });
+  });
+
+  it('fails as transcription_failed when nothing is heard after the retry', async () => {
+    const { body } = await fileCapture('audio', await uploaded('audio', 'audio/webm'));
+    const { notes, run } = withSpeech(async () => '   ');
+    expect(await run(body.id)).toEqual({ status: 'failed' });
+    expect(notes).toHaveLength(2);
+    expect(await stores.captures.get(businessId, body.id)).toMatchObject({ error: 'transcription_failed', transcript: null });
+  });
+
+  it('waits while speech-to-text is out of quota', async () => {
+    const { body } = await fileCapture('audio', await uploaded('audio', 'audio/webm'));
+    const { run } = withSpeech(async () => Promise.reject(new ProviderLimited(30_000)));
+    expect(await run(body.id)).toEqual({ status: 'waiting', until: NOW + 30_000 });
+    expect(await stores.captures.get(businessId, body.id)).toMatchObject({ status: 'processing', aiBusyUntil: new Date(NOW + 30_000) });
+  });
+});
+
+describe('reading a photo (D20)', () => {
+  const photoAi = (visionModel: string | null, trainsOnData = false) => {
+    const calls: ModelCall[] = [];
+    const provider: Provider = {
+      name: 'groq',
+      model: 'text-model',
+      perMinute: 30,
+      perDay: 100,
+      trainsOnData,
+      visionModel,
+      adapter: { call: async (call) => (calls.push(call), { text: JSON.stringify(aiReading), tokens: 900 }) },
+    };
+    const ai: AiSettings = { ...noAi(), router: createAiRouter({ providers: [provider], quota: memoryProviderQuota(), clock: () => NOW }) };
+    return { ai, calls };
+  };
+
+  it('sends the photo to a vision model on a provider that does not use our data', async () => {
+    const { body } = await fileCapture('image', await uploaded('image', 'image/jpeg', new Uint8Array([9, 9])));
+    const { ai, calls } = photoAi('vision-model');
+    const target = { businessId, captureId: body.id, jobId: null };
+    expect(await processCapture({ ...deps(), ai, clock: () => NOW }, target)).toEqual({ status: 'ready', sure: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ model: 'vision-model', image: { contentType: 'image/jpeg', bytes: new Uint8Array([9, 9]) } });
+    expect(await stores.captures.get(businessId, body.id)).toMatchObject({ extractedBy: 'ai', extraction: { party: { name: 'Ravi Kumar' } } });
+    expect(runs.runs.map((r) => [r.step, r.model])).toEqual([['readPhoto', 'groq:vision-model']]);
+  });
+
+  it('leaves the photo for the owner to enter when no provider may read it', async () => {
+    for (const ai of [photoAi(null), photoAi('vision-model', true), photoAi('vision-model')].map((p, i) =>
+      i === 2 ? { ...p, ai: { ...p.ai, enabled: false } } : p,
+    )) {
+      const { body } = await fileCapture('image', await uploaded('image', 'image/png'));
+      expect(await processCapture({ ...deps(), ai: ai.ai, clock: () => NOW }, { businessId, captureId: body.id, jobId: null })).toEqual({
+        status: 'ready',
+        sure: false,
+      });
+      expect(ai.calls).toHaveLength(0);
+      expect(await stores.captures.get(businessId, body.id)).toMatchObject({ status: 'ready', extraction: null });
+    }
   });
 });

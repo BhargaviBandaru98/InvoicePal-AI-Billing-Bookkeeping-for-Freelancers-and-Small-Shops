@@ -64,13 +64,38 @@ _Last updated: 2026-12-12_
 - Run on 2026-12-12 against the dev API and worker with no AI key: `GET /v1/ai/usage` said enabled false, limit
   20; typed bills were read by our parser as before (queued → ready in about 0.4 s).
 
+### Done in Phase 3 (branch `phase-3/uploads-speech`, D20)
+- Contract first: `POST /v1/uploads` (signed link, headers, `fileKey`, 15 minutes); `CaptureCreate` takes kind
+  text, audio or image with `text` or `fileKey`; a capture shows `fileKey` and `transcript`; new errors
+  `transcription_failed` and `ai_unavailable`. Dart client regenerated.
+- Files: `head` and `signPut` on the file store (S3 presigned PUT; the local folder signs links to
+  `PUT /dev-uploads`, development only); `files/capture-files.ts` holds the types, the 10 MB limit and the key
+  format. A file capture is accepted only for this business's upload of that kind, present, ≤ 10 MB and of the
+  signed type. Upload links: 60 an hour per business.
+- Speech: Groq Whisper adapter and `ai/speech.ts` (same fallback, quotas and records as the router, through the
+  shared `tryInOrder`). Photos: `visionModel` per provider, sent only to providers that do not use our data.
+- Extractor v3: `transcribe`, `extract`, `readWithAi`, `readPhoto`. Job: a voice note is transcribed once (AI
+  needed, else `ai_unavailable`), then read like typed text; a photo goes to a vision model or is left for the
+  owner with no reading.
+- Bucket CORS: `npm run storage:cors` (shows; `-- --apply` sets). The dev bucket now allows PUT with
+  `content-type` from `http://localhost:8090`.
+- Settings: `GROQ_SPEECH_MODEL`, `GROQ_VISION_MODEL`, `OPENROUTER_VISION_MODEL` (in `.env.example`).
+- Tests: uploads route, file captures, voice notes (transcript kept, no second send, `ai_unavailable`,
+  `transcription_failed`, waiting), photos (vision model, no provider), local signed uploads and the dev route.
+  Checks: lint, typecheck, API 260 tests, site 12 tests pass; Dart client builds, `dart analyze
+  --no-fatal-warnings` and `flutter analyze` pass. Integration tests updated (CI only). E2E not run (no screen
+  changed).
+- Run on 2026-12-12 against the dev API, worker and B2 with no AI key: the preflight from `localhost:8090` was
+  allowed and from another origin not; a voice note and a photo were uploaded straight to B2 (200); the voice
+  note failed as `ai_unavailable`, the photo was ready for manual entry; a file never uploaded and a file PUT with
+  another type were refused at capture.
+
 ### Next in Phase 3 (one branch each, in this order)
-1. Signed uploads (`POST /uploads`) with CORS on the B2 bucket, and speech-to-text (D4).
-2. Ledger agent: draft invoice with GST from the extraction.
-3. App capture and review screens (FR-1.1 to FR-1.6), including "AI is busy" from `aiBusyUntil` and the AI
-   captures left today.
-4. Agent runs page for the owner's staff view (D10).
-5. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
+1. Ledger agent: draft invoice with GST from the extraction.
+2. App capture and review screens (FR-1.1 to FR-1.6): record (two minutes at most) and photo upload, "AI is busy"
+   from `aiBusyUntil`, the AI captures left today, the transcript, and a time-out message for a stuck capture.
+3. Agent runs page for the owner's staff view (D10).
+4. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
 
 ### Known issues (Phase 3)
 - The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
@@ -86,6 +111,13 @@ _Last updated: 2026-12-12_
 - Provider free limits come from third-party reports and change often; re-check them on each dashboard.
 - Daily provider counts use the UTC day; Gemini resets at midnight Pacific time, and a 429 covers the gap.
 - A capture can wait up to a day for AI quota; the owner can finish it by hand meanwhile (review screen).
+- Speech-to-text and photo reading have not run against a real provider (no key yet), and no vision model is set,
+  so photos are entered by hand until `GROQ_VISION_MODEL` or `OPENROUTER_VISION_MODEL` names a free one.
+- Upload links that never become captures leave files in the bucket; a B2 lifecycle rule comes with staging (D20).
+- B2 does not enforce the signed Content-Type on a PUT; the capture check refuses a file of another type (D20).
+- The dev database also holds "Uploads Test shop" users from the 2026-12-12 upload runs.
+- The CORS rule names only `http://localhost:8090`; add the staging and production origins to `CORS_ORIGINS` and run
+  `npm run storage:cors -- --apply` for each bucket.
 
 ## Phase 2 — masters and manual invoice (done; PRs open)
 

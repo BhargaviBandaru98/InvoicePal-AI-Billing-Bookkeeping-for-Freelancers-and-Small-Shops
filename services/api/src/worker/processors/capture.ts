@@ -1,20 +1,23 @@
 import { DelayedError, type Job } from 'bullmq';
-import { createExtractor, type ExtractInput } from '../../agents/extractor/agent.js';
+import { createExtractor } from '../../agents/extractor/agent.js';
 import { runStep } from '../../agents/runtime.js';
 import type { AiUsage } from '../../ai/quota.js';
 import type { AiRouter } from '../../ai/router.js';
+import type { SpeechRouter } from '../../ai/speech.js';
 import type { AgentRunStore } from '../../data/agent-runs.js';
 import type { CaptureStore } from '../../data/captures.js';
 import type { MasterStore } from '../../data/masters.js';
+import type { FileStore } from '../../files/store.js';
 import { CAPTURE_JOB_ATTEMPTS, type CaptureJobData } from '../../queue/queues.js';
 
-/** The AI capture switch and each business's daily AI captures (D19). */
-export type AiSettings = { router: AiRouter; usage: AiUsage; enabled: boolean; dailyLimit: number };
+/** The AI router, speech-to-text, the AI capture switch and each business's daily AI captures (D19, D20). */
+export type AiSettings = { router: AiRouter; speech: SpeechRouter; usage: AiUsage; enabled: boolean; dailyLimit: number };
 
 export type CaptureDeps = {
   captures: CaptureStore;
   masters: MasterStore;
   runs: AgentRunStore;
+  files: FileStore;
   ai: AiSettings;
   clock?: () => number;
 };
@@ -26,15 +29,16 @@ export type CaptureResult =
   | { status: 'waiting'; until: number }
   | { skipped: 'not_found' | 'done' };
 
-/** May this capture go to a model? The switch, a provider with a key, and the business's captures today. */
-async function mayUseAi(ai: AiSettings, businessId: string, captureId: string, now: number): Promise<boolean> {
-  return ai.enabled && ai.router.available && (await ai.usage.claim(businessId, captureId, ai.dailyLimit, now));
+/** May this capture go to a model? The switch, a provider for the task, and the business's captures today. */
+async function mayUseAi(ai: AiSettings, available: boolean, businessId: string, captureId: string, now: number): Promise<boolean> {
+  return ai.enabled && available && (await ai.usage.claim(businessId, captureId, ai.dailyLimit, now));
 }
 
 /**
- * Reads one capture with the agents, step by step (D18, D19): our parser first, then a model for a bill the parser is
- * not sure of. Each step's result is saved before the next one starts, so a job that runs again skips what is done;
- * a capture already ready or failed is left alone.
+ * Reads one capture with the agents, step by step (D18 to D20): a voice note is turned into text, then our parser
+ * reads the text and a model reads a bill the parser is not sure of; a photo goes to a model that reads images.
+ * Each step's result is saved before the next one starts, so a job that runs again skips what is done; a capture
+ * already ready or failed is left alone.
  */
 export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { jobId: string | null }): Promise<CaptureResult> {
   const { businessId, captureId } = job;
@@ -43,26 +47,68 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
   if (!capture) return { skipped: 'not_found' };
   if (capture.status === 'ready' || capture.status === 'failed') return { skipped: 'done' };
 
-  const extractor = createExtractor(deps.ai.router);
+  const extractor = createExtractor({ router: deps.ai.router, speech: deps.ai.speech, files: deps.files });
   const target = { businessId, captureId, jobId: job.jobId };
-  let input: ExtractInput | null = null;
-  const inputOnce = async (): Promise<ExtractInput> => {
-    if (input) return input;
+  const lists = async () => {
     const names = await deps.masters.namesForMatching(businessId);
-    return (input = {
-      text: capture.text ?? '',
+    return {
       intent: capture.intent,
       customers: names.customers.map((c) => ({ id: c.id, names: [c.name] })),
       items: names.items.map((i) => ({ id: i.id, names: [i.name, ...i.aliases], unit: i.unit, ratePaise: i.ratePaise })),
-    });
+    };
   };
+  const startStep = (step: { captureStep: Parameters<CaptureStore['startStep']>[2] }) =>
+    deps.captures.startStep(businessId, captureId, step.captureStep);
+  const wait = async (until: number): Promise<CaptureResult> => {
+    await deps.captures.waitForAi(businessId, captureId, new Date(until));
+    return { status: 'waiting', until };
+  };
+
+  // A photo (D20): a model that reads images, on a provider that does not use our data; otherwise the owner enters
+  // the bill from the photo.
+  if (capture.kind === 'image') {
+    let sure = capture.sure === true;
+    if (capture.extractedBy === null && (await mayUseAi(deps.ai, deps.ai.router.readsPhotos, businessId, captureId, clock()))) {
+      const step = extractor.steps.readPhoto;
+      if (!(await startStep(step))) return { skipped: 'done' };
+      const outcome = await runStep(extractor, step, { ...(await lists()), fileKey: capture.fileKey }, target, deps.runs, clock);
+      if (outcome.ok) {
+        const read = outcome.output;
+        if (read.kind === 'busy') return wait(read.until);
+        await deps.captures.saveExtraction(businessId, captureId, read.extraction, read.sure, 'ai');
+        sure = read.sure;
+      }
+    }
+    await deps.captures.finish(businessId, captureId);
+    return { status: 'ready', sure };
+  }
+
+  // A voice note (D4, D20) is turned into text once; it needs AI, so without it the owner types the bill.
+  let text = capture.kind === 'text' ? capture.text : capture.transcript;
+  if (capture.kind === 'audio' && text === null) {
+    if (!(await mayUseAi(deps.ai, deps.ai.speech.available, businessId, captureId, clock()))) {
+      await deps.captures.fail(businessId, captureId, 'ai_unavailable');
+      return { status: 'failed' };
+    }
+    const step = extractor.steps.transcribe;
+    if (!(await startStep(step))) return { skipped: 'done' };
+    const outcome = await runStep(extractor, step, { fileKey: capture.fileKey }, target, deps.runs, clock);
+    if (!outcome.ok) {
+      await deps.captures.fail(businessId, captureId, 'transcription_failed');
+      return { status: 'failed' };
+    }
+    const heard = outcome.output;
+    if (heard.kind === 'busy') return wait(heard.until);
+    await deps.captures.saveTranscript(businessId, captureId, heard.text);
+    text = heard.text;
+  }
 
   let sure = capture.extraction === null ? null : capture.sure;
   let by = capture.extractedBy;
   if (sure === null) {
     const step = extractor.steps.extract;
-    if (!(await deps.captures.startStep(businessId, captureId, step.captureStep))) return { skipped: 'done' };
-    const outcome = await runStep(extractor, step, await inputOnce(), target, deps.runs, clock);
+    if (!(await startStep(step))) return { skipped: 'done' };
+    const outcome = await runStep(extractor, step, { ...(await lists()), text }, target, deps.runs, clock);
     if (!outcome.ok) {
       await deps.captures.fail(businessId, captureId, 'extraction_failed');
       return { status: 'failed' };
@@ -72,17 +118,14 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     by = 'parser';
   }
 
-  if (!sure && by === 'parser' && (await mayUseAi(deps.ai, businessId, captureId, clock()))) {
+  if (!sure && by === 'parser' && (await mayUseAi(deps.ai, deps.ai.router.available, businessId, captureId, clock()))) {
     const step = extractor.steps.readWithAi;
-    if (!(await deps.captures.startStep(businessId, captureId, step.captureStep))) return { skipped: 'done' };
-    const outcome = await runStep(extractor, step, await inputOnce(), target, deps.runs, clock);
+    if (!(await startStep(step))) return { skipped: 'done' };
+    const outcome = await runStep(extractor, step, { ...(await lists()), text }, target, deps.runs, clock);
     // A model that failed after its retry leaves our parser's reading for the owner to finish.
     if (outcome.ok) {
       const read = outcome.output;
-      if (read.kind === 'busy') {
-        await deps.captures.waitForAi(businessId, captureId, new Date(read.until));
-        return { status: 'waiting', until: read.until };
-      }
+      if (read.kind === 'busy') return wait(read.until);
       await deps.captures.saveExtraction(businessId, captureId, read.extraction, read.sure, 'ai');
       sure = read.sure;
     }
