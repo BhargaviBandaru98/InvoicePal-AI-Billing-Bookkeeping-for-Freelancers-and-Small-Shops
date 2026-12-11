@@ -1,5 +1,5 @@
 import { Worker } from 'bullmq';
-import { loadEnv, r2Config } from '../config/env.js';
+import { loadEnv, s3Config } from '../config/env.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { connectMongo, disconnectMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
@@ -27,7 +27,7 @@ try {
       QUEUE.pdf,
       pdfProcessor({
         invoices: createMongoInvoiceStore(),
-        files: createFileStore(r2Config(env), env.FILES_DIR),
+        files: createFileStore(s3Config(env), env.FILES_DIR),
         maker,
       }),
       // One browser; a few pages at a time is enough for a small shop's bills.

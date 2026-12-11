@@ -18,7 +18,7 @@ function backendEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...fromFile, ...process.env };
 
   const uri = env.E2E_MONGODB_URI ?? withDatabase(env.MONGODB_URI, 'invoicepal_e2e');
-  for (const key of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) delete env[key];
+  for (const key of ['S3_ENDPOINT', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_BUCKET']) delete env[key];
   return {
     ...env,
     NODE_ENV: 'development',
@@ -30,7 +30,7 @@ function backendEnv(): NodeJS.ProcessEnv {
     FIREBASE_AUTH_EMULATOR_HOST: `localhost:${PORTS.auth}`,
     CORS_ORIGINS: `http://localhost:${PORTS.app}`,
     PUBLIC_BASE_URL: `http://localhost:${PORTS.api}`,
-    // PDFs go to a folder of their own, never to R2.
+    // PDFs go to a folder of their own, never to the S3 storage.
     FILES_DIR: '.data/e2e-files',
     CHROME_PATH: env.CHROME_PATH || defaultChrome(),
   };

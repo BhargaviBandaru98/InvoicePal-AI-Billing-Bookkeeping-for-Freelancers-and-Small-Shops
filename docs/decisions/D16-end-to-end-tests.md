@@ -11,7 +11,7 @@
 - **What they run against.** The release web build, the real API and worker, the Firebase Auth emulator, MongoDB
   and Redis. `e2e/services.ts` starts the tests' own API (:8181), worker and app server (:8191) on a separate
   database (`invoicepal_e2e`) and queue prefix (`QUEUE_PREFIX=e2e`), so a run never touches development data or
-  shares jobs with a running worker. PDFs go to a local folder, never to R2. Each run signs in as a new user, so
+  shares jobs with a running worker. PDFs go to a local folder, never to the S3 storage. Each run signs in as a new user, so
   runs do not depend on each other and nothing has to be wiped first.
 - **Where.** In CI on every pull request (job "End-to-end (browser)", MongoDB and Redis from `docker-compose.yml`),
   and locally with `npm run test:e2e` after building the app for the test ports (see `e2e/playwright.config.ts`).

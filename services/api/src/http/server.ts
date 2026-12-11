@@ -1,5 +1,5 @@
 import { createFirebaseVerifier } from '../auth/verifier.js';
-import { loadEnv, publicBaseUrl, r2Config } from '../config/env.js';
+import { loadEnv, publicBaseUrl, s3Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoLedgerStore } from '../data/ledger.js';
@@ -40,7 +40,7 @@ try {
     invoices: createMongoInvoiceStore(),
     ledger: createMongoLedgerStore(),
     pdfQueue,
-    files: createFileStore(r2Config(env), env.FILES_DIR),
+    files: createFileStore(s3Config(env), env.FILES_DIR),
     publicBaseUrl: publicBaseUrl(env),
     corsOrigins: env.CORS_ORIGINS,
     ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),

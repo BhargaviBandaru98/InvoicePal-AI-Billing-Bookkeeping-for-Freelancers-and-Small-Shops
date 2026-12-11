@@ -23,10 +23,17 @@
   it renders is our own escaped template with the network blocked. Jobs have a fixed ID per bill, status and
   language, so a repeat while one is waiting does nothing; a job that used up its retries is cleared when the
   PDF is asked for again.
-- **Storage:** Cloudflare R2 through the S3 API (`@aws-sdk/client-s3`), private bucket; the API streams
-  the PDF to the customer, so the bucket is never public. Until R2 keys are set, development uses a local
-  folder; production refuses to start without R2. R2 has no India-only region (location hint Asia-Pacific),
-  so stored PDFs are not guaranteed to stay in India as D8 says; MongoDB (the source of truth) still does.
+- **Storage (changed 2026-12-11):** any S3-compatible service through the S3 API (`@aws-sdk/client-s3`),
+  set by five `S3_` settings (endpoint, region, key, secret, bucket); now **Backblaze B2**, region EU Central,
+  private bucket with its default encryption switched on, an application key limited to that bucket. The API streams the PDF to the customer, so the
+  bucket is never public. Until the settings are set, development uses a local folder; production refuses to
+  start without them. The client sends only the checksums S3 requires, since not every S3-compatible service
+  takes the SDK's newer extra ones. Stored files are in the EU, not India, unlike D8's wish; MongoDB (the
+  source of truth) stays in Mumbai. The privacy page says so.
+  *Was:* Cloudflare R2. Changed because R2 needs a Visa, Mastercard or credit card on file and the owner has
+  only a RuPay debit card; B2's free 10 GB needs no card. B2's free tier allows 2,500 file downloads a day
+  (enough for development, tests and the demo); a public launch moves to a paid plan or back to R2 by changing
+  the five settings only.
 - **Customer link:** `/i/{token}` on the API, no sign-in. The token is 32 random URL-safe characters made
   on Issue and kept for the life of the bill (the owner chose "always works"). A cancelled bill shows a
   clear Cancelled banner and its PDF is made again with a Cancelled stamp. The page is `noindex`, sends no
@@ -46,7 +53,7 @@
   wait). A Copy link button is there for shops without WhatsApp on the computer.
 - **Amount due** on the page is the total until payments arrive (next branch), and 0 for a cancelled bill.
 
-**Why:** the requirements fix Puppeteer, R2 and a public link but not the language rules, how fonts are
+**Why:** the requirements fix Puppeteer, object storage and a public link but not the language rules, how fonts are
 loaded, how long a link lives, or what a cancelled bill's link shows.
 
 **Open:** the CA confirms the field checklist, the "computer-generated, no signature needed" line and the
