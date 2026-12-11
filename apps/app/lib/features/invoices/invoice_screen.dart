@@ -435,7 +435,7 @@ class _EditorState extends ConsumerState<_Editor> {
               OutlinedButton.icon(
                 onPressed: _busy ? null : _chooseDueDate,
                 icon: const Icon(Icons.event_outlined),
-                label: Text(showDate(context, _dueDate)),
+                label: Text(showDate(_dueDate)),
               ),
             ],
           ),
@@ -608,8 +608,8 @@ class _DetailState extends ConsumerState<_Detail> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (invoice.invoiceDate case final date?) fact(l.billDate, showDate(context, date)),
-              fact(l.dueDate, showDate(context, invoice.dueDate)),
+              if (invoice.invoiceDate case final date?) fact(l.billDate, showDate(date)),
+              fact(l.dueDate, showDate(invoice.dueDate)),
               fact(l.placeOfSupply, stateLabel(context, invoice.placeOfSupply)),
               const SizedBox(height: Space.sm),
               Text(l.billTo, style: t.titleSmall),
@@ -654,7 +654,7 @@ class _DetailState extends ConsumerState<_Detail> {
         if (invoice.status == InvoiceStatus.cancelled) ...[
           const SizedBox(height: Space.md),
           if (invoice.cancelledAt case final at?)
-            Text(l.cancelledOn(showDate(context, isoDate(at.toLocal()))), style: t.bodyMedium),
+            Text(l.cancelledOn(showDate(isoDate(at.toLocal()))), style: t.bodyMedium),
           if (invoice.cancelReason case final reason?) Text(l.reasonLabel(reason), style: t.bodyMedium),
         ],
         if (invoice.status == InvoiceStatus.issued) ...[

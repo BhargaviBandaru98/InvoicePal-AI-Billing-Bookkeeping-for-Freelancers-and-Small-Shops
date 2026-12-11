@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,8 +29,8 @@ String newIdempotencyKey() {
 String isoDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-String showDate(BuildContext context, String iso) =>
-    DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(DateTime.parse(iso));
+/// "2026-12-18" → "18-12-2026": Indian date format in every language (FR-8.3).
+String showDate(String iso) => '${iso.substring(8, 10)}-${iso.substring(5, 7)}-${iso.substring(0, 4)}';
 
 /// "36" from StateCode.n36.
 String stateCodeText(StateCode code) => code.name.substring(1);

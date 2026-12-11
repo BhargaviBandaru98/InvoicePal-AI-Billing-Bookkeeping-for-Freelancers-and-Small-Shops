@@ -13,26 +13,38 @@ import 'masters_test.dart' show desktop, en, enter, phone, ravi, rice, tapText;
     ..customers.add(customer ?? ravi());
   return (
     masters: masters,
-    invoices: FakeInvoiceApi(business: testBusiness(gstType: GstType.regular), masters: masters),
+    invoices: FakeInvoiceApi(
+      business: testBusiness(gstType: GstType.regular),
+      masters: masters,
+    ),
     account: FakeAccountApi(gstType: GstType.regular),
   );
 }
 
-Future<void> openEditor(WidgetTester tester, ({FakeMasterApi masters, FakeInvoiceApi invoices, FakeAccountApi account}) shop,
-    {Size size = desktop, Map<String, Object> saved = en}) async {
-  await pumpApp(tester,
-      size: size,
-      saved: saved,
-      location: '/app/invoices/new',
-      api: shop.account,
-      masters: shop.masters,
-      invoices: shop.invoices);
+Future<void> openEditor(
+  WidgetTester tester,
+  ({FakeMasterApi masters, FakeInvoiceApi invoices, FakeAccountApi account}) shop, {
+  Size size = desktop,
+  Map<String, Object> saved = en,
+}) async {
+  await pumpApp(
+    tester,
+    size: size,
+    saved: saved,
+    location: '/app/invoices/new',
+    api: shop.account,
+    masters: shop.masters,
+    invoices: shop.invoices,
+  );
 }
 
 Finder row(String label) => find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
 
-void expectRow(String label, String amount) =>
-    expect(find.descendant(of: row(label), matching: find.text(amount)), findsOneWidget, reason: '$label = $amount');
+void expectRow(String label, String amount) => expect(
+  find.descendant(of: row(label), matching: find.text(amount)),
+  findsOneWidget,
+  reason: '$label = $amount',
+);
 
 void main() {
   group('bill editor (FR-1.5, FR-2.1 to FR-2.6)', () {
@@ -41,6 +53,10 @@ void main() {
       await openEditor(tester, shop);
       expect(find.text('Walk-in customer'), findsOneWidget);
       expect(find.text('Tax invoice'), findsOneWidget);
+      // Indian date format (FR-8.3): the due date is 7 days from today.
+      final due = DateTime.now().add(const Duration(days: 7));
+      final dd = due.day.toString().padLeft(2, '0'), mm = due.month.toString().padLeft(2, '0');
+      expect(find.text('$dd-$mm-${due.year}'), findsOneWidget);
 
       await tapText(tester, 'Add item');
       await tapText(tester, 'Rice');
@@ -117,12 +133,14 @@ void main() {
 
     testWidgets('a composition or unregistered shop makes a bill of supply with no GST', (tester) async {
       final masters = FakeMasterApi()..items.add(rice());
-      await pumpApp(tester,
-          size: desktop,
-          saved: en,
-          location: '/app/invoices/new',
-          masters: masters,
-          invoices: FakeInvoiceApi(masters: masters));
+      await pumpApp(
+        tester,
+        size: desktop,
+        saved: en,
+        location: '/app/invoices/new',
+        masters: masters,
+        invoices: FakeInvoiceApi(masters: masters),
+      );
       expect(find.text('Bill of supply'), findsOneWidget);
       await tapText(tester, 'Add item');
       await tapText(tester, 'Rice');
@@ -169,29 +187,38 @@ void main() {
     testWidgets('Cancel keeps the number and records the reason', (tester) async {
       final shop = regularShop();
       final draft = await shop.invoices.create(
-          'k' * 32,
-          InvoiceDraft((b) => b
+        'k' * 32,
+        InvoiceDraft(
+          (b) => b
             ..customerId = 'c' * 24
             ..dueDate = '2026-12-18'
             ..notes = null
-            ..lines.add(InvoiceLineInput((x) => x
-              ..itemId = 'a' * 24
-              ..name = 'Rice'
-              ..hsnSac = '1006'
-              ..unit = Unit.KGS
-              ..qty = 1000
-              ..ratePaise = 6050
-              ..rateIncludesTax = true
-              ..gstRate = 500
-              ..discount = null))));
+            ..lines.add(
+              InvoiceLineInput(
+                (x) => x
+                  ..itemId = 'a' * 24
+                  ..name = 'Rice'
+                  ..hsnSac = '1006'
+                  ..unit = Unit.KGS
+                  ..qty = 1000
+                  ..ratePaise = 6050
+                  ..rateIncludesTax = true
+                  ..gstRate = 500
+                  ..discount = null,
+              ),
+            ),
+        ),
+      );
       await shop.invoices.issue(draft.id);
-      await pumpApp(tester,
-          size: desktop,
-          saved: en,
-          location: '/app/invoices/${draft.id}',
-          api: shop.account,
-          masters: shop.masters,
-          invoices: shop.invoices);
+      await pumpApp(
+        tester,
+        size: desktop,
+        saved: en,
+        location: '/app/invoices/${draft.id}',
+        api: shop.account,
+        masters: shop.masters,
+        invoices: shop.invoices,
+      );
 
       await tapText(tester, 'Cancel bill');
       expect(find.text('Cancel bill INV/2026-27/0001?'), findsOneWidget);
@@ -199,7 +226,10 @@ void main() {
       expect(shop.invoices.invoices.single.status, InvoiceStatus.issued);
 
       await tapText(tester, 'Cancel bill');
-      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Wrong rate');
+      await tester.enterText(
+        find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
+        'Wrong rate',
+      );
       await tapText(tester, 'Cancel bill');
       expect(shop.invoices.lastCancelReason, 'Wrong rate');
       expect(find.text('Bill cancelled'), findsOneWidget);
@@ -213,31 +243,39 @@ void main() {
   group('bills list (FR-2.9)', () {
     testWidgets('filters by status and finds by customer', (tester) async {
       final shop = regularShop();
-      InvoiceDraft draftFor(String? customerId) => InvoiceDraft((b) => b
-        ..customerId = customerId
-        ..dueDate = '2999-12-31'
-        ..notes = null
-        ..lines.add(InvoiceLineInput((x) => x
-          ..itemId = null
-          ..name = 'Tea'
-          ..hsnSac = null
-          ..unit = Unit.PCS
-          ..qty = 1000
-          ..ratePaise = 1000
-          ..rateIncludesTax = false
-          ..gstRate = 0
-          ..discount = null)));
+      InvoiceDraft draftFor(String? customerId) => InvoiceDraft(
+        (b) => b
+          ..customerId = customerId
+          ..dueDate = '2999-12-31'
+          ..notes = null
+          ..lines.add(
+            InvoiceLineInput(
+              (x) => x
+                ..itemId = null
+                ..name = 'Tea'
+                ..hsnSac = null
+                ..unit = Unit.PCS
+                ..qty = 1000
+                ..ratePaise = 1000
+                ..rateIncludesTax = false
+                ..gstRate = 0
+                ..discount = null,
+            ),
+          ),
+      );
       final issued = await shop.invoices.create('a' * 32, draftFor('c' * 24));
       await shop.invoices.issue(issued.id);
       await shop.invoices.create('b' * 32, draftFor(null));
 
-      await pumpApp(tester,
-          size: desktop,
-          saved: en,
-          location: '/app/invoices',
-          api: shop.account,
-          masters: shop.masters,
-          invoices: shop.invoices);
+      await pumpApp(
+        tester,
+        size: desktop,
+        saved: en,
+        location: '/app/invoices',
+        api: shop.account,
+        masters: shop.masters,
+        invoices: shop.invoices,
+      );
       expect(find.text('INV/2026-27/0001'), findsOneWidget);
       expect(find.text('Draft bill'), findsOneWidget);
 
@@ -255,7 +293,14 @@ void main() {
 
     testWidgets('New bill → Type a bill opens the editor', (tester) async {
       final shop = regularShop();
-      await pumpApp(tester, size: desktop, saved: en, api: shop.account, masters: shop.masters, invoices: shop.invoices);
+      await pumpApp(
+        tester,
+        size: desktop,
+        saved: en,
+        api: shop.account,
+        masters: shop.masters,
+        invoices: shop.invoices,
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'New bill'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Type a bill');

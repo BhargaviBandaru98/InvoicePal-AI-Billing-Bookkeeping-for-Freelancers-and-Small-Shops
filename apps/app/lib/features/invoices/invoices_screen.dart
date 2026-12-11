@@ -49,7 +49,7 @@ class InvoicesScreen extends ConsumerWidget {
           [
             invoice.customer?.name ?? l.walkIn,
             formatRupees(invoice.totals.totalPaise),
-            l.dueOn(showDate(context, invoice.dueDate)),
+            l.dueOn(showDate(invoice.dueDate)),
           ].join(' · '),
         ),
         trailing: StatusBadge(badgeFor(invoice, today)),

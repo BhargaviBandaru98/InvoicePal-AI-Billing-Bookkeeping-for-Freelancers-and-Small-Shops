@@ -794,7 +794,7 @@
     "placeholders": {
       "date": {
         "type": "String",
-        "example": "18 Dec 2026"
+        "example": "18-12-2026"
       }
     }
   },
@@ -892,7 +892,7 @@
     "placeholders": {
       "date": {
         "type": "String",
-        "example": "11 Dec 2026"
+        "example": "11-12-2026"
       }
     }
   },
