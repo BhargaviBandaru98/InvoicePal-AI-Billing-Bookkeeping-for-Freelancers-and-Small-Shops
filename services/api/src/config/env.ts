@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { S3Config } from '../files/store.js';
+
 // Empty strings in .env files mean "not set".
 const optional = z
   .string()
@@ -42,12 +44,20 @@ const EnvSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
-    /** Cloudflare R2 for PDFs: all four, or none to use FILES_DIR (development only). */
-    R2_ACCOUNT_ID: optional,
-    R2_ACCESS_KEY_ID: optional,
-    R2_SECRET_ACCESS_KEY: optional,
-    R2_BUCKET: optional,
-    /** Local folder for PDFs while R2 is not set up (development only). */
+    /**
+     * S3-compatible storage for files (D14; Backblaze B2 now): all five, or none to use FILES_DIR (development
+     * only). Endpoint and region come from the provider, e.g. https://s3.eu-central-003.backblazeb2.com.
+     */
+    S3_ENDPOINT: optional.refine((v) => v === undefined || /^https:\/\/[a-z0-9.-]+\/?$/.test(v), {
+      message: 'an https:// address with no path',
+    }),
+    S3_REGION: optional.refine((v) => v === undefined || /^[a-z0-9-]+$/.test(v), {
+      message: 'letters, digits and -',
+    }),
+    S3_ACCESS_KEY_ID: optional,
+    S3_SECRET_ACCESS_KEY: optional,
+    S3_BUCKET: optional,
+    /** Local folder for files while S3 storage is not set up (development only). */
     FILES_DIR: z.string().default('.data/files'),
   })
   .refine((env) => !(env.NODE_ENV === 'production' && env.FIREBASE_AUTH_EMULATOR_HOST), {
@@ -56,14 +66,15 @@ const EnvSchema = z
   })
   .refine(
     (env) => {
-      const set = [env.R2_ACCOUNT_ID, env.R2_ACCESS_KEY_ID, env.R2_SECRET_ACCESS_KEY, env.R2_BUCKET].filter(Boolean);
-      return set.length === 0 || set.length === 4;
+      const set = [env.S3_ENDPOINT, env.S3_REGION, env.S3_ACCESS_KEY_ID, env.S3_SECRET_ACCESS_KEY, env.S3_BUCKET];
+      const count = set.filter(Boolean).length;
+      return count === 0 || count === set.length;
     },
-    { message: 'Set all four R2_ variables, or none', path: ['R2_BUCKET'] },
+    { message: 'Set all five S3_ variables, or none', path: ['S3_BUCKET'] },
   )
-  .refine((env) => !(env.NODE_ENV === 'production' && !env.R2_BUCKET), {
-    message: 'R2 must be set up in production (a local folder is for development only)',
-    path: ['R2_BUCKET'],
+  .refine((env) => !(env.NODE_ENV === 'production' && !env.S3_BUCKET), {
+    message: 'S3 storage must be set up in production (a local folder is for development only)',
+    path: ['S3_BUCKET'],
   })
   .refine((env) => !(env.NODE_ENV === 'production' && !env.PUBLIC_BASE_URL), {
     message: 'PUBLIC_BASE_URL must be set in production',
@@ -81,16 +92,15 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   return result.data;
 }
 
-/** R2 settings when all four are set, otherwise null (development uses FILES_DIR). */
-export function r2Config(
-  env: Env,
-): { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string } | null {
-  return env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET
+/** S3 storage settings when all five are set, otherwise null (development uses FILES_DIR). */
+export function s3Config(env: Env): S3Config | null {
+  return env.S3_ENDPOINT && env.S3_REGION && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY && env.S3_BUCKET
     ? {
-        accountId: env.R2_ACCOUNT_ID,
-        accessKeyId: env.R2_ACCESS_KEY_ID,
-        secretAccessKey: env.R2_SECRET_ACCESS_KEY,
-        bucket: env.R2_BUCKET,
+        endpoint: env.S3_ENDPOINT.replace(/\/+$/, ''),
+        region: env.S3_REGION,
+        accessKeyId: env.S3_ACCESS_KEY_ID,
+        secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+        bucket: env.S3_BUCKET,
       }
     : null;
 }

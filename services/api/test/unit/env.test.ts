@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadEnv, publicBaseUrl, r2Config } from '../../src/config/env.js';
+import { loadEnv, publicBaseUrl, s3Config } from '../../src/config/env.js';
 
 const base = {
   MONGODB_URI: 'mongodb://localhost:27017/x',
@@ -45,31 +45,44 @@ describe('Firebase and CORS settings', () => {
   });
 });
 
-describe('PDF settings (D14)', () => {
-  const r2 = { R2_ACCOUNT_ID: 'acc', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'secret', R2_BUCKET: 'bills' };
+describe('File storage settings (D14)', () => {
+  const s3 = {
+    S3_ENDPOINT: 'https://s3.eu-central-003.backblazeb2.com/',
+    S3_REGION: 'eu-central-003',
+    S3_ACCESS_KEY_ID: 'id',
+    S3_SECRET_ACCESS_KEY: 'secret',
+    S3_BUCKET: 'bills',
+  };
   const prod = { ...base, NODE_ENV: 'production', PUBLIC_BASE_URL: 'https://api.example.in' };
 
   it('uses a local folder and the API address in development', () => {
     const env = loadEnv(base);
-    expect(r2Config(env)).toBeNull();
+    expect(s3Config(env)).toBeNull();
     expect(env.FILES_DIR).toBe('.data/files');
     expect(publicBaseUrl(env)).toBe('http://localhost:8080');
   });
 
-  it('takes all four R2 settings or none', () => {
-    expect(r2Config(loadEnv({ ...base, ...r2 }))).toEqual({
-      accountId: 'acc',
+  it('takes all five S3 settings or none', () => {
+    expect(s3Config(loadEnv({ ...base, ...s3 }))).toEqual({
+      endpoint: 'https://s3.eu-central-003.backblazeb2.com',
+      region: 'eu-central-003',
       accessKeyId: 'id',
       secretAccessKey: 'secret',
       bucket: 'bills',
     });
-    expect(() => loadEnv({ ...base, R2_BUCKET: 'bills' })).toThrow(/R2_/);
+    expect(() => loadEnv({ ...base, S3_BUCKET: 'bills' })).toThrow(/S3_/);
   });
 
-  it('refuses production without R2 or a public address', () => {
-    expect(() => loadEnv(prod)).toThrow(/R2 must be set up/);
-    expect(() => loadEnv({ ...base, ...r2, NODE_ENV: 'production' })).toThrow(/PUBLIC_BASE_URL/);
-    expect(publicBaseUrl(loadEnv({ ...prod, ...r2, PUBLIC_BASE_URL: 'https://api.example.in/' }))).toBe(
+  it('refuses an endpoint that is not https or has a path, and a region with other characters', () => {
+    expect(() => loadEnv({ ...base, ...s3, S3_ENDPOINT: 'http://s3.example.com' })).toThrow(/https/);
+    expect(() => loadEnv({ ...base, ...s3, S3_ENDPOINT: 'https://s3.example.com/bills' })).toThrow(/https/);
+    expect(() => loadEnv({ ...base, ...s3, S3_REGION: 'EU Central' })).toThrow(/letters, digits/);
+  });
+
+  it('refuses production without S3 storage or a public address', () => {
+    expect(() => loadEnv(prod)).toThrow(/S3 storage must be set up/);
+    expect(() => loadEnv({ ...base, ...s3, NODE_ENV: 'production' })).toThrow(/PUBLIC_BASE_URL/);
+    expect(publicBaseUrl(loadEnv({ ...prod, ...s3, PUBLIC_BASE_URL: 'https://api.example.in/' }))).toBe(
       'https://api.example.in',
     );
   });

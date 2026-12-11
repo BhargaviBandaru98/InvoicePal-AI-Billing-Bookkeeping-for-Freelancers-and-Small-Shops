@@ -72,11 +72,11 @@ const en = {
   },
   cta: { h: 'Make your next bill by voice.', button: 'Get started' },
   privacy: {
-    title: 'Privacy policy', updated: 'Last updated 10 December 2026',
+    title: 'Privacy policy', updated: 'Last updated 11 December 2026',
     draft: 'Draft for the pilot. It will be reviewed before public launch.',
     sections: [
       { h: 'What we store', p: 'Your business details, your customers and items, your invoices, payments and expenses, and the voice notes and photos you use to make bills.' },
-      { h: 'Where it is stored', p: 'Records are kept in MongoDB Atlas in Mumbai. Files such as invoice PDFs, voice notes and photos are kept in Cloudflare R2. Sign-in is handled by Google through Firebase.' },
+      { h: 'Where it is stored', p: 'Records are kept in MongoDB Atlas in Mumbai. Files such as invoice PDFs, voice notes and photos are kept in Backblaze B2 in the European Union. Sign-in is handled by Google through Firebase.' },
       { h: 'How AI is used', p: 'To turn a voice note, photo or line of text into a draft invoice, we may send it to speech and AI services (Groq, Cloudflare Workers AI, OpenRouter and Google Gemini). Customer phone numbers are never sent to them, and Google Gemini only receives text with names removed. The AI only prepares drafts; you confirm every bill.' },
       { h: 'What we never do', p: 'We do not sell your data or show ads. We do not message your customers ourselves: you send reminders from your own WhatsApp.' },
       { h: 'Your choices', p: 'You can ask us to delete your account and its data at any time.' },
@@ -152,11 +152,11 @@ const hi: Strings = {
   },
   cta: { h: 'अपना अगला बिल आवाज़ से बनाइए।', button: 'शुरू करें' },
   privacy: {
-    title: 'गोपनीयता नीति', updated: 'आख़िरी बदलाव 10 दिसंबर 2026',
+    title: 'गोपनीयता नीति', updated: 'आख़िरी बदलाव 11 दिसंबर 2026',
     draft: 'पायलट के लिए ड्राफ़्ट। सार्वजनिक लॉन्च से पहले इसकी समीक्षा होगी।',
     sections: [
       { h: 'हम क्या रखते हैं', p: 'आपके कारोबार की जानकारी, आपके ग्राहक और सामान, आपके इनवॉइस, भुगतान और खर्च, और बिल बनाने के लिए इस्तेमाल किए गए वॉइस नोट और फ़ोटो।' },
-      { h: 'यह कहाँ रखा जाता है', p: 'रिकॉर्ड मुंबई में MongoDB Atlas में रखे जाते हैं। इनवॉइस PDF, वॉइस नोट और फ़ोटो जैसी फ़ाइलें Cloudflare R2 में रखी जाती हैं। साइन-इन Google, Firebase के ज़रिए संभालता है।' },
+      { h: 'यह कहाँ रखा जाता है', p: 'रिकॉर्ड मुंबई में MongoDB Atlas में रखे जाते हैं। इनवॉइस PDF, वॉइस नोट और फ़ोटो जैसी फ़ाइलें यूरोपीय संघ (EU) में Backblaze B2 में रखी जाती हैं। साइन-इन Google, Firebase के ज़रिए संभालता है।' },
       { h: 'AI का इस्तेमाल कैसे होता है', p: 'वॉइस नोट, फ़ोटो या टेक्स्ट की लाइन को ड्राफ़्ट इनवॉइस में बदलने के लिए हम उसे स्पीच और AI सेवाओं (Groq, Cloudflare Workers AI, OpenRouter और Google Gemini) को भेज सकते हैं। ग्राहकों के फ़ोन नंबर उन्हें कभी नहीं भेजे जाते, और Google Gemini को सिर्फ़ नाम हटाया हुआ टेक्स्ट मिलता है। AI सिर्फ़ ड्राफ़्ट बनाता है; हर बिल आप पक्का करते हैं।' },
       { h: 'हम क्या कभी नहीं करते', p: 'हम आपका डेटा नहीं बेचते और विज्ञापन नहीं दिखाते। हम आपके ग्राहकों को खुद संदेश नहीं भेजते: रिमाइंडर आप अपने WhatsApp से भेजते हैं।' },
       { h: 'आपके विकल्प', p: 'आप कभी भी हमसे अपना खाता और उसका डेटा मिटाने के लिए कह सकते हैं।' },
@@ -230,11 +230,11 @@ const te: Strings = {
   },
   cta: { h: 'మీ తర్వాతి బిల్లును మాటతో చేయండి.', button: 'ప్రారంభించండి' },
   privacy: {
-    title: 'గోప్యతా విధానం', updated: 'చివరి మార్పు 10 డిసెంబర్ 2026',
+    title: 'గోప్యతా విధానం', updated: 'చివరి మార్పు 11 డిసెంబర్ 2026',
     draft: 'పైలట్ కోసం డ్రాఫ్ట్. పబ్లిక్ లాంచ్‌కు ముందు దీన్ని సమీక్షిస్తాం.',
     sections: [
       { h: 'మేము ఏమి నిల్వ చేస్తాం', p: 'మీ వ్యాపార వివరాలు, మీ కస్టమర్లు, వస్తువులు, మీ ఇన్‌వాయిస్‌లు, చెల్లింపులు, ఖర్చులు, బిల్లులు చేయడానికి మీరు వాడే వాయిస్ నోట్లు, ఫోటోలు.' },
-      { h: 'ఎక్కడ నిల్వ చేస్తాం', p: 'రికార్డులు ముంబైలోని MongoDB Atlasలో ఉంటాయి. ఇన్‌వాయిస్ PDFలు, వాయిస్ నోట్లు, ఫోటోల వంటి ఫైళ్లు Cloudflare R2లో ఉంటాయి. సైన్-ఇన్‌ను Google, Firebase ద్వారా నిర్వహిస్తుంది.' },
+      { h: 'ఎక్కడ నిల్వ చేస్తాం', p: 'రికార్డులు ముంబైలోని MongoDB Atlasలో ఉంటాయి. ఇన్‌వాయిస్ PDFలు, వాయిస్ నోట్లు, ఫోటోల వంటి ఫైళ్లు యూరోపియన్ యూనియన్ (EU)లోని Backblaze B2లో ఉంటాయి. సైన్-ఇన్‌ను Google, Firebase ద్వారా నిర్వహిస్తుంది.' },
       { h: 'AIని ఎలా వాడతాం', p: 'వాయిస్ నోట్, ఫోటో లేదా టెక్స్ట్ లైన్‌ను డ్రాఫ్ట్ ఇన్‌వాయిస్‌గా మార్చడానికి దాన్ని స్పీచ్, AI సేవలకు (Groq, Cloudflare Workers AI, OpenRouter, Google Gemini) పంపవచ్చు. కస్టమర్ల ఫోన్ నంబర్లు వాటికి ఎప్పుడూ పంపం, Google Geminiకి పేర్లు తీసేసిన టెక్స్ట్ మాత్రమే వెళ్తుంది. AI డ్రాఫ్ట్‌లు మాత్రమే తయారు చేస్తుంది; ప్రతి బిల్లును మీరే నిర్ధారిస్తారు.' },
       { h: 'మేము ఎప్పుడూ చేయనివి', p: 'మీ డేటాను అమ్మం, ప్రకటనలు చూపం. మీ కస్టమర్లకు మేమే సందేశాలు పంపం: రిమైండర్లను మీరు మీ WhatsApp నుంచి పంపుతారు.' },
       { h: 'మీ ఎంపికలు', p: 'మీ ఖాతాను, దాని డేటాను తొలగించమని ఎప్పుడైనా మమ్మల్ని అడగవచ్చు.' },

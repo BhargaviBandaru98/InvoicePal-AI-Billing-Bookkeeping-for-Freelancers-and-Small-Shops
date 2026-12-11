@@ -130,8 +130,20 @@ _Last updated: 2026-12-11_
   three runs in a row (about 27 s each). The CI job has not run yet.
 - How to run locally: build the app as in `e2e/playwright.config.ts`, then `npm run test:e2e`.
 
+### Done in Phase 2 (branch `phase-2/s3-storage`, D14 storage changed)
+- Storage moved from Cloudflare R2 to any S3-compatible service, now Backblaze B2 (EU Central): R2 needs a
+  Visa, Mastercard or credit card and the owner has only RuPay; B2's free 10 GB needs no card.
+- API: `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` replace the four
+  `R2_` settings (all five or none; https endpoint with no path; production refuses to start without them).
+  The S3 client sends only the checksums S3 requires. 180 unit tests.
+- Docs: D14 (storage, with what it was and why it changed), D8 (files on B2; Oracle sign-up needs a card,
+  open), D16, privacy page in three languages ("files in Backblaze B2 in the European Union", dated
+  11 December 2026), requirements doc.
+- Not run yet against B2: waits for the owner's bucket and key.
+
 ### Next in Phase 2
-- R2: the owner creates the bucket and keys and adds the four `R2_` lines to `.env`; then one run with R2.
+- Backblaze B2: the owner creates the account, a private bucket in EU Central and an application key for it,
+  and adds the five `S3_` lines to `.env`; then one PDF run against B2.
 - CA review of sample invoices (tax invoice, bill of supply, other state, discount, round-off, cancelled,
   part paid) together with the CA points under Known issues.
 - Merge PRs #1 to #6 in order (the owner merges).
@@ -144,9 +156,11 @@ _Last updated: 2026-12-11_
 - CA to confirm the D13 rounding, discount before tax, walk-in bills without a name, and D7.
 - CA to confirm the field checklist in `docs/gst-invoice-fields.md` (billing address as delivery address,
   the computer-generated line, composition wording, HSN digits).
-- PDFs are kept in the local folder until R2 is set up; the R2 code path has not run yet.
+- PDFs are kept in the local folder until B2 is set up; the S3 code path has not run yet.
 - The Docker image's Chromium is only built in CI, not run (no Docker here).
-- R2 has no India-only region; stored PDFs may sit outside India (D14 notes this against D8).
+- Files on B2 are in the EU, not India (D14 notes this against D8). B2's free tier allows 2,500 file
+  downloads a day; a public launch needs a paid plan. The new Hindi and Telugu privacy lines need review too.
+- The staging server (D8, Oracle Cloud) needs a card at sign-up; decide the host again before staging.
 - CA to confirm D15: a discount / write-off adjustment as the way to record a settlement discount.
 - Reminders (Phase 4) must stop once a bill is paid (D15 open point).
 - The statement message lists at most 10 unpaid bills; the rest are counted, not linked.
@@ -234,7 +248,7 @@ _Last updated: 2026-12-11_
 - Open the free accounts (team task): Oracle Cloud, MongoDB Atlas, Cloudflare, Firebase, Groq,
   Google AI Studio, OpenRouter, Sentry, GitHub Student Pack.
 - Staging: `infra/` setup script for the Oracle server, Compose file for staging, Cloudflare Tunnel,
-  nightly backup to R2, and a CI deploy job. Written once the Oracle account exists.
+  nightly backup to B2, and a CI deploy job. Written once the Oracle account exists.
 - Collect sample bills and voice notes for the Phase 3 eval.
 
 ### Known issues / not yet verified
