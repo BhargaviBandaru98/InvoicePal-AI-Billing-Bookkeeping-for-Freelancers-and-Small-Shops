@@ -20,12 +20,13 @@ class AccentButton extends StatelessWidget {
   }
 }
 
-enum InvoiceStatus { paid, partPaid, due, overdue, draft }
+/// How a bill's state is shown. Named apart from the API's InvoiceStatus, which it is mapped from.
+enum BadgeStatus { paid, partPaid, due, overdue, draft, cancelled }
 
 /// Status pill. The caller may pass longer text, e.g. "Overdue 6 days".
 class StatusBadge extends StatelessWidget {
   const StatusBadge(this.status, {super.key, this.text});
-  final InvoiceStatus status;
+  final BadgeStatus status;
   final String? text;
 
   @override
@@ -33,11 +34,12 @@ class StatusBadge extends StatelessWidget {
     final c = AppColors.of(context);
     final l = AppLocalizations.of(context);
     final (fg, bg, label) = switch (status) {
-      InvoiceStatus.paid => (c.paid, c.paidSoft, l.statusPaid),
-      InvoiceStatus.partPaid => (c.due, c.dueSoft, l.statusPartPaid),
-      InvoiceStatus.due => (c.due, c.dueSoft, l.statusDue),
-      InvoiceStatus.overdue => (c.overdue, c.overdueSoft, l.statusOverdue),
-      InvoiceStatus.draft => (c.draft, c.draftSoft, l.statusDraft),
+      BadgeStatus.paid => (c.paid, c.paidSoft, l.statusPaid),
+      BadgeStatus.partPaid => (c.due, c.dueSoft, l.statusPartPaid),
+      BadgeStatus.due => (c.due, c.dueSoft, l.statusDue),
+      BadgeStatus.overdue => (c.overdue, c.overdueSoft, l.statusOverdue),
+      BadgeStatus.draft => (c.draft, c.draftSoft, l.statusDraft),
+      BadgeStatus.cancelled => (c.draft, c.draftSoft, l.statusCancelled),
     };
     return AnimatedContainer(
       duration: Motion.fast(context),
@@ -63,11 +65,12 @@ class AppCard extends StatelessWidget {
 
 /// Labelled text input: label above, 44 px tall field.
 class AppTextField extends StatelessWidget {
-  const AppTextField({super.key, required this.label, this.controller, this.hint, this.keyboardType});
+  const AppTextField({super.key, required this.label, this.controller, this.hint, this.keyboardType, this.maxLength});
   final String label;
   final String? hint;
   final TextEditingController? controller;
   final TextInputType? keyboardType;
+  final int? maxLength;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +83,7 @@ class AppTextField extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          maxLength: maxLength,
           decoration: InputDecoration(hintText: hint),
         ),
       ],

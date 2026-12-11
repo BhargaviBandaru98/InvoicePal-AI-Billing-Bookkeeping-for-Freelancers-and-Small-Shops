@@ -14,6 +14,8 @@ final accountApiProvider = Provider<AccountApi>((ref) => GeneratedAccountApi(ref
 /// Customers and items. Widget tests replace it with a fake.
 final masterApiProvider = Provider<MasterApi>((ref) => GeneratedMasterApi(ref.watch(authServiceProvider)));
 
+final invoiceApiProvider = Provider<InvoiceApi>((ref) => GeneratedInvoiceApi(ref.watch(authServiceProvider)));
+
 sealed class SessionState {
   const SessionState();
 }

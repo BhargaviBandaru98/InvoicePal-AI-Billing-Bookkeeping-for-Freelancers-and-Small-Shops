@@ -1,0 +1,276 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:invoicepal_api/invoicepal_api.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'app_test.dart' show pumpApp;
+import 'fakes.dart';
+import 'masters_test.dart' show desktop, en, enter, phone, ravi, rice, tapText;
+
+/// Shop in Telangana (36) registered for GST, with Rice (₹60.50 a kg incl. 5% GST) and Ravi (Telangana).
+({FakeMasterApi masters, FakeInvoiceApi invoices, FakeAccountApi account}) regularShop({Customer? customer}) {
+  final masters = FakeMasterApi()
+    ..items.add(rice())
+    ..customers.add(customer ?? ravi());
+  return (
+    masters: masters,
+    invoices: FakeInvoiceApi(business: testBusiness(gstType: GstType.regular), masters: masters),
+    account: FakeAccountApi(gstType: GstType.regular),
+  );
+}
+
+Future<void> openEditor(WidgetTester tester, ({FakeMasterApi masters, FakeInvoiceApi invoices, FakeAccountApi account}) shop,
+    {Size size = desktop, Map<String, Object> saved = en}) async {
+  await pumpApp(tester,
+      size: size,
+      saved: saved,
+      location: '/app/invoices/new',
+      api: shop.account,
+      masters: shop.masters,
+      invoices: shop.invoices);
+}
+
+Finder row(String label) => find.ancestor(of: find.text(label), matching: find.byType(Row)).first;
+
+void expectRow(String label, String amount) =>
+    expect(find.descendant(of: row(label), matching: find.text(amount)), findsOneWidget, reason: '$label = $amount');
+
+void main() {
+  group('bill editor (FR-1.5, FR-2.1 to FR-2.6)', () {
+    testWidgets('a walk-in sale works out CGST and SGST as items are added', (tester) async {
+      final shop = regularShop();
+      await openEditor(tester, shop);
+      expect(find.text('Walk-in customer'), findsOneWidget);
+      expect(find.text('Tax invoice'), findsOneWidget);
+
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await enter(tester, 'Qty (kg)', '2.5');
+      await tester.pump();
+      // 2.5 kg × ₹60.50 incl. 5%: taxable ₹144.05, CGST and SGST ₹3.60 each, ₹151.25 rounded to ₹151.
+      expectRow('Taxable value', '₹144.05');
+      expectRow('CGST', '₹3.60');
+      expectRow('SGST', '₹3.60');
+      expectRow('Round off', '-₹0.25');
+      expectRow('Total', '₹151.00');
+      expect(find.text('IGST'), findsNothing);
+    });
+
+    testWidgets('Save draft sends whole numbers, and a second save updates the same draft', (tester) async {
+      final shop = regularShop();
+      await openEditor(tester, shop);
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await enter(tester, 'Qty (kg)', '2.5');
+      await enter(tester, 'Discount (₹ or %)', '5%');
+      await tapText(tester, 'Save draft');
+
+      final sent = shop.invoices.lastDraft!;
+      expect(sent.customerId, isNull);
+      expect(sent.lines.single.itemId, 'a' * 24);
+      expect(sent.lines.single.qty, 2500);
+      expect(sent.lines.single.ratePaise, 6050);
+      expect(sent.lines.single.discount!.kind, DiscountKindEnum.percent);
+      expect(sent.lines.single.discount!.value, 500);
+      expect(shop.invoices.lastKey, matches(RegExp(r'^[A-Za-z0-9]{32}$')));
+      expect(find.text('Draft bill'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4)); // let the "Saved" message go
+      await tester.pumpAndSettle();
+
+      await enter(tester, 'Discount (₹ or %)', '10');
+      await tapText(tester, 'Save draft');
+      expect(shop.invoices.invoices, hasLength(1));
+      expect(shop.invoices.lastDraft!.lines.single.discount!.kind, DiscountKindEnum.amount);
+      expect(shop.invoices.lastDraft!.lines.single.discount!.value, 1000);
+    });
+
+    testWidgets('a discount that is not an amount or a percent is refused', (tester) async {
+      final shop = regularShop();
+      await openEditor(tester, shop);
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await enter(tester, 'Discount (₹ or %)', 'abc');
+      await tapText(tester, 'Save draft');
+      expect(find.text('Enter an amount like 10, or a percent like 5%'), findsOneWidget);
+      expect(shop.invoices.lastDraft, isNull);
+
+      // More than the line is worth.
+      await enter(tester, 'Discount (₹ or %)', '100');
+      await tapText(tester, 'Save draft');
+      expect(find.text('Enter an amount like 10, or a percent like 5%'), findsOneWidget);
+      expect(shop.invoices.lastDraft, isNull);
+    });
+
+    testWidgets('a customer in another state is charged IGST', (tester) async {
+      final shop = regularShop(customer: ravi().rebuild((b) => b..stateCode = StateCode.n29));
+      await openEditor(tester, shop);
+      await tester.tap(find.byTooltip('Choose customer'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Ravi');
+      expect(find.text('Karnataka'), findsOneWidget);
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await tester.pump();
+      // 1 kg × ₹60.50 incl. 5%: taxable ₹57.62, IGST ₹2.88.
+      expectRow('IGST', '₹2.88');
+      expect(find.text('CGST'), findsNothing);
+    });
+
+    testWidgets('a composition or unregistered shop makes a bill of supply with no GST', (tester) async {
+      final masters = FakeMasterApi()..items.add(rice());
+      await pumpApp(tester,
+          size: desktop,
+          saved: en,
+          location: '/app/invoices/new',
+          masters: masters,
+          invoices: FakeInvoiceApi(masters: masters));
+      expect(find.text('Bill of supply'), findsOneWidget);
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await tester.pump();
+      expectRow('Taxable value', '₹60.50');
+      expectRow('CGST', '₹0.00');
+      expectRow('Total', '₹61.00');
+    });
+  });
+
+  group('issue and cancel (FR-2.7, FR-2.9)', () {
+    testWidgets('Issue asks first, then shows the numbered bill without edit fields', (tester) async {
+      final shop = regularShop();
+      await openEditor(tester, shop);
+      await tester.tap(find.byTooltip('Choose customer'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Ravi');
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+
+      await tapText(tester, 'Confirm and issue');
+      expect(find.text('Issue this bill?'), findsOneWidget);
+      await tapText(tester, 'Cancel');
+      expect(shop.invoices.invoices, isEmpty);
+
+      await tapText(tester, 'Confirm and issue');
+      await tapText(tester, 'Confirm and issue');
+      expect(find.text('Bill INV/2026-27/0001 issued'), findsOneWidget);
+      expect(find.text('INV/2026-27/0001'), findsOneWidget);
+      expect(shop.invoices.invoices.single.status, InvoiceStatus.issued);
+      expect(find.text('Ravi'), findsOneWidget);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.text('Cancel bill'), findsOneWidget);
+    });
+
+    testWidgets('Issue with no items says what is missing', (tester) async {
+      final shop = regularShop();
+      await openEditor(tester, shop);
+      await tapText(tester, 'Confirm and issue');
+      expect(find.text('Add at least one item'), findsOneWidget);
+      expect(find.text('Issue this bill?'), findsNothing);
+    });
+
+    testWidgets('Cancel keeps the number and records the reason', (tester) async {
+      final shop = regularShop();
+      final draft = await shop.invoices.create(
+          'k' * 32,
+          InvoiceDraft((b) => b
+            ..customerId = 'c' * 24
+            ..dueDate = '2026-12-18'
+            ..notes = null
+            ..lines.add(InvoiceLineInput((x) => x
+              ..itemId = 'a' * 24
+              ..name = 'Rice'
+              ..hsnSac = '1006'
+              ..unit = Unit.KGS
+              ..qty = 1000
+              ..ratePaise = 6050
+              ..rateIncludesTax = true
+              ..gstRate = 500
+              ..discount = null))));
+      await shop.invoices.issue(draft.id);
+      await pumpApp(tester,
+          size: desktop,
+          saved: en,
+          location: '/app/invoices/${draft.id}',
+          api: shop.account,
+          masters: shop.masters,
+          invoices: shop.invoices);
+
+      await tapText(tester, 'Cancel bill');
+      expect(find.text('Cancel bill INV/2026-27/0001?'), findsOneWidget);
+      await tapText(tester, 'Keep bill');
+      expect(shop.invoices.invoices.single.status, InvoiceStatus.issued);
+
+      await tapText(tester, 'Cancel bill');
+      await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Wrong rate');
+      await tapText(tester, 'Cancel bill');
+      expect(shop.invoices.lastCancelReason, 'Wrong rate');
+      expect(find.text('Bill cancelled'), findsOneWidget);
+      expect(find.text('INV/2026-27/0001'), findsOneWidget);
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('Reason: Wrong rate'), findsOneWidget);
+      expect(find.text('Cancel bill'), findsNothing);
+    });
+  });
+
+  group('bills list (FR-2.9)', () {
+    testWidgets('filters by status and finds by customer', (tester) async {
+      final shop = regularShop();
+      InvoiceDraft draftFor(String? customerId) => InvoiceDraft((b) => b
+        ..customerId = customerId
+        ..dueDate = '2999-12-31'
+        ..notes = null
+        ..lines.add(InvoiceLineInput((x) => x
+          ..itemId = null
+          ..name = 'Tea'
+          ..hsnSac = null
+          ..unit = Unit.PCS
+          ..qty = 1000
+          ..ratePaise = 1000
+          ..rateIncludesTax = false
+          ..gstRate = 0
+          ..discount = null)));
+      final issued = await shop.invoices.create('a' * 32, draftFor('c' * 24));
+      await shop.invoices.issue(issued.id);
+      await shop.invoices.create('b' * 32, draftFor(null));
+
+      await pumpApp(tester,
+          size: desktop,
+          saved: en,
+          location: '/app/invoices',
+          api: shop.account,
+          masters: shop.masters,
+          invoices: shop.invoices);
+      expect(find.text('INV/2026-27/0001'), findsOneWidget);
+      expect(find.text('Draft bill'), findsOneWidget);
+
+      await tapText(tester, 'Issued');
+      expect(find.text('Draft bill'), findsNothing);
+      expect(find.text('INV/2026-27/0001'), findsOneWidget);
+
+      await tapText(tester, 'All');
+      await tester.enterText(find.widgetWithText(TextField, 'Search by bill number or customer'), 'ravi');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('INV/2026-27/0001'), findsOneWidget);
+      expect(find.text('Draft bill'), findsNothing);
+    });
+
+    testWidgets('New bill → Type a bill opens the editor', (tester) async {
+      final shop = regularShop();
+      await pumpApp(tester, size: desktop, saved: en, api: shop.account, masters: shop.masters, invoices: shop.invoices);
+      await tester.tap(find.widgetWithText(FilledButton, 'New bill'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Type a bill');
+      expect(find.text('Walk-in customer'), findsOneWidget);
+      expect(find.text('Save draft'), findsOneWidget);
+    });
+  });
+
+  testWidgets('360 px Telugu: the editor fits with an item added', (tester) async {
+    final shop = regularShop();
+    await openEditor(tester, shop, size: phone, saved: {'settings.locale': 'te'});
+    await tapText(tester, 'బిల్‌లో వస్తువు చేర్చండి');
+    await tapText(tester, 'Rice');
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('నిర్ధారించి జారీ చేయండి'), findsOneWidget);
+  });
+}

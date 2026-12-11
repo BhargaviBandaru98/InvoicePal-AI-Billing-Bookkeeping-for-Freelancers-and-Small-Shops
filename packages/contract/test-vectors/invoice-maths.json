@@ -1,0 +1,132 @@
+{
+  "about": "Invoice maths cases shared by the API (src/domain/invoice.ts) and the app (lib/domain/invoice_maths.dart). Money in paise, qty in thousandths, rates in hundredths of a percent. Worked by hand; see each note.",
+  "lines": [
+    {
+      "note": "same state, 2 x Rs 100 at 18%, price before GST: 9% CGST + 9% SGST",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 2000, "ratePaise": 10000, "rateIncludesTax": false, "gstRate": 1800, "discount": null },
+      "expect": { "grossPaise": 20000, "discountPaise": 0, "taxablePaise": 20000, "cgstPaise": 1800, "sgstPaise": 1800, "igstPaise": 0, "totalPaise": 23600 }
+    },
+    {
+      "note": "other state: the same line as IGST",
+      "supply": { "chargesGst": true, "interState": true },
+      "line": { "qty": 2000, "ratePaise": 10000, "rateIncludesTax": false, "gstRate": 1800, "discount": null },
+      "expect": { "grossPaise": 20000, "discountPaise": 0, "taxablePaise": 20000, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 3600, "totalPaise": 23600 }
+    },
+    {
+      "note": "price includes 5% GST: 2.5 kg x Rs 60.50 = 151.25; taxable 15125 x 100/105 = 14404.76 -> 14405; CGST 14405 x 2.5% = 360.125 -> 360",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 2500, "ratePaise": 6050, "rateIncludesTax": true, "gstRate": 500, "discount": null },
+      "expect": { "grossPaise": 15125, "discountPaise": 0, "taxablePaise": 14405, "cgstPaise": 360, "sgstPaise": 360, "igstPaise": 0, "totalPaise": 15125 }
+    },
+    {
+      "note": "price includes 18% GST, other state: 118 -> 100 + 18",
+      "supply": { "chargesGst": true, "interState": true },
+      "line": { "qty": 1000, "ratePaise": 11800, "rateIncludesTax": true, "gstRate": 1800, "discount": null },
+      "expect": { "grossPaise": 11800, "discountPaise": 0, "taxablePaise": 10000, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 1800, "totalPaise": 11800 }
+    },
+    {
+      "note": "composition or unregistered business: bill of supply, no GST even if the item has a rate",
+      "supply": { "chargesGst": false, "interState": false },
+      "line": { "qty": 2000, "ratePaise": 10000, "rateIncludesTax": false, "gstRate": 1800, "discount": null },
+      "expect": { "grossPaise": 20000, "discountPaise": 0, "taxablePaise": 20000, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 0, "totalPaise": 20000 }
+    },
+    {
+      "note": "composition business: a price marked 'includes GST' is still the price charged",
+      "supply": { "chargesGst": false, "interState": true },
+      "line": { "qty": 1000, "ratePaise": 11800, "rateIncludesTax": true, "gstRate": 1800, "discount": null },
+      "expect": { "grossPaise": 11800, "discountPaise": 0, "taxablePaise": 11800, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 0, "totalPaise": 11800 }
+    },
+    {
+      "note": "Rs 10 off before tax: taxable 190, CGST 17.10",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 2000, "ratePaise": 10000, "rateIncludesTax": false, "gstRate": 1800, "discount": { "kind": "amount", "value": 1000 } },
+      "expect": { "grossPaise": 20000, "discountPaise": 1000, "taxablePaise": 19000, "cgstPaise": 1710, "sgstPaise": 1710, "igstPaise": 0, "totalPaise": 22420 }
+    },
+    {
+      "note": "10% off before tax: 200 -> 180, CGST 16.20",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 2000, "ratePaise": 10000, "rateIncludesTax": false, "gstRate": 1800, "discount": { "kind": "percent", "value": 1000 } },
+      "expect": { "grossPaise": 20000, "discountPaise": 2000, "taxablePaise": 18000, "cgstPaise": 1620, "sgstPaise": 1620, "igstPaise": 0, "totalPaise": 21240 }
+    },
+    {
+      "note": "discount on a price that includes GST comes off the price first: 118 - 18 = 100, then 100 x 100/118 = 84.75",
+      "supply": { "chargesGst": true, "interState": true },
+      "line": { "qty": 1000, "ratePaise": 11800, "rateIncludesTax": true, "gstRate": 1800, "discount": { "kind": "amount", "value": 1800 } },
+      "expect": { "grossPaise": 11800, "discountPaise": 1800, "taxablePaise": 8475, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 1526, "totalPaise": 10001 }
+    },
+    {
+      "note": "rounding: CGST 333 x 2.5% = 8.325 -> 8",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 1000, "ratePaise": 333, "rateIncludesTax": false, "gstRate": 500, "discount": null },
+      "expect": { "grossPaise": 333, "discountPaise": 0, "taxablePaise": 333, "cgstPaise": 8, "sgstPaise": 8, "igstPaise": 0, "totalPaise": 349 }
+    },
+    {
+      "note": "rounding a half up: 0.003 units x Rs 5 = 1.5 paise -> 2",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 3, "ratePaise": 500, "rateIncludesTax": false, "gstRate": 0, "discount": null },
+      "expect": { "grossPaise": 2, "discountPaise": 0, "taxablePaise": 2, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 0, "totalPaise": 2 }
+    },
+    {
+      "note": "special rate 0.25%, other state: 2.5 paise -> 3",
+      "supply": { "chargesGst": true, "interState": true },
+      "line": { "qty": 1000, "ratePaise": 1000, "rateIncludesTax": false, "gstRate": 25, "discount": null },
+      "expect": { "grossPaise": 1000, "discountPaise": 0, "taxablePaise": 1000, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 3, "totalPaise": 1003 }
+    },
+    {
+      "note": "special rate 0.25%, same state: half rate 1.25 paise -> 1 each",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 1000, "ratePaise": 1000, "rateIncludesTax": false, "gstRate": 25, "discount": null },
+      "expect": { "grossPaise": 1000, "discountPaise": 0, "taxablePaise": 1000, "cgstPaise": 1, "sgstPaise": 1, "igstPaise": 0, "totalPaise": 1002 }
+    },
+    {
+      "note": "40% rate, 100% discount gives a zero line",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 1000, "ratePaise": 5000, "rateIncludesTax": false, "gstRate": 4000, "discount": { "kind": "percent", "value": 10000 } },
+      "expect": { "grossPaise": 5000, "discountPaise": 5000, "taxablePaise": 0, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 0, "totalPaise": 0 }
+    }
+  ],
+  "errors": [
+    {
+      "note": "discount larger than the line",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 1000, "ratePaise": 1000, "rateIncludesTax": false, "gstRate": 0, "discount": { "kind": "amount", "value": 1001 } },
+      "code": "discount_too_large"
+    },
+    {
+      "note": "one line above Rs 100 crore",
+      "supply": { "chargesGst": true, "interState": false },
+      "line": { "qty": 1000000000000, "ratePaise": 1000000000, "rateIncludesTax": false, "gstRate": 0, "discount": null },
+      "code": "line_too_large"
+    }
+  ],
+  "totals": [
+    {
+      "note": "two lines: 236.00 + 3.49 = 239.49, rounded down to 239 with -0.49",
+      "lines": [
+        { "grossPaise": 20000, "discountPaise": 0, "taxablePaise": 20000, "cgstPaise": 1800, "sgstPaise": 1800, "igstPaise": 0, "totalPaise": 23600 },
+        { "grossPaise": 333, "discountPaise": 0, "taxablePaise": 333, "cgstPaise": 8, "sgstPaise": 8, "igstPaise": 0, "totalPaise": 349 }
+      ],
+      "expect": { "taxablePaise": 20333, "cgstPaise": 1808, "sgstPaise": 1808, "igstPaise": 0, "subtotalPaise": 23949, "roundOffPaise": -49, "totalPaise": 23900 }
+    },
+    {
+      "note": "50 paise rounds up: 151.50 -> 152 with +0.50",
+      "lines": [
+        { "grossPaise": 15150, "discountPaise": 0, "taxablePaise": 15150, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 0, "totalPaise": 15150 }
+      ],
+      "expect": { "taxablePaise": 15150, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 0, "subtotalPaise": 15150, "roundOffPaise": 50, "totalPaise": 15200 }
+    },
+    {
+      "note": "IGST line, already whole rupees: no round-off",
+      "lines": [
+        { "grossPaise": 11800, "discountPaise": 0, "taxablePaise": 10000, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 1800, "totalPaise": 11800 }
+      ],
+      "expect": { "taxablePaise": 10000, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 1800, "subtotalPaise": 11800, "roundOffPaise": 0, "totalPaise": 11800 }
+    },
+    {
+      "note": "no lines",
+      "lines": [],
+      "expect": { "taxablePaise": 0, "cgstPaise": 0, "sgstPaise": 0, "igstPaise": 0, "subtotalPaise": 0, "roundOffPaise": 0, "totalPaise": 0 }
+    }
+  ]
+}

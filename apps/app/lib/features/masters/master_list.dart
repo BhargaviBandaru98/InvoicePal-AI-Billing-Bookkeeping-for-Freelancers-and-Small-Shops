@@ -10,8 +10,9 @@ import '../../ui/tokens.dart';
 /// One page from the API: the rows and the offset of the next page (null on the last page).
 typedef MasterPage<T> = ({List<T> rows, int? nextOffset});
 
-/// The list part shared by Customers and Items: title, Add button, search, "show archived",
-/// loading, empty and error states, and "Show more" for long lists.
+/// The list part shared by Customers, Items and Bills: title, Add button, search, a filter
+/// ("show archived", or one choice of [filters]), loading, empty and error states, and "Show more".
+/// [load] gets the index of the chosen filter (0 when there are no [filters]).
 class MasterList<T> extends StatefulWidget {
   const MasterList({
     super.key,
@@ -25,6 +26,8 @@ class MasterList<T> extends StatefulWidget {
     required this.rowBuilder,
     required this.onAdd,
     required this.onOpen,
+    this.filters,
+    this.savedToast = true,
   });
 
   final String title;
@@ -33,12 +36,18 @@ class MasterList<T> extends StatefulWidget {
   final IconData emptyIcon;
   final String emptyTitle;
   final String emptyBody;
-  final Future<MasterPage<T>> Function({String? query, required bool includeArchived, required int offset}) load;
+  final Future<MasterPage<T>> Function({String? query, required bool includeArchived, required int filter, required int offset}) load;
   final Widget Function(BuildContext context, T row) rowBuilder;
 
   /// Open the form; true when something was saved, so the list reloads.
   final Future<bool> Function() onAdd;
   final Future<bool> Function(T row) onOpen;
+
+  /// Labels of single-choice filter chips shown instead of "show archived"; the first is the default.
+  final List<String>? filters;
+
+  /// Show "Saved" when a form returns true (bills show their own messages).
+  final bool savedToast;
 
   @override
   State<MasterList<T>> createState() => _MasterListState<T>();
@@ -48,6 +57,7 @@ class _MasterListState<T> extends State<MasterList<T>> {
   final _search = TextEditingController();
   Timer? _debounce;
   bool _includeArchived = false;
+  int _filter = 0;
   List<T> _rows = [];
   int? _nextOffset;
   bool _loading = true;
@@ -79,7 +89,7 @@ class _MasterListState<T> extends State<MasterList<T>> {
       _failed = false;
     });
     try {
-      final page = await widget.load(query: _query, includeArchived: _includeArchived, offset: 0);
+      final page = await widget.load(query: _query, includeArchived: _includeArchived, filter: _filter, offset: 0);
       if (!mounted || generation != _generation) return;
       setState(() {
         _rows = page.rows;
@@ -98,7 +108,7 @@ class _MasterListState<T> extends State<MasterList<T>> {
     final generation = _generation;
     setState(() => _loadingMore = true);
     try {
-      final page = await widget.load(query: _query, includeArchived: _includeArchived, offset: offset);
+      final page = await widget.load(query: _query, includeArchived: _includeArchived, filter: _filter, offset: offset);
       if (!mounted || generation != _generation) return;
       setState(() {
         _rows = [..._rows, ...page.rows];
@@ -118,7 +128,7 @@ class _MasterListState<T> extends State<MasterList<T>> {
 
   Future<void> _afterForm(Future<bool> form) async {
     if (await form && mounted) {
-      showToast(context, AppLocalizations.of(context).saved);
+      if (widget.savedToast) showToast(context, AppLocalizations.of(context).saved);
       await _reload();
     }
   }
@@ -159,14 +169,24 @@ class _MasterListState<T> extends State<MasterList<T>> {
             const SizedBox(height: Space.md),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilterChip(
-                label: Text(l.showArchived),
-                selected: _includeArchived,
-                onSelected: (v) {
-                  setState(() => _includeArchived = v);
-                  _reload();
-                },
-              ),
+              child: switch (widget.filters) {
+                final filters? => ChoiceChips<int>(
+                    options: {for (final (i, label) in filters.indexed) i: label},
+                    selected: _filter,
+                    onSelected: (i) {
+                      setState(() => _filter = i);
+                      _reload();
+                    },
+                  ),
+                null => FilterChip(
+                    label: Text(l.showArchived),
+                    selected: _includeArchived,
+                    onSelected: (v) {
+                      setState(() => _includeArchived = v);
+                      _reload();
+                    },
+                  ),
+              },
             ),
             const SizedBox(height: Space.lg),
             AppCard(padding: EdgeInsets.zero, child: _body(l)),

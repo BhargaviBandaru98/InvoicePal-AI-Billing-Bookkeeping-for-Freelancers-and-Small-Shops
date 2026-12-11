@@ -45,6 +45,18 @@ abstract class MasterApi {
   Future<Item> saveItem(String id, ItemUpdate item);
 }
 
+/// Bills (F2). The API works out all tax; a draft has no number until [issue].
+abstract class InvoiceApi {
+  Future<InvoicePage> list({InvoiceStatus? status, String? query, int offset = 0});
+  Future<Invoice> get(String id);
+
+  /// [idempotencyKey] is made once per new bill, so a retried request never makes a second draft.
+  Future<Invoice> create(String idempotencyKey, InvoiceDraft draft);
+  Future<Invoice> save(String id, InvoiceDraft draft);
+  Future<Invoice> issue(String id);
+  Future<Invoice> cancel(String id, String? reason);
+}
+
 InvoicepalApi _client(AuthService auth) => InvoicepalApi(
       basePathOverride: AppConfig.apiBaseUrl,
       interceptors: [_FirebaseTokenInterceptor(auth)],
@@ -87,6 +99,32 @@ class GeneratedMasterApi implements MasterApi {
 
   @override
   Future<Item> saveItem(String id, ItemUpdate item) => _call(() => _api.updateItem(id: id, itemUpdate: item));
+}
+
+class GeneratedInvoiceApi implements InvoiceApi {
+  GeneratedInvoiceApi(AuthService auth) : _api = _client(auth).getInvoicesApi();
+  final InvoicesApi _api;
+
+  @override
+  Future<InvoicePage> list({InvoiceStatus? status, String? query, int offset = 0}) =>
+      _call(() => _api.listInvoices(status: status, q: query, offset: offset));
+
+  @override
+  Future<Invoice> get(String id) => _call(() => _api.getInvoice(id: id));
+
+  @override
+  Future<Invoice> create(String idempotencyKey, InvoiceDraft draft) =>
+      _call(() => _api.createInvoice(idempotencyKey: idempotencyKey, invoiceDraft: draft));
+
+  @override
+  Future<Invoice> save(String id, InvoiceDraft draft) => _call(() => _api.updateInvoice(id: id, invoiceDraft: draft));
+
+  @override
+  Future<Invoice> issue(String id) => _call(() => _api.issueInvoice(id: id));
+
+  @override
+  Future<Invoice> cancel(String id, String? reason) =>
+      _call(() => _api.cancelInvoice(id: id, invoiceCancel: InvoiceCancel((b) => b.reason = reason)));
 }
 
 Future<T> _call<T>(Future<Response<T>> Function() request) async {

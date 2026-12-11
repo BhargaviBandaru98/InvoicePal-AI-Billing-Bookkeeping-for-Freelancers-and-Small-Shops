@@ -7,6 +7,8 @@ import '../features/common/coming_soon_screen.dart';
 import '../features/common/more_screen.dart';
 import '../features/common/not_found_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/invoices/invoice_screen.dart';
+import '../features/invoices/invoices_screen.dart';
 import '../features/masters/customers_screen.dart';
 import '../features/masters/items_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -58,6 +60,7 @@ GoRouter createRouter({
 }) {
   Widget screenFor(Destination d) => switch (d.screenId) {
         'dashboard' => const DashboardScreen(),
+        'invoices.list' => const InvoicesScreen(),
         'customers.list' => const CustomersScreen(),
         'items.list' => const ItemsScreen(),
         'settings' => const SettingsScreen(),
@@ -82,7 +85,24 @@ GoRouter createRouter({
         branches: [
           for (final d in destinations)
             StatefulShellBranch(
-              routes: [GoRoute(path: d.path, name: d.screenId, builder: (_, _) => screenFor(d))],
+              routes: [
+                GoRoute(
+                  path: d.path,
+                  name: d.screenId,
+                  builder: (_, _) => screenFor(d),
+                  // A bill opens inside the Invoices branch, so the sidebar stays on Invoices.
+                  routes: d.screenId == 'invoices.list'
+                      ? [
+                          GoRoute(path: 'new', name: 'invoices.new', builder: (_, _) => const InvoiceScreen()),
+                          GoRoute(
+                            path: ':id',
+                            name: 'invoices.detail',
+                            builder: (_, state) => InvoiceScreen(key: ValueKey(state.pathParameters['id']), id: state.pathParameters['id']),
+                          ),
+                        ]
+                      : const [],
+                ),
+              ],
             ),
         ],
       ),

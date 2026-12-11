@@ -17,6 +17,7 @@ Future<SharedPreferences> pumpApp(
   FakeAuth? auth,
   FakeAccountApi? api,
   FakeMasterApi? masters,
+  FakeInvoiceApi? invoices,
 }) async {
   loadGoogleFonts = false;
   SharedPreferences.setMockInitialValues(saved);
@@ -31,6 +32,7 @@ Future<SharedPreferences> pumpApp(
       authServiceProvider.overrideWithValue(auth ?? FakeAuth(signedIn: FakeAuth.owner)),
       accountApiProvider.overrideWithValue(api ?? FakeAccountApi()),
       masterApiProvider.overrideWithValue(masters ?? FakeMasterApi()),
+      invoiceApiProvider.overrideWithValue(invoices ?? FakeInvoiceApi()),
     ],
     child: InvoicePalApp(initialLocation: location),
   ));
