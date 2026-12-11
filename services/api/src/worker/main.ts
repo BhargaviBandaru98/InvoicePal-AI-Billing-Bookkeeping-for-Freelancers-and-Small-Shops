@@ -1,13 +1,17 @@
 import { Worker } from 'bullmq';
 import { loadEnv, s3Config } from '../config/env.js';
+import { createMongoAgentRunStore } from '../data/agent-runs.js';
+import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
+import { createMongoMasterStore } from '../data/masters.js';
 import { connectMongo, disconnectMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
-import { QUEUE, queueBase, type PdfJobData } from '../queue/queues.js';
+import { QUEUE, queueBase, type CaptureJobData, type PdfJobData } from '../queue/queues.js';
 import { createPdfMaker } from './pdf.js';
+import { captureProcessor } from './processors/capture.js';
 import { pdfProcessor } from './processors/pdf.js';
 import { processSystemJob } from './processors/system.js';
 
@@ -32,6 +36,15 @@ try {
       }),
       // One browser; a few pages at a time is enough for a small shop's bills.
       { ...base, concurrency: 2 },
+    ),
+    new Worker<CaptureJobData>(
+      QUEUE.capture,
+      captureProcessor({
+        captures: createMongoCaptureStore(),
+        masters: createMongoMasterStore(),
+        runs: createMongoAgentRunStore(),
+      }),
+      { ...base, concurrency: 5 },
     ),
   ];
 

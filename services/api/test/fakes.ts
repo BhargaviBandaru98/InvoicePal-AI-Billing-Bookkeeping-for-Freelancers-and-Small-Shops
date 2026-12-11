@@ -5,7 +5,9 @@ import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } fr
 import type { EntryKind, LedgerEntryRecord, LedgerStore, PaymentMode } from '../src/data/ledger.js';
 import { applyLedger, billStatus } from '../src/domain/ledger.js';
 import type { FileStore } from '../src/files/store.js';
-import type { PdfJobData, PdfQueue } from '../src/queue/queues.js';
+import type { CaptureJobData, CaptureQueue, PdfJobData, PdfQueue } from '../src/queue/queues.js';
+import type { AgentRunInput, AgentRunStore } from '../src/data/agent-runs.js';
+import type { CaptureRecord, CaptureStore } from '../src/data/captures.js';
 import type { CustomerRecord, ItemRecord, ListQuery, MasterStore, Page } from '../src/data/masters.js';
 import { invoiceNumber } from '../src/domain/invoice.js';
 import type { AccountDeps } from '../src/http/accounts.js';
@@ -167,6 +169,14 @@ export function memoryMasters(): MemoryMasters {
       if (!found) return null;
       Object.assign(found, fields);
       return strip(found);
+    },
+    async namesForMatching(businessId) {
+      const open = <T extends { businessId: string; archived: boolean }>(rows: T[]) =>
+        rows.filter((r) => r.businessId === businessId && !r.archived);
+      return {
+        customers: open(customers).map((c) => ({ id: c.id, name: c.name })),
+        items: open(items).map((i) => ({ id: i.id, name: i.name, aliases: [...i.aliases], unit: i.unit, ratePaise: i.ratePaise })),
+      };
     },
     changeStock(businessId, itemId, delta, onlyTracked) {
       const found = items.find((i) => i.businessId === businessId && i.id === itemId);
@@ -338,6 +348,75 @@ export function memoryPdfQueue(): PdfQueue & { requests: (PdfJobData & { state: 
     requests,
     async request(job) {
       requests.push(job);
+    },
+  };
+}
+
+export function memoryCaptureQueue(): CaptureQueue & { requests: CaptureJobData[] } {
+  const requests: CaptureJobData[] = [];
+  return {
+    requests,
+    async request(job) {
+      requests.push(job);
+    },
+  };
+}
+
+/** Captures in memory, kept per business like the real store; the clock moves updatedAt. */
+export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05:00:00Z')): CaptureStore & {
+  rows: (CaptureRecord & { businessId: string; key: string })[];
+} {
+  const rows: (CaptureRecord & { businessId: string; key: string })[] = [];
+  let next = 1;
+  const strip = ({ businessId, key, ...rest }: (typeof rows)[number]): CaptureRecord => structuredClone(rest);
+  const open = (businessId: string, id: string) =>
+    rows.find((r) => r.businessId === businessId && r.id === id && (r.status === 'queued' || r.status === 'processing'));
+  const change = async (businessId: string, id: string, fields: Partial<CaptureRecord>) => {
+    const row = open(businessId, id);
+    if (!row) return false;
+    Object.assign(row, fields, { updatedAt: clock() });
+    return true;
+  };
+  return {
+    rows,
+    async create(businessId, key, input) {
+      const first = rows.find((r) => r.businessId === businessId && r.key === key);
+      if (first) return { capture: strip(first), created: false };
+      const at = clock();
+      const row = {
+        ...input,
+        id: (0xc0000 + next++).toString(16).padStart(24, '0'),
+        businessId,
+        key,
+        status: 'queued' as const,
+        step: null,
+        extraction: null,
+        sure: null,
+        error: null,
+        createdAt: at,
+        updatedAt: at,
+      };
+      rows.push(row);
+      return { capture: strip(row), created: true };
+    },
+    async get(businessId, id) {
+      const row = rows.find((r) => r.businessId === businessId && r.id === id);
+      return row ? strip(row) : null;
+    },
+    startStep: (businessId, id, step) => change(businessId, id, { status: 'processing', step }),
+    saveExtraction: (businessId, id, extraction, sure) => change(businessId, id, { extraction: structuredClone(extraction), sure }),
+    finish: (businessId, id) => change(businessId, id, { status: 'ready', step: null }),
+    fail: (businessId, id, error) => change(businessId, id, { status: 'failed', step: null, error }),
+  };
+}
+
+/** Agent runs in memory. */
+export function memoryRuns(): AgentRunStore & { runs: (AgentRunInput & { businessId: string })[] } {
+  const runs: (AgentRunInput & { businessId: string })[] = [];
+  return {
+    runs,
+    async record(businessId, run) {
+      runs.push({ ...run, businessId });
     },
   };
 }
@@ -595,5 +674,5 @@ export function memoryStores(clock?: () => Date) {
   const masters = memoryMasters();
   const invoices = memoryInvoices(masters);
   const ledger = memoryLedger(invoices, masters, clock);
-  return { masters, invoices, ledger };
+  return { masters, invoices, ledger, captures: memoryCaptures(clock), captureQueue: memoryCaptureQueue() };
 }

@@ -6,7 +6,8 @@ info:
     The single contract between the InvoicePal apps and the API. The server must match it,
     and the Dart client is generated from it. Phase 0 covers health checks and the shared
     error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers, items,
-    invoices, payments and the udhaar ledger.
+    invoices, payments and the udhaar ledger; Phase 3 adds captures (bills read from text,
+    and later voice and photos).
     Each later phase adds its endpoints here first.
   license:
     name: Proprietary
@@ -35,6 +36,10 @@ tags:
     description: >-
       Payments, adjustments and the udhaar ledger (F5, D15). A general payment pays the oldest unpaid bills
       and udhaar first; mistakes are voided with a reason, never deleted. Also the dashboard figures.
+  - name: captures
+    description: >-
+      A bill the owner types (and later speaks or snaps) for the agents to read (F1, D18). The capture is saved
+      at once and read by a worker job; the app asks for it about every 1.5 s and shows its step.
   - name: public
     description: >-
       What the customer opens from WhatsApp: the invoice page and its PDF, no sign-in (D14). These paths
@@ -964,6 +969,77 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /captures:
+    post:
+      tags: [captures]
+      operationId: createCapture
+      summary: Save a typed bill for the agents to read (FR-1.1, FR-1.2)
+      description: >-
+        Saved with status queued and returned at once; a worker job reads it (D18). Typed text only for now;
+        voice and photos join with uploads. A repeat with the same Idempotency-Key returns the capture made the
+        first time.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureCreate'
+      responses:
+        '201':
+          description: The new capture.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capture'
+        '200':
+          description: The capture made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capture'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /captures/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [captures]
+      operationId: getCapture
+      summary: A capture's status, step and what was read from it (FR-1.3)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The capture.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capture'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '4XX':
           $ref: '#/components/responses/ClientError'
   /i/{token}:
@@ -2142,3 +2218,141 @@ components:
         nextOffset:
           type: ['integer', 'null']
           description: Offset of the next page; null on the last page.
+    CaptureIntent:
+      type: string
+      description: What the owner chose before the capture.
+      enum: [sale, expense]
+    CaptureStatus:
+      type: string
+      description: queued → processing → ready or failed (D18).
+      enum: [queued, processing, ready, failed]
+    CaptureStep:
+      type: string
+      description: >-
+        The step running now, shown on the progress screen: transcribing (voice), extracting (reading items
+        and prices), matching (to the owner's lists), checking_gst.
+      enum: [transcribing, extracting, matching, checking_gst]
+    CaptureError:
+      type: string
+      description: >-
+        extraction_failed: the bill could not be read; processing_failed: the server could not finish it. The
+        owner then makes the bill by hand.
+      enum: [extraction_failed, processing_failed]
+    CaptureCreate:
+      type: object
+      required: [kind, intent, text]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          description: Typed text only for now; audio and image join with uploads.
+          enum: [text]
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: The bill as typed, in English, Hindi or Telugu, e.g. "Ravi ko 2 kilo chawal 120".
+    ExtractionParty:
+      type: object
+      required: [name, confidence]
+      properties:
+        name:
+          type: ['string', 'null']
+          description: The customer for a sale or the vendor for an expense, as said; null if none was named.
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+    ExtractionItem:
+      type: object
+      required: [name, quantity, unit, rate, discount, confidence]
+      properties:
+        name:
+          type: string
+          description: The item as said.
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+        unit:
+          type: ['string', 'null']
+          description: A unit code (see Unit) from our own parser; as said from a model; null if none.
+        rate:
+          type: ['number', 'null']
+          minimum: 0
+          description: Rupees for one unit, as said (a decimal; the bill is made in paise later). Null if none.
+        discount:
+          type: ['number', 'null']
+          minimum: 0
+          description: Rupees off the line, as said.
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Below 0.75 the app highlights the field (FR-1.4).
+    Extraction:
+      type: object
+      description: >-
+        What was read from the capture, in the one schema our own parser (D17) and every model must return.
+        Amounts are rupees as said; the draft invoice turns them into paise.
+      required: [intent, language, party, items, statedTotal, notes]
+      properties:
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        language:
+          type: string
+          enum: [en, hi, te, mixed]
+        party:
+          $ref: '#/components/schemas/ExtractionParty'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtractionItem'
+        statedTotal:
+          type: ['number', 'null']
+          description: A total the owner said or wrote, in rupees; null if none.
+        notes:
+          type: ['string', 'null']
+    Capture:
+      type: object
+      required: [id, kind, intent, status, step, text, extraction, sure, error, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [text]
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        status:
+          $ref: '#/components/schemas/CaptureStatus'
+        step:
+          description: The step running now; null when queued, ready or failed.
+          oneOf:
+            - $ref: '#/components/schemas/CaptureStep'
+            - type: 'null'
+        text:
+          type: ['string', 'null']
+          description: The typed bill.
+        extraction:
+          description: What was read; null until the extracting step is done.
+          oneOf:
+            - $ref: '#/components/schemas/Extraction'
+            - type: 'null'
+        sure:
+          type: ['boolean', 'null']
+          description: >-
+            Whether every part was read and matched with confidence; when false the owner finishes the draft
+            by hand (D17, D18). Null until the extracting step is done.
+        error:
+          description: Why the capture failed; null unless failed.
+          oneOf:
+            - $ref: '#/components/schemas/CaptureError'
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

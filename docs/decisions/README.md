@@ -22,3 +22,4 @@ changes only by editing both, with the new reason and the date.
 | [D15](D15-payments-ledger.md) | Payments and the udhaar ledger | Decided 2026-12-11 |
 | [D16](D16-end-to-end-tests.md) | End-to-end browser tests | Decided 2026-12-11 |
 | [D17](D17-bill-parser-matching.md) | Our own bill parser and name matching | Decided 2026-12-11 |
+| [D18](D18-capture-runtime.md) | Capture runtime: captures, jobs and the agent runner | Decided 2026-12-12 |

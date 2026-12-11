@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-11_
+_Last updated: 2026-12-12_
 
 ## Current phase: Phase 3 — AI capture (in progress)
 
@@ -21,21 +21,43 @@ _Last updated: 2026-12-11_
 - Tests: `test/unit/match.test.ts`, `test/unit/parser.test.ts` (25 tests). Checks: lint, typecheck, API 205
   tests and site 12 tests pass; e2e tests only listed, not run (nothing they cover changed).
 
+### Done in Phase 3 (branch `phase-3/capture-runtime`, D18)
+- Contract first: `POST /v1/captures` (typed text, Sale or Expense, `Idempotency-Key`) and
+  `GET /v1/captures/:id`, with the `Capture` and `Extraction` schemas; Dart client regenerated.
+- `services/api/src/data/captures.ts` and `agent-runs.ts`: captures and agent runs, every query by business; a
+  capture goes queued → processing → ready or failed and never back. `namesForMatching` on the master store.
+- `services/api/src/agents/runtime.ts`: `defineAgent`, `defineStep` (input and output checked by zod),
+  `runStep` (timeout with an abort signal, retries given the previous error, one agent run saved per try).
+- `services/api/src/agents/extractor/agent.ts`: Extractor v1, one `extract` step running our parser (45 s,
+  1 retry).
+- `capture` queue (job ID = capture ID, 3 attempts) and `services/api/src/worker/processors/capture.ts`:
+  saves each step's result before the next, skips saved steps on a rerun, `extraction_failed` /
+  `processing_failed` on failure.
+- Tests: `agent-runtime.test.ts`, `captures.test.ts` (16 unit tests); `test/integration/captures.test.ts`
+  (real MongoDB, Redis and worker; runs in CI only, no Docker here). Checks: lint, typecheck, API 222 tests,
+  site 12 tests pass; Dart client builds and `dart analyze --no-fatal-warnings` passes; `flutter analyze`
+  clean. E2E not run (no screen changed).
+- Run on 2026-12-12 against the dev API and worker (Atlas, Upstash, Auth emulator): three typed bills went
+  queued → ready in about 0.4 s; a repeated key returned the same capture; "Ravi Kumar ko 2 kilo chawal 120"
+  was read sure (2 kg at ₹60, customer matched); "రవికి 3 కిలో బియ్యం" and "2 kg mangoes 100" were ready but
+  not sure; one agent run each was saved with the capture's ID as the job ID.
+
 ### Next in Phase 3 (one branch each, in this order)
-1. Capture runtime: contract first (`POST /captures`, `GET /captures/:id`), captures data layer, agent
-   definition and runner with `agentRuns`, resume after a crash, timeouts and retries, daily limit 20, AI
-   feature switch; typed text goes through the parser first.
-2. AI router with Groq first and masking (D3); needs a free Groq API key in `.env`.
-3. Signed uploads (`POST /uploads`) with CORS on the B2 bucket, and speech-to-text (D4).
-4. Ledger agent: draft invoice with GST from the extraction.
-5. App capture and review screens (FR-1.1 to FR-1.6).
-6. Agent runs page for the owner's staff view (D10).
-7. Eval set (`npm run eval:agents`) in CI; needs real sample bills and voice notes in three languages.
+1. AI router with Groq first and masking (D3), with the daily AI capture limit (20 per business) and the AI
+   capture switch (D18 moved them here: they gate model calls); needs a free Groq API key in `.env`.
+2. Signed uploads (`POST /uploads`) with CORS on the B2 bucket, and speech-to-text (D4).
+3. Ledger agent: draft invoice with GST from the extraction.
+4. App capture and review screens (FR-1.1 to FR-1.6).
+5. Agent runs page for the owner's staff view (D10).
+6. Eval set (`npm run eval:agents`) in CI; needs real sample bills and voice notes in three languages.
 
 ### Known issues (Phase 3)
 - The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
 - The Hindi and Telugu number and unit words need the native-speaker review.
 - "Ravi 2 kg chawal" (a customer named without "ko"/"for") is not read by the parser; it goes to the AI.
+- A capture job that stalls twice (worker killed twice mid-step) is failed by BullMQ without running the
+  processor, so the capture stays `processing`; the app's review screen needs a time-out message for it.
+- The dev database holds a "Capture Test shop" (test user on the Auth emulator) from the 2026-12-12 run.
 
 ## Phase 2 — masters and manual invoice (done; PRs open)
 
