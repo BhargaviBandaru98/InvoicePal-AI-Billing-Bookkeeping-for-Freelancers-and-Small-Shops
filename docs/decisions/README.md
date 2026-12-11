@@ -20,3 +20,4 @@ changes only by editing both, with the new reason and the date.
 | [D13](D13-manual-invoice.md) | Manual invoice: maths, numbering, draft, issue, cancel | Decided 2026-12-11; CA to confirm rounding and walk-in |
 | [D14](D14-invoice-pdf-share.md) | Invoice PDF, customer page and WhatsApp share | Decided 2026-12-11; CA to confirm the field checklist |
 | [D15](D15-payments-ledger.md) | Payments and the udhaar ledger | Decided 2026-12-11 |
+| [D16](D16-end-to-end-tests.md) | End-to-end browser tests | Decided 2026-12-11 |

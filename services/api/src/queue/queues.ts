@@ -22,14 +22,20 @@ export interface PdfQueue {
   request(job: PdfJobData & { state: string }): Promise<void>;
 }
 
-/** BullMQ needs maxRetriesPerRequest: null so blocking commands are never cut short. */
-export function redisConnection(url: string): ConnectionOptions {
-  return { url, maxRetriesPerRequest: null };
+/** Where the queues live, for every Queue, Worker and QueueEvents. */
+export type QueueBase = { connection: ConnectionOptions; prefix: string };
+
+/**
+ * BullMQ needs maxRetriesPerRequest: null so blocking commands are never cut short. The key prefix (QUEUE_PREFIX,
+ * default "bull") keeps another set of processes on the same Redis, such as the end-to-end tests, on its own queues.
+ */
+export function queueBase(redisUrl: string, prefix: string): QueueBase {
+  return { connection: { url: redisUrl, maxRetriesPerRequest: null }, prefix };
 }
 
-export function createSystemQueue(redisUrl: string): Queue<SystemJob['data'], unknown, SystemJob['name']> {
+export function createSystemQueue(base: QueueBase): Queue<SystemJob['data'], unknown, SystemJob['name']> {
   return new Queue(QUEUE.system, {
-    connection: redisConnection(redisUrl),
+    ...base,
     defaultJobOptions: {
       attempts: 3,
       backoff: { type: 'exponential', delay: 1_000 },
@@ -40,9 +46,9 @@ export function createSystemQueue(redisUrl: string): Queue<SystemJob['data'], un
   });
 }
 
-export function createPdfQueue(redisUrl: string): PdfQueue & { close(): Promise<void> } {
+export function createPdfQueue(base: QueueBase): PdfQueue & { close(): Promise<void> } {
   const queue = new Queue<PdfJobData, unknown, 'invoice'>(QUEUE.pdf, {
-    connection: redisConnection(redisUrl),
+    ...base,
     defaultJobOptions: {
       attempts: 3,
       backoff: { type: 'exponential', delay: 2_000 },

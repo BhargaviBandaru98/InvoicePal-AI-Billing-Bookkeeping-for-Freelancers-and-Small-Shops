@@ -8,7 +8,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectMongo, disconnectMongo, pingMongo } from '../../src/data/mongo.js';
 import { createApp } from '../../src/http/app.js';
-import { createSystemQueue, QUEUE, redisConnection } from '../../src/queue/queues.js';
+import { createSystemQueue, QUEUE, queueBase } from '../../src/queue/queues.js';
 import { createRedis } from '../../src/queue/redis.js';
 import { processSystemJob } from '../../src/worker/processors/system.js';
 import { fakeAccounts, memoryStores, pdfDeps } from '../fakes.js';
@@ -36,7 +36,9 @@ describe('infrastructure', () => {
     const redis = createRedis(redisUrl);
     await redis.connect();
     const app = createApp({
-      accounts: fakeAccounts(), ...memoryStores(), ...pdfDeps(),
+      accounts: fakeAccounts(),
+      ...memoryStores(),
+      ...pdfDeps(),
       logger: pino({ level: 'silent' }),
       version: 'test',
       checks: [
@@ -60,9 +62,10 @@ describe('infrastructure', () => {
   });
 
   it('runs a job from the queue on the worker', async () => {
-    const queue = createSystemQueue(redisUrl);
-    const events = new QueueEvents(QUEUE.system, { connection: redisConnection(redisUrl) });
-    const worker = new Worker(QUEUE.system, processSystemJob, { connection: redisConnection(redisUrl) });
+    const base = queueBase(redisUrl, 'bull');
+    const queue = createSystemQueue(base);
+    const events = new QueueEvents(QUEUE.system, base);
+    const worker = new Worker(QUEUE.system, processSystemJob, base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
       const job = await queue.add('ping', { sentAt: '2026-12-10T00:00:00.000Z' });

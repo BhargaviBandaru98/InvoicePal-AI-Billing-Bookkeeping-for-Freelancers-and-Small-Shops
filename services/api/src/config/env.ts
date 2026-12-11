@@ -13,6 +13,11 @@ const EnvSchema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     MONGODB_URI: z.string().min(1),
     REDIS_URL: z.string().min(1),
+    /** Redis key prefix for the job queues; the end-to-end tests use their own so they never share jobs. */
+    QUEUE_PREFIX: z
+      .string()
+      .regex(/^[a-z0-9-]+$/)
+      .default('bull'),
     SENTRY_DSN: optional,
     APP_VERSION: z.string().default('dev'),
     /** Firebase project whose ID tokens are accepted. Local development uses demo-invoicepal (emulator). */

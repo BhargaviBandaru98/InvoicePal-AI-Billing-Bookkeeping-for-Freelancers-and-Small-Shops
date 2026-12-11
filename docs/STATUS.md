@@ -111,6 +111,25 @@ _Last updated: 2026-12-11_
   open in another tab showed old figures; a bill cancelled without a reason read "Voided:". The test bill
   and ledger entries stay in the dev database.
 
+### Done in Phase 2 (branch `phase-2/e2e-tests`, end-to-end browser tests)
+- Decision D16: Playwright (`@playwright/test`) in the new `e2e/` workspace drives the installed Chrome
+  through the release web build, the real API and worker, the Auth emulator, MongoDB and Redis. The tests'
+  own API (:8181), worker and app server (:8191) are started by `e2e/services.ts` on database
+  `invoicepal_e2e`, queue prefix `e2e` and a local PDF folder, so a run never touches dev data or jobs.
+- API: new setting `QUEUE_PREFIX` (default `bull`, letters, digits and `-`) for the job queues' Redis keys.
+- `e2e/tests/phase2.spec.ts`, one new shop each run: Google sign-in in the emulator and the 3-step setup;
+  customer and item; bill by Type a bill (₹61.00 after round-off), Confirm and issue →
+  `INV/2026-27/0001` Due; Share (message ends with the link, `wa.me` to the customer's number, Copy link
+  puts the link on the clipboard), the customer page, the PDF made by the worker; ₹20 UPI → Part paid,
+  "Paid ₹20.00", "Left to pay ₹41.00", the page shows "Amount paid"; ₹41 → Paid; ledger "Nothing due",
+  ₹15 udhaar → "Owes ₹15.00", statement message; dashboard "Today's sales ₹61.00 Bills: 1",
+  "Money due ₹15.00" and the bill as Paid.
+- CI: job "End-to-end (browser)" (Docker MongoDB and Redis, Flutter build for the test ports, keeps the
+  report and trace for 7 days when a test fails).
+- Run here on 2026-12-11 against Atlas (`invoicepal_e2e`), Upstash and the Auth emulator: 5 of 5 passed,
+  three runs in a row (about 27 s each). The CI job has not run yet.
+- How to run locally: build the app as in `e2e/playwright.config.ts`, then `npm run test:e2e`.
+
 ### Next in Phase 2
 - R2: the owner creates the bucket and keys and adds the four `R2_` lines to `.env`; then one run with R2.
 - CA review of sample invoices (tax invoice, bill of supply, other state, discount, round-off, cancelled,
@@ -131,6 +150,10 @@ _Last updated: 2026-12-11_
 - CA to confirm D15: a discount / write-off adjustment as the way to record a settlement discount.
 - Reminders (Phase 4) must stop once a bill is paid (D15 open point).
 - The statement message lists at most 10 unpaid bills; the rest are counted, not linked.
+- Each local e2e run leaves its test shop in the Atlas database `invoicepal_e2e` (a few KB); wipe it now
+  and then. Voice and photo bills join the e2e test in Phase 3, reminders in Phase 4.
+- Atlas lets in only listed addresses: when this computer's address changes, add it again in Atlas
+  (Security → Network Access).
 - Bills: no draft delete, no one-off line without an item, no "add customer" from the bill picker, and
   no audit log yet. The bills list shows issued bills past due as Overdue only by the device's date.
 
@@ -182,7 +205,8 @@ _Last updated: 2026-12-11_
 - MongoDB integration tests and `docker compose` are not run on this machine (drive C: is full, so
   Docker Desktop cannot install); CI runs the integration tests. Local runs use Atlas and Upstash.
 - A release build (`flutter build web`) with the Auth emulator showed a blank page after the redirect
-  back; the same code in debug mode works. Not yet checked with a real Firebase project.
+  back; the same code in debug mode works. Not yet checked with a real Firebase project. (Popup sign-in
+  in a release build works: the e2e test uses it.)
 - Hindi and Telugu state names and setup strings need the native-speaker review too.
 - The API upserts the user on every signed-in request (simple, one write per request); revisit if it shows up in load.
 

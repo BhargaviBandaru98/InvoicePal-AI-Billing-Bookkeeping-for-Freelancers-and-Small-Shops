@@ -1,0 +1,177 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { alert, choose, dialog, enableSemantics, type } from './flutter.ts';
+
+// One new shop goes through the Phase 2 flows in order (D16): set up, masters, bill, share, payments, ledger,
+// dashboard. The bill: 1 kg rice at ₹60.50 including 5% GST, same state → total ₹61.00 after round-off.
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+const owner = `owner-${Date.now()}@example.com`;
+/** The customer's invoice page, from the share step. */
+let invoiceUrl = '';
+
+test.beforeAll(async ({ browser }) => {
+  // Copy link writes to the clipboard, which the test reads back.
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  page = await context.newPage();
+});
+
+test.afterAll(async () => {
+  await page.close();
+});
+
+test('signs in with Google and sets up the business', async () => {
+  await page.goto('/');
+  await enableSemantics(page);
+  const popupOpens = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  const popup = await popupOpens;
+  // The Auth emulator's own sign-in page. A click before its script is ready does nothing (seen in CI, where
+  // the emulator starts empty), so click until the new-account form shows.
+  await popup.waitForLoadState('load');
+  await expect(async () => {
+    await popup.getByRole('button', { name: 'Add new account' }).click({ timeout: 2_000 });
+    await expect(popup.getByRole('textbox').first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await popup.getByRole('textbox').first().fill(owner);
+  await popup.getByRole('textbox').nth(1).fill('E2E Owner');
+  await popup.getByRole('button', { name: 'Sign in with Google.com' }).click();
+
+  await expect(page.getByText('Step 1 of 3')).toBeVisible({ timeout: 60_000 });
+  await type(page, 'Business name', 'E2E Kirana');
+  await type(page, 'Address', '1 Market Road');
+  await type(page, 'City or town', 'Hyderabad');
+  await type(page, 'PIN code', '500001');
+  await choose(page, 'State', 'Telangana');
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  await expect(page.getByText('Step 2 of 3')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Regular' })).toBeChecked();
+  await type(page, 'GSTIN', '36AAAAA1111A1ZX');
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  await expect(page.getByText('Step 3 of 3')).toBeVisible();
+  await type(page, 'Your WhatsApp number', '9876543210');
+  await page.getByRole('checkbox', { name: 'I agree to the Terms of use and Privacy policy' }).click();
+  await page.getByRole('button', { name: 'Start billing' }).click();
+
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByText('No invoices yet')).toBeVisible();
+});
+
+test('adds a customer and an item', async () => {
+  await page.getByRole('button', { name: 'Customers', exact: true }).click();
+  await page.getByRole('button', { name: 'Add customer' }).click();
+  await type(page, 'Customer name', 'Ravi E2E');
+  await type(page, 'WhatsApp number (optional)', '9123456789');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Ravi E2E')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Items', exact: true }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await type(page, 'Item name', 'Sona Masoori Rice');
+  await type(page, 'HSN/SAC code (optional)', '1006');
+  await choose(page, 'Unit', 'kg');
+  await type(page, 'Price (₹)', '60.50');
+  await page.getByRole('checkbox', { name: '5%' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Sona Masoori Rice')).toBeVisible();
+});
+
+test('makes, issues and shares a bill', async () => {
+  await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('button', { name: /^Type a bill/ }).click();
+  // The sheet asks how to make the bill.
+  await dialog(page).getByRole('button', { name: /^Type a bill/ }).click();
+  await page.getByRole('button', { name: /^Choose customer/ }).click();
+  await dialog(page).getByRole('button', { name: /^Ravi E2E/ }).click();
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await dialog(page).getByRole('button', { name: /^Sona Masoori Rice/ }).click();
+  await expect(page.getByText('₹61.00').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm and issue' }).click();
+  await alert(page).getByRole('button', { name: 'Confirm and issue' }).click();
+  await expect(page.getByText('INV/2026-27/0001').first()).toBeVisible();
+  await expect(page.getByText('Due', { exact: true })).toBeVisible();
+
+  const shared = page.waitForResponse((r) => r.url().endsWith('/share') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Share' }).click();
+  const response = await shared;
+  expect(response.status()).toBe(200);
+  const link = (await response.json()) as { url: string; message: string; whatsappUrl: string };
+  expect(link.message).toContain('INV/2026-27/0001');
+  expect(link.message.endsWith(link.url)).toBe(true);
+  // To the customer's own WhatsApp number.
+  expect(link.whatsappUrl).toMatch(/^https:\/\/wa\.me\/919123456789\?text=/);
+  await alert(page).getByRole('button', { name: 'Copy link' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(link.url);
+  await alert(page).getByRole('button', { name: 'Close' }).click();
+  invoiceUrl = link.url;
+
+  // What the customer sees.
+  const customer = await page.context().newPage();
+  await customer.goto(invoiceUrl);
+  await expect(customer.getByText('INV/2026-27/0001').first()).toBeVisible();
+  await expect(customer.getByText('Amount due')).toBeVisible();
+  await customer.close();
+
+  // The worker makes the PDF; until then the link answers 202.
+  const pdf = new URL(invoiceUrl);
+  pdf.pathname += '/pdf';
+  await expect
+    .poll(async () => (await page.request.get(pdf.href)).status(), { timeout: 60_000, intervals: [1000] })
+    .toBe(200);
+  const file = await page.request.get(pdf.href);
+  expect(file.headers()['content-type']).toContain('application/pdf');
+  expect((await file.body()).subarray(0, 5).toString()).toBe('%PDF-');
+});
+
+test('records a part payment, then the rest', async () => {
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await type(page, 'Amount (₹)', '20');
+  await alert(page).getByRole('checkbox', { name: 'UPI' }).click();
+  await alert(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Payment saved')).toBeVisible();
+  await expect(page.getByText('Part paid', { exact: true })).toBeVisible();
+  await expect(page.getByText('Paid ₹20.00')).toBeVisible();
+  await expect(page.getByText('Left to pay ₹41.00')).toBeVisible();
+
+  // The customer's page shows the payment too.
+  const customer = await page.context().newPage();
+  await customer.goto(invoiceUrl);
+  await expect(customer.getByText('Amount paid')).toBeVisible();
+  await customer.close();
+
+  await page.getByRole('button', { name: 'Record payment' }).click();
+  await type(page, 'Amount (₹)', '41');
+  await alert(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Paid', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record payment' })).toBeHidden();
+});
+
+test('keeps the udhaar ledger and the dashboard right', async () => {
+  await page.getByRole('button', { name: 'Customers', exact: true }).click();
+  await page.getByText('Ravi E2E').first().click();
+  await expect(page.getByText('Ledger', { exact: true })).toBeVisible();
+  await expect(page.getByText('Nothing due')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add udhaar' }).click();
+  await type(page, 'Amount (₹)', '15');
+  await type(page, 'What was it for?', 'Sugar 1 kg');
+  await alert(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Owes ₹15.00')).toBeVisible();
+
+  const statement = page.waitForResponse((r) => r.url().endsWith('/statement') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Share statement' }).click();
+  const message = ((await (await statement).json()) as { message: string }).message;
+  expect(message).toContain('₹15.00');
+  await alert(page).getByRole('button', { name: 'Close' }).click();
+
+  // The dashboard tab still has the bill open from earlier; tabs keep their own history.
+  await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  // Each card reads as one text. Money due is the udhaar left; the bill is paid.
+  await expect(page.getByText("Today's sales ₹61.00 Bills: 1", { exact: true })).toBeVisible();
+  await expect(page.getByText('Money due ₹15.00', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Recent invoices INV/2026-27/0001 Ravi E2E · ₹61.00 Paid' })).toBeVisible();
+});

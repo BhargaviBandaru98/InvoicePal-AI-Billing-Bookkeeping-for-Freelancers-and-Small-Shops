@@ -3,12 +3,13 @@
 import { QueueEvents } from 'bullmq';
 import { loadEnv } from '../src/config/env.js';
 import { createLogger } from '../src/logger.js';
-import { createSystemQueue, QUEUE, redisConnection } from '../src/queue/queues.js';
+import { createSystemQueue, QUEUE, queueBase } from '../src/queue/queues.js';
 
 const env = loadEnv();
 const logger = createLogger('info', 'api');
-const queue = createSystemQueue(env.REDIS_URL);
-const events = new QueueEvents(QUEUE.system, { connection: redisConnection(env.REDIS_URL) });
+const base = queueBase(env.REDIS_URL, env.QUEUE_PREFIX);
+const queue = createSystemQueue(base);
+const events = new QueueEvents(QUEUE.system, base);
 
 try {
   await events.waitUntilReady();

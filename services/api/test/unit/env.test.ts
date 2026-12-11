@@ -18,6 +18,12 @@ describe('loadEnv', () => {
   it('stops start-up when a required value is missing', () => {
     expect(() => loadEnv({ REDIS_URL: base.REDIS_URL })).toThrow(/MONGODB_URI/);
   });
+
+  it('keeps the job queues under "bull" unless another prefix is given', () => {
+    expect(loadEnv(base).QUEUE_PREFIX).toBe('bull');
+    expect(loadEnv({ ...base, QUEUE_PREFIX: 'e2e' }).QUEUE_PREFIX).toBe('e2e');
+    expect(() => loadEnv({ ...base, QUEUE_PREFIX: 'e2e:x' })).toThrow(/QUEUE_PREFIX/);
+  });
 });
 
 describe('Firebase and CORS settings', () => {
