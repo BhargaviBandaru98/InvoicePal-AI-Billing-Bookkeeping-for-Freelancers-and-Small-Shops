@@ -10,7 +10,7 @@
 - **GST rate per item:** the owner picks it. The app suggests 0, 5, 18 and 40% (slabs since
   22 Sep 2025) and accepts any other rate (for example 0.25% or 3%), because rates are data (FR-2.5).
 - **Price includes GST:** each item has `rateIncludesTax`, on by default (shop prices are usually MRP
-  style). Invoice maths in Phase 3 works the tax out of the price when it is on.
+  style). The manual invoice (Phase 2, D13) works the tax out of the price when it is on.
 - **Stock:** an item can track stock. Stock is set once, as opening stock, when the item is created.
   Saving an item never changes stock; later changes go through stock adjustments in Phase 5 (D6).
 - **Customer:** name and state are required. State defaults to the shop's state and language to the

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -5,14 +6,15 @@ import '../ui/components.dart';
 import '../ui/theme.dart';
 import '../ui/tokens.dart';
 
-/// "New bill" is one tap away on every screen. The three ways in are built in Phases 2 and 3.
+/// "New bill" is one tap away on every screen. Typing it opens the bill editor (FR-1.5);
+/// speaking and snapping come with AI capture in Phase 3.
 Future<void> openNewBill(BuildContext context) {
   final l = AppLocalizations.of(context);
   return showAppSheet<void>(
     context,
     builder: (sheet) {
       final c = AppColors.of(sheet);
-      Widget option(IconData icon, String title, String subtitle, {bool accent = false}) {
+      Widget option(IconData icon, String title, String subtitle, {bool accent = false, String? opens}) {
         return ListTile(
           minTileHeight: 64,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.card)),
@@ -24,7 +26,11 @@ Future<void> openNewBill(BuildContext context) {
           subtitle: Text(subtitle),
           onTap: () {
             Navigator.of(sheet).pop();
-            showToast(context, l.comingSoonBody);
+            if (opens != null) {
+              GoRouter.of(context).push(opens);
+            } else {
+              showToast(context, l.comingSoonBody);
+            }
           },
         );
       }
@@ -39,7 +45,7 @@ Future<void> openNewBill(BuildContext context) {
           const SizedBox(height: Space.sm),
           option(Icons.photo_camera_outlined, l.snapBill, l.snapBillHint),
           const SizedBox(height: Space.sm),
-          option(Icons.keyboard_outlined, l.typeBill, l.typeBillHint),
+          option(Icons.keyboard_outlined, l.typeBill, l.typeBillHint, opens: '/app/invoices/new'),
         ],
       );
     },

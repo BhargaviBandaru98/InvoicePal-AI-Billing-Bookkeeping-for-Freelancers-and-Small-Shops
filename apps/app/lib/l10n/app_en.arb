@@ -697,5 +697,213 @@
   "unitOth": "other / service",
   "@unitOth": {
     "description": "Unit OTH (services and anything else)"
+  },
+  "invoicesSearch": "Search by bill number or customer",
+  "@invoicesSearch": {
+    "description": "Search box on the bills list"
+  },
+  "filterAll": "All",
+  "@filterAll": {
+    "description": "Filter chip: every bill"
+  },
+  "statusIssued": "Issued",
+  "@statusIssued": {
+    "description": "Filter chip: issued bills"
+  },
+  "statusCancelled": "Cancelled",
+  "@statusCancelled": {
+    "description": "Status of a cancelled bill"
+  },
+  "docTaxInvoice": "Tax invoice",
+  "@docTaxInvoice": {
+    "description": "Document type of a regular GST business (FR-2.1)"
+  },
+  "docBillOfSupply": "Bill of supply",
+  "@docBillOfSupply": {
+    "description": "Document type of a composition or unregistered business (FR-2.1)"
+  },
+  "draftBill": "Draft bill",
+  "@draftBill": {
+    "description": "Title of the editor for a saved draft"
+  },
+  "walkIn": "Walk-in customer",
+  "@walkIn": {
+    "description": "A sale with no customer chosen"
+  },
+  "walkInHint": "Cash sale, no name needed",
+  "@walkInHint": {
+    "description": "Explains the walk-in choice"
+  },
+  "chooseCustomer": "Choose customer",
+  "@chooseCustomer": {
+    "description": "Opens the customer picker"
+  },
+  "billTo": "Bill to",
+  "@billTo": {
+    "description": "Heading above the customer on a bill"
+  },
+  "itemsHeading": "Items",
+  "@itemsHeading": {
+    "description": "Heading above the bill lines"
+  },
+  "addLine": "Add item",
+  "@addLine": {
+    "description": "Adds a line to the bill"
+  },
+  "chooseItem": "Choose item",
+  "@chooseItem": {
+    "description": "Title of the item picker"
+  },
+  "noLines": "Add the items you are selling.",
+  "@noLines": {
+    "description": "Shown when a bill has no lines"
+  },
+  "qtyIn": "Qty ({unit})",
+  "@qtyIn": {
+    "description": "Quantity field of a line",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      }
+    }
+  },
+  "rateRupees": "Rate (₹)",
+  "@rateRupees": {
+    "description": "Rate field of a line"
+  },
+  "discountOptional": "Discount (₹ or %)",
+  "@discountOptional": {
+    "description": "Discount field of a line"
+  },
+  "errDiscount": "Enter an amount like 10, or a percent like 5%",
+  "@errDiscount": {
+    "description": "Discount field error"
+  },
+  "removeLine": "Remove",
+  "@removeLine": {
+    "description": "Removes a line from the bill"
+  },
+  "dueDate": "Due date",
+  "@dueDate": {
+    "description": "Label of the due date"
+  },
+  "dueOn": "Due {date}",
+  "@dueOn": {
+    "description": "Due date on a bill row",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "18-12-2026"
+      }
+    }
+  },
+  "notesOptional": "Note on the bill (optional)",
+  "@notesOptional": {
+    "description": "Notes field"
+  },
+  "taxableValue": "Taxable value",
+  "@taxableValue": {
+    "description": "Totals: amount before GST"
+  },
+  "roundOff": "Round off",
+  "@roundOff": {
+    "description": "Totals: rounding to the rupee (FR-2.6)"
+  },
+  "grandTotal": "Total",
+  "@grandTotal": {
+    "description": "Totals: amount to pay"
+  },
+  "saveDraft": "Save draft",
+  "@saveDraft": {
+    "description": "Saves the bill without a number"
+  },
+  "issueBill": "Confirm and issue",
+  "@issueBill": {
+    "description": "Issues the bill (step 7 of the flow)"
+  },
+  "issueTitle": "Issue this bill?",
+  "@issueTitle": {
+    "description": "Confirm dialog title"
+  },
+  "issueBody": "It gets the next bill number and can't be changed after this. To correct it later, cancel it and make a new one.",
+  "@issueBody": {
+    "description": "Confirm dialog text (FR-2.9)"
+  },
+  "issuedToast": "Bill {number} issued",
+  "@issuedToast": {
+    "description": "After issuing",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "cancelBill": "Cancel bill",
+  "@cancelBill": {
+    "description": "Cancels an issued bill"
+  },
+  "cancelTitle": "Cancel bill {number}?",
+  "@cancelTitle": {
+    "description": "Cancel dialog title",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "cancelBody": "The number stays, marked as cancelled, and the stock comes back. You can then make a new bill.",
+  "@cancelBody": {
+    "description": "Cancel dialog text"
+  },
+  "cancelReason": "Reason (optional)",
+  "@cancelReason": {
+    "description": "Cancel reason field"
+  },
+  "keepBill": "Keep bill",
+  "@keepBill": {
+    "description": "Closes the cancel dialog without cancelling"
+  },
+  "cancelledToast": "Bill cancelled",
+  "@cancelledToast": {
+    "description": "After cancelling"
+  },
+  "billDate": "Bill date",
+  "@billDate": {
+    "description": "Invoice date label"
+  },
+  "placeOfSupply": "Place of supply",
+  "@placeOfSupply": {
+    "description": "GST place of supply label"
+  },
+  "errDuePast": "The due date is before today",
+  "@errDuePast": {
+    "description": "Issue refused: due date in the past"
+  },
+  "errNoLines": "Add at least one item",
+  "@errNoLines": {
+    "description": "Issue refused: no lines"
+  },
+  "cancelledOn": "Cancelled on {date}",
+  "@cancelledOn": {
+    "description": "Shown on a cancelled bill",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "11-12-2026"
+      }
+    }
+  },
+  "reasonLabel": "Reason: {reason}",
+  "@reasonLabel": {
+    "description": "Cancel reason on a bill",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "Wrong rate"
+      }
+    }
   }
 }

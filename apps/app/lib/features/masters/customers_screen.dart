@@ -29,7 +29,7 @@ class CustomersScreen extends ConsumerWidget {
       emptyIcon: Icons.people_outline,
       emptyTitle: l.noCustomersTitle,
       emptyBody: l.noCustomersBody,
-      load: ({query, required includeArchived, required offset}) async {
+      load: ({query, required includeArchived, required filter, required offset}) async {
         final page = await api.listCustomers(query: query, includeArchived: includeArchived, offset: offset);
         return (rows: page.data.toList(), nextOffset: page.nextOffset);
       },

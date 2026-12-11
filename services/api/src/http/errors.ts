@@ -10,7 +10,8 @@ export type ErrorCode =
   | 'validation_failed'
   | 'setup_required'
   | 'business_exists'
-  | 'rate_limited';
+  | 'rate_limited'
+  | 'invalid_state';
 
 export type ErrorDetail = { path: string; message: string };
 

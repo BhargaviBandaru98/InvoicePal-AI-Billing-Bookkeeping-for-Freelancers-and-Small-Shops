@@ -14,13 +14,13 @@ import { toDetails } from './validation.js';
 
 export type MasterDeps = Pick<AccountDeps, 'verifier' | 'store'> & { masters: MasterStore };
 
-type WithBusiness = Authed & { business: BusinessRecord };
+export type WithBusiness = Authed & { business: BusinessRecord };
 type Res = Response<unknown, WithBusiness>;
 
 const RECORD_ID = /^[0-9a-f]{24}$/;
 
-/** Customers and items belong to a business, so setup must be done first. */
-function requireBusiness(deps: MasterDeps) {
+/** Customers, items and invoices belong to a business, so setup must be done first. */
+export function requireBusiness(deps: Pick<AccountDeps, 'store'>) {
   return async (req: Request, res: Response<unknown, Partial<WithBusiness>>, next: NextFunction) => {
     const user = res.locals.user;
     const business = user ? await deps.store.findBusiness(user.id) : null;
@@ -34,14 +34,14 @@ function requireBusiness(deps: MasterDeps) {
 }
 
 /** A malformed ID is answered like a missing record. */
-function recordId(req: Request, res: Response): string | null {
+export function recordId(req: Request, res: Response): string | null {
   const id = req.params['id'];
   if (typeof id === 'string' && RECORD_ID.test(id)) return id;
   sendError(res, 404, 'not_found', 'No such record', req.id);
   return null;
 }
 
-const invalid = (req: Request, res: Response, error: Parameters<typeof toDetails>[0]) =>
+export const invalid = (req: Request, res: Response, error: Parameters<typeof toDetails>[0]) =>
   sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(error));
 
 export function masterRoutes(deps: MasterDeps): Router {

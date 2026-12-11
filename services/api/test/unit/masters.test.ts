@@ -3,14 +3,14 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryMasters, testGstin, validSetup } from '../fakes.js';
+import { fakeAccounts, memoryMasters, memoryInvoices, testGstin, validSetup } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
 
 let app: Express;
 beforeEach(async () => {
-  app = createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(), masters: memoryMasters() });
+  app = createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(), masters: memoryMasters(), invoices: memoryInvoices() });
   // Owner "a" has a business in Telangana whose bills are in Telugu.
   await request(app).post('/v1/business').set(as('a')).send(validSetup());
 });

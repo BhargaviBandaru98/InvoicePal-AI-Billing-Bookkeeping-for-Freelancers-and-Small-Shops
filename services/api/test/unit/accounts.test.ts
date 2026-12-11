@@ -4,11 +4,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, testGstin, validSetup, memoryMasters } from '../fakes.js';
+import { fakeAccounts, testGstin, validSetup, memoryMasters, memoryInvoices } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const newApp = (overrides: Parameters<typeof fakeAccounts>[0] = {}) =>
-  createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(overrides), masters: memoryMasters(), corsOrigins: ['http://localhost:8090'] });
+  createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(overrides), masters: memoryMasters(), invoices: memoryInvoices(), corsOrigins: ['http://localhost:8090'] });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
 
 describe('sign-in', () => {
@@ -153,6 +153,8 @@ describe('CORS', () => {
     const res = await request(newApp()).options('/v1/customers').set('Origin', 'http://localhost:8090');
     const allowed = String(res.headers['access-control-allow-methods']).split(',').map((m) => m.trim().toLowerCase());
     for (const method of used) expect(allowed, method).toContain(method);
+    // Every request header the contract defines must pass the preflight too.
+    expect(res.headers['access-control-allow-headers']).toContain('idempotency-key');
   });
 
   it('gives other origins no CORS headers', async () => {

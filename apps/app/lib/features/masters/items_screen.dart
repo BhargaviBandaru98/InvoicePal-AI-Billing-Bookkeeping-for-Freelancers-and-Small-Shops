@@ -27,7 +27,7 @@ class ItemsScreen extends ConsumerWidget {
       emptyIcon: Icons.inventory_2_outlined,
       emptyTitle: l.noItemsTitle,
       emptyBody: l.noItemsBody,
-      load: ({query, required includeArchived, required offset}) async {
+      load: ({query, required includeArchived, required filter, required offset}) async {
         final page = await api.listItems(query: query, includeArchived: includeArchived, offset: offset);
         return (rows: page.data.toList(), nextOffset: page.nextOffset);
       },

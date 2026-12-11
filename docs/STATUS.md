@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-11_
 
-## Current phase: Phase 2 — masters (in progress)
+## Current phase: Phase 2 — masters and manual invoice (in progress)
 
 ### Done in Phase 2 (branch `phase-2/customer-item-masters`, FR-3.1 to FR-3.3)
 - Decision D12: UQC units, whole-number paise / thousandths / hundredths of a percent, GST rate per
@@ -23,16 +23,43 @@ _Last updated: 2026-12-11_
   5%, 2.5 kg opening stock saved as 6050 / 500 / 2500; Telugu search found it; low-stock tag shown.
   Screens checked at 360 px (Telugu, light), 768 px (Hindi, dark, with errors), 1280 px (English, dark).
 
+### Done in Phase 2 (branch `phase-2/manual-invoice`, FR-1.5, FR-2.1, FR-2.3 to FR-2.6, FR-2.9, FR-9.1)
+- Decision D13: whole-number maths with halves rounded up, discount (₹ or %) before tax, price with GST
+  inside split out, CGST = SGST per line, rupee round-off, Bill of Supply with no GST, walk-in sale,
+  7-day due date, draft → issued → cancelled, numbering per financial year in India time, stock lowered
+  on Issue and put back on Cancel (FR-9.1 moved here from Phase 5), `Idempotency-Key` on create.
+- Contract: `GET`/`POST /invoices`, `GET`/`PUT /invoices/{id}`, `POST /invoices/{id}/issue`,
+  `POST /invoices/{id}/cancel`; `409 invalid_state`. Shared maths cases in
+  `packages/contract/test-vectors/invoice-maths.json`.
+- API: GST maths in `src/domain/invoice.ts` (pure); `invoices` data layer with counters and stock
+  movements, Issue and Cancel in one transaction each, numbers retried on a clash; zod validation (real
+  dates, percent up to 100%); customer and items must belong to the business; archived customers refused
+  on new drafts. CORS allows the `Idempotency-Key` header.
+- App: Bills list (All / Draft / Issued / Cancelled, search by number or customer), bill editor (customer
+  or walk-in, items from the master, qty, rate, discount, due date, note, live totals, Save draft,
+  Confirm and issue with a warning), issued bill view with Cancel and a reason. New bill → Type a bill
+  opens the editor. The app's copy of the maths is `lib/domain/invoice_maths.dart`.
+- Tests: API 110 unit tests (27 for the maths, 20 for the bill routes) plus integration tests of the
+  bill store (CI: idempotency, 8 Issues at once get different numbers, new financial year, stock, cancel,
+  isolation); Flutter 68 tests (the 20 shared maths cases, 11 bill screen tests incl. 360 px Telugu).
+- Run end to end on 2026-12-11 against Atlas: bill for Ravi Kumar, 2.5 kg rice at ₹60.50 incl. 5% with
+  5% off; screen and API agreed (taxable ₹136.85, CGST and SGST ₹3.42, round-off +₹0.31, total ₹144);
+  issued as `INV/2026-27/0001` with seller and customer copied; stock 2.5 kg → 0 → 2.5 kg after Cancel,
+  with `sale` and `cancel` movements. Checked at 800 px (English, dark) and 375 px (Telugu, dark). The
+  test bill stays in the dev database as cancelled.
+
 ### Next in Phase 2
-- Next branch: manual invoice (GST maths in `src/domain`, numbering per financial year, draft, issue,
-  cancel), stacked on this one.
-- Requirements doc updated for D12 (FR-3.1, FR-3.2, `PUT` in the API table, data model, decision row).
+- Next branch: invoice PDF in three languages and the WhatsApp share link (FR-2.2, FR-2.7, FR-2.8),
+  stacked on this one; then payments. `docs/gst-invoice-fields.md` with the CA review of D7 and D13.
 
 ### Known issues (Phase 2)
 - `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.
 - CA to confirm the UQC for services and the 0.25% and 3% rates.
 - New Hindi and Telugu strings need the native-speaker review.
-- Integration tests for the masters run only in CI (no Docker here).
+- Integration tests for the masters and bills run only in CI (no Docker here).
+- CA to confirm the D13 rounding, discount before tax, walk-in bills without a name, and D7.
+- Bills: no draft delete, no one-off line without an item, no "add customer" from the bill picker, and
+  no audit log yet. The bills list shows issued bills past due as Overdue only by the device's date.
 
 ## Phase 1 — design system, public site, sign-in (done; PRs open)
 

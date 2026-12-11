@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:invoicepal_app/core/api.dart';
 import 'package:invoicepal_app/core/auth.dart';
+import 'package:invoicepal_app/domain/invoice_maths.dart' as maths;
 
 /// Google sign-in without Firebase: signInWithGoogle signs in the given test user.
 class FakeAuth implements AuthService {
@@ -35,31 +36,33 @@ class FakeAuth implements AuthService {
   Future<String?> idToken() async => _user == null ? null : 'test-token';
 }
 
-Session sessionFor({bool withBusiness = true}) => Session((b) {
+Session sessionFor({bool withBusiness = true, GstType gstType = GstType.unregistered}) => Session((b) {
       b.user
         ..id = 'u1'
         ..name = 'Lakshmi'
         ..email = 'lakshmi@example.com'
         ..appLanguage = Language.en;
-      if (withBusiness) b.business.replace(testBusiness());
+      if (withBusiness) b.business.replace(testBusiness(gstType: gstType));
     });
 
-Business testBusiness() => Business((b) => b
+Business testBusiness({GstType gstType = GstType.unregistered}) => Business((b) => b
   ..id = 'b1'
   ..name = 'Lakshmi Kirana'
   ..address.line1 = '12-3 Main Road'
   ..address.city = 'Hyderabad'
   ..address.pincode = '500001'
   ..stateCode = StateCode.n36
-  ..gstType = GstType.unregistered
+  ..gstType = gstType
+  ..gstin = gstType == GstType.unregistered ? null : '36AABCU9603R1ZM'
   ..invoicePrefix = 'INV'
   ..language = Language.te
   ..reminderDefaults.enabled = true);
 
 /// The API without a server. Set [failWith] to make the next call fail.
 class FakeAccountApi implements AccountApi {
-  FakeAccountApi({this.hasBusiness = true});
+  FakeAccountApi({this.hasBusiness = true, this.gstType = GstType.unregistered});
   bool hasBusiness;
+  final GstType gstType;
   ApiError? failWith;
   BusinessSetup? lastSetup;
 
@@ -73,13 +76,13 @@ class FakeAccountApi implements AccountApi {
   }
 
   @override
-  Future<Session> createSession() => _answer(() => sessionFor(withBusiness: hasBusiness));
+  Future<Session> createSession() => _answer(() => sessionFor(withBusiness: hasBusiness, gstType: gstType));
 
   @override
   Future<Session> setUpBusiness(BusinessSetup setup) => _answer(() {
         lastSetup = setup;
         hasBusiness = true;
-        return sessionFor();
+        return sessionFor(gstType: gstType);
       });
 }
 
@@ -203,5 +206,194 @@ class FakeMasterApi implements MasterApi {
           ..archived = i.archived);
         items[index] = item;
         return item;
+      });
+}
+
+/// Bills without a server, with the API's rules: a draft has no number, Issue numbers it and copies the
+/// customer, Cancel works only on an issued bill. Totals use the app's copy of the maths.
+class FakeInvoiceApi implements InvoiceApi {
+  FakeInvoiceApi({Business? business, this.masters}) : business = business ?? testBusiness();
+  final Business business;
+  final FakeMasterApi? masters;
+  final invoices = <Invoice>[];
+  final keys = <String, String>{};
+  InvoiceDraft? lastDraft;
+  String? lastKey;
+  String? lastCancelReason;
+  ApiError? failWith;
+  int _next = 1;
+  int _number = 1;
+
+  Future<T> _answer<T>(T Function() value) async {
+    final error = failWith;
+    if (error != null) {
+      failWith = null;
+      throw error;
+    }
+    return value();
+  }
+
+  Invoice _find(String id) => invoices.firstWhere((i) => i.id == id);
+  void _put(Invoice invoice) {
+    final index = invoices.indexWhere((i) => i.id == invoice.id);
+    if (index < 0) {
+      invoices.insert(0, invoice);
+    } else {
+      invoices[index] = invoice;
+    }
+  }
+
+  PartyCustomer? _customer(String? id) {
+    final c = masters?.customers.where((c) => c.id == id).firstOrNull;
+    return c == null
+        ? null
+        : PartyCustomer((b) => b
+          ..name = c.name
+          ..gstin = c.gstin
+          ..stateCode = c.stateCode
+          ..address = c.address?.toBuilder());
+  }
+
+  Invoice _build(String id, InvoiceDraft d, {Invoice? from}) {
+    final customer = _customer(d.customerId);
+    final place = customer?.stateCode ?? business.stateCode;
+    final supply = (chargesGst: business.gstType == GstType.regular, interState: place != business.stateCode);
+    final lines = [
+      for (final l in d.lines)
+        (
+          l,
+          maths.lineAmounts((
+            qty: l.qty,
+            ratePaise: l.ratePaise,
+            rateIncludesTax: l.rateIncludesTax,
+            gstRate: l.gstRate,
+            discount: l.discount == null
+                ? null
+                : (
+                    kind: l.discount!.kind == DiscountKindEnum.amount ? maths.DiscountKind.amount : maths.DiscountKind.percent,
+                    value: l.discount!.value,
+                  ),
+          ), supply),
+        ),
+    ];
+    final t = maths.invoiceTotals(lines.map((x) => x.$2));
+    return Invoice((b) => b
+      ..id = id
+      ..status = from?.status ?? InvoiceStatus.draft
+      ..docType = business.gstType == GstType.regular ? DocType.taxInvoice : DocType.billOfSupply
+      ..number = from?.number
+      ..financialYear = from?.financialYear
+      ..invoiceDate = from?.invoiceDate
+      ..dueDate = d.dueDate
+      ..customerId = d.customerId
+      ..customer = customer?.toBuilder()
+      ..seller = from?.seller?.toBuilder()
+      ..placeOfSupply = place
+      ..interState = supply.interState
+      ..lines.replace([
+        for (final (l, a) in lines)
+          InvoiceLine((x) => x
+            ..itemId = l.itemId
+            ..name = l.name
+            ..hsnSac = l.hsnSac
+            ..unit = l.unit
+            ..qty = l.qty
+            ..ratePaise = l.ratePaise
+            ..rateIncludesTax = l.rateIncludesTax
+            ..gstRate = l.gstRate
+            ..discount = l.discount?.toBuilder()
+            ..grossPaise = a.grossPaise
+            ..discountPaise = a.discountPaise
+            ..taxablePaise = a.taxablePaise
+            ..cgstPaise = a.cgstPaise
+            ..sgstPaise = a.sgstPaise
+            ..igstPaise = a.igstPaise
+            ..totalPaise = a.totalPaise),
+      ])
+      ..totals.taxablePaise = t.taxablePaise
+      ..totals.cgstPaise = t.cgstPaise
+      ..totals.sgstPaise = t.sgstPaise
+      ..totals.igstPaise = t.igstPaise
+      ..totals.subtotalPaise = t.subtotalPaise
+      ..totals.roundOffPaise = t.roundOffPaise
+      ..totals.totalPaise = t.totalPaise
+      ..notes = d.notes
+      ..createdAt = from?.createdAt ?? DateTime.utc(2026, 12, 11)
+      ..issuedAt = from?.issuedAt
+      ..cancelledAt = from?.cancelledAt
+      ..cancelReason = from?.cancelReason);
+  }
+
+  @override
+  Future<InvoicePage> list({InvoiceStatus? status, String? query, int offset = 0}) => _answer(() {
+        final q = query?.toLowerCase();
+        final rows = invoices
+            .where((i) => status == null || i.status == status)
+            .where((i) =>
+                q == null ||
+                (i.number ?? '').toLowerCase().contains(q) ||
+                (i.customer?.name ?? '').toLowerCase().contains(q))
+            .toList();
+        return InvoicePage((b) => b
+          ..data.replace(rows)
+          ..nextOffset = null);
+      });
+
+  @override
+  Future<Invoice> get(String id) => _answer(() => _find(id));
+
+  @override
+  Future<Invoice> create(String idempotencyKey, InvoiceDraft draft) => _answer(() {
+        lastDraft = draft;
+        lastKey = idempotencyKey;
+        if (keys[idempotencyKey] case final id?) return _find(id);
+        final invoice = _build((_next++).toRadixString(16).padLeft(24, '0'), draft);
+        keys[idempotencyKey] = invoice.id;
+        _put(invoice);
+        return invoice;
+      });
+
+  @override
+  Future<Invoice> save(String id, InvoiceDraft draft) => _answer(() {
+        lastDraft = draft;
+        final old = _find(id);
+        if (old.status != InvoiceStatus.draft) throw const ApiError('invalid_state');
+        final invoice = _build(id, draft, from: old);
+        _put(invoice);
+        return invoice;
+      });
+
+  @override
+  Future<Invoice> issue(String id) => _answer(() {
+        final old = _find(id);
+        if (old.status != InvoiceStatus.draft) throw const ApiError('invalid_state');
+        if (old.lines.isEmpty) throw const ApiError('validation_failed', fields: {'lines': 'Add at least one line'});
+        final number = 'INV/2026-27/${(_number++).toString().padLeft(4, '0')}';
+        final invoice = old.rebuild((b) => b
+          ..status = InvoiceStatus.issued
+          ..number = number
+          ..financialYear = '2026-27'
+          ..invoiceDate = '2026-12-11'
+          ..seller.name = business.name
+          ..seller.address = business.address.toBuilder()
+          ..seller.stateCode = business.stateCode
+          ..seller.gstType = business.gstType
+          ..seller.gstin = business.gstin
+          ..issuedAt = DateTime.utc(2026, 12, 11, 5));
+        _put(invoice);
+        return invoice;
+      });
+
+  @override
+  Future<Invoice> cancel(String id, String? reason) => _answer(() {
+        lastCancelReason = reason;
+        final old = _find(id);
+        if (old.status != InvoiceStatus.issued) throw const ApiError('invalid_state');
+        final invoice = old.rebuild((b) => b
+          ..status = InvoiceStatus.cancelled
+          ..cancelledAt = DateTime.utc(2026, 12, 11, 6)
+          ..cancelReason = reason);
+        _put(invoice);
+        return invoice;
       });
 }

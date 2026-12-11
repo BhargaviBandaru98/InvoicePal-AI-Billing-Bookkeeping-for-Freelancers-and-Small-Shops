@@ -5,7 +5,8 @@ info:
   description: >-
     The single contract between the InvoicePal apps and the API. The server must match it,
     and the Dart client is generated from it. Phase 0 covers health checks and the shared
-    error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers and items.
+    error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers, items and
+    invoices.
     Each later phase adds its endpoints here first.
   license:
     name: Proprietary
@@ -24,6 +25,11 @@ tags:
     description: >-
       Customers and items of the owner's business (F3). Edits send the whole record with PUT,
       because the generated Dart client cannot send null in a partial update (decision D12).
+  - name: invoices
+    description: >-
+      Invoices (F2). A draft has no number; Issue gives it the next number of the financial year,
+      copies the customer and business details, and lowers stock (FR-2.3, FR-3.4, FR-9.1). All tax is
+      worked out by the API (FR-2.4); an issued invoice is never edited, only cancelled (FR-2.9).
 # Health and readiness are public; every other operation names its security below.
 security: []
 paths:
@@ -452,6 +458,213 @@ paths:
           $ref: '#/components/responses/NotFound'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /invoices:
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: List invoices, newest first
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/InvoiceStatus'
+        - name: q
+          in: query
+          description: Part of the invoice number or of the customer's name, any case.
+          schema:
+            type: string
+            maxLength: 60
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of invoices.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [invoices]
+      operationId: createInvoice
+      summary: Start a draft invoice (no number yet)
+      description: >-
+        A repeat with the same Idempotency-Key returns the draft made the first time instead of a
+        second one.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceDraft'
+      responses:
+        '201':
+          description: The new draft, with tax worked out.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '200':
+          description: The draft made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: One invoice
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The invoice.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [invoices]
+      operationId: updateInvoice
+      summary: Save a draft (the whole draft)
+      description: Only a draft can be saved; anything else gets 409 invalid_state.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceDraft'
+      responses:
+        '200':
+          description: The saved draft, with tax worked out.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [invoices]
+      operationId: issueInvoice
+      summary: Confirm a draft (number it, date it, copy details, lower stock)
+      description: >-
+        Runs in one database transaction. The invoice date is today in India; the due date must not be
+        before it. Needs at least one line.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The issued invoice.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [invoices]
+      operationId: cancelInvoice
+      summary: Cancel an issued invoice (its number is kept) and put stock back
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCancel'
+      responses:
+        '200':
+          description: The cancelled invoice.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
 components:
   parameters:
     RecordId:
@@ -489,6 +702,14 @@ components:
         type: integer
         minimum: 0
         default: 0
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A new random value for each invoice the owner starts, reused when the request is retried.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{16,64}$'
   securitySchemes:
     firebaseIdToken:
       type: http
@@ -525,6 +746,15 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     ValidationFailed:
       description: The body failed validation; `details` names each field.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InvalidState:
+      description: The invoice is not in a state that allows this (for example, saving an issued invoice).
       headers:
         x-request-id:
           $ref: '#/components/headers/RequestId'
@@ -605,6 +835,7 @@ components:
                 - setup_required
                 - business_exists
                 - rate_limited
+                - invalid_state
             message:
               type: string
               description: English text for logs and developers, not shown to users.
@@ -1025,6 +1256,267 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Item'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page; null on the last page.
+    InvoiceStatus:
+      type: string
+      enum: [draft, issued, partially_paid, paid, cancelled]
+      description: partially_paid and paid are set by payments (a later branch of Phase 2).
+    DocType:
+      type: string
+      enum: [tax_invoice, bill_of_supply]
+      description: Tax invoice for a regular GST business; bill of supply for composition or unregistered (FR-2.1).
+    IndiaDate:
+      type: string
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      description: A calendar date in India, YYYY-MM-DD.
+    Discount:
+      type: object
+      required: [kind, value]
+      additionalProperties: false
+      description: >-
+        Off one line, before tax. kind amount: value in paise; kind percent: value in hundredths of a
+        percent (500 = 5%). On a price that includes GST it comes off the price first.
+      properties:
+        kind:
+          type: string
+          enum: [amount, percent]
+        value:
+          type: integer
+          minimum: 0
+          maximum: 10000000000
+    InvoiceLineInput:
+      type: object
+      required: [itemId, name, hsnSac, unit, qty, ratePaise, rateIncludesTax, gstRate, discount]
+      additionalProperties: false
+      description: >-
+        One line as the owner set it. The app fills it from the item; the owner may change the rate.
+        itemId is null for a one-off line that is not in the item list.
+      properties:
+        itemId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000000000
+          description: Thousandths of the unit.
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        discount:
+          oneOf:
+            - $ref: '#/components/schemas/Discount'
+            - type: 'null'
+    InvoiceLine:
+      type: object
+      required: [itemId, name, hsnSac, unit, qty, ratePaise, rateIncludesTax, gstRate, discount,
+        grossPaise, discountPaise, taxablePaise, cgstPaise, sgstPaise, igstPaise, totalPaise]
+      description: A line with its amounts, worked out by the API (FR-2.4, FR-2.6).
+      properties:
+        itemId:
+          type: ['string', 'null']
+        name:
+          type: string
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+        ratePaise:
+          type: integer
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          type: integer
+        discount:
+          oneOf:
+            - $ref: '#/components/schemas/Discount'
+            - type: 'null'
+        grossPaise:
+          type: integer
+          description: qty x rate, before discount.
+        discountPaise:
+          type: integer
+        taxablePaise:
+          type: integer
+        cgstPaise:
+          type: integer
+        sgstPaise:
+          type: integer
+        igstPaise:
+          type: integer
+        totalPaise:
+          type: integer
+          description: Taxable value plus tax.
+    InvoiceTotals:
+      type: object
+      required: [taxablePaise, cgstPaise, sgstPaise, igstPaise, subtotalPaise, roundOffPaise, totalPaise]
+      properties:
+        taxablePaise:
+          type: integer
+        cgstPaise:
+          type: integer
+        sgstPaise:
+          type: integer
+        igstPaise:
+          type: integer
+        subtotalPaise:
+          type: integer
+          description: Before rounding.
+        roundOffPaise:
+          type: integer
+          description: From -49 to +50, shown as its own line (FR-2.6).
+        totalPaise:
+          type: integer
+          description: Rounded to the rupee.
+    InvoiceDraft:
+      type: object
+      required: [customerId, dueDate, notes, lines]
+      additionalProperties: false
+      description: >-
+        The whole draft. customerId null is a walk-in (cash) sale, supplied in the shop's own state.
+      properties:
+        customerId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        dueDate:
+          $ref: '#/components/schemas/IndiaDate'
+        notes:
+          type: ['string', 'null']
+          maxLength: 500
+        lines:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/InvoiceLineInput'
+    InvoiceCancel:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: ['string', 'null']
+          maxLength: 200
+    PartyCustomer:
+      type: object
+      required: [name, gstin, stateCode, address]
+      description: The customer's details as copied onto the invoice (FR-3.4).
+      properties:
+        name:
+          type: string
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          oneOf:
+            - $ref: '#/components/schemas/Address'
+            - type: 'null'
+    PartySeller:
+      type: object
+      required: [name, address, stateCode, gstType, gstin]
+      description: The business's details as copied onto the invoice when issued.
+      properties:
+        name:
+          type: string
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+    Invoice:
+      type: object
+      required: [id, status, docType, number, financialYear, invoiceDate, dueDate, customerId, customer,
+        seller, placeOfSupply, interState, lines, totals, notes, createdAt, issuedAt, cancelledAt, cancelReason]
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        docType:
+          $ref: '#/components/schemas/DocType'
+        number:
+          type: ['string', 'null']
+          description: Null on a draft; e.g. INV/2026-27/0001 once issued (FR-2.3).
+        financialYear:
+          type: ['string', 'null']
+          description: e.g. 2026-27; null on a draft.
+        invoiceDate:
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
+          description: Null on a draft.
+        dueDate:
+          $ref: '#/components/schemas/IndiaDate'
+        customerId:
+          type: ['string', 'null']
+        customer:
+          oneOf:
+            - $ref: '#/components/schemas/PartyCustomer'
+            - type: 'null'
+          description: Null for a walk-in sale.
+        seller:
+          oneOf:
+            - $ref: '#/components/schemas/PartySeller'
+            - type: 'null'
+          description: Null on a draft.
+        placeOfSupply:
+          $ref: '#/components/schemas/StateCode'
+        interState:
+          type: boolean
+          description: True when IGST applies.
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+        totals:
+          $ref: '#/components/schemas/InvoiceTotals'
+        notes:
+          type: ['string', 'null']
+        createdAt:
+          type: string
+          format: date-time
+        issuedAt:
+          type: ['string', 'null']
+          format: date-time
+        cancelledAt:
+          type: ['string', 'null']
+          format: date-time
+        cancelReason:
+          type: ['string', 'null']
+    InvoicePage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
         nextOffset:
           type: ['integer', 'null']
           description: Offset of the next page; null on the last page.
