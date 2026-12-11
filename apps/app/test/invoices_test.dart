@@ -1,6 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'package:invoicepal_app/core/api.dart' show ApiError;
 
 import 'app_test.dart' show pumpApp;
 import 'fakes.dart';
@@ -32,6 +35,48 @@ Future<void> openEditor(
     size: size,
     saved: saved,
     location: '/app/invoices/new',
+    api: shop.account,
+    masters: shop.masters,
+    invoices: shop.invoices,
+  );
+}
+
+/// Issues a bill for Ravi (1 kg rice) and opens it.
+Future<void> openIssuedBill(
+  WidgetTester tester,
+  ({FakeMasterApi masters, FakeInvoiceApi invoices, FakeAccountApi account}) shop, {
+  Size size = desktop,
+  Map<String, Object> saved = en,
+}) async {
+  final draft = await shop.invoices.create(
+    'k' * 32,
+    InvoiceDraft(
+      (b) => b
+        ..customerId = 'c' * 24
+        ..dueDate = '2026-12-18'
+        ..notes = null
+        ..lines.add(
+          InvoiceLineInput(
+            (x) => x
+              ..itemId = 'a' * 24
+              ..name = 'Rice'
+              ..hsnSac = '1006'
+              ..unit = Unit.KGS
+              ..qty = 1000
+              ..ratePaise = 6050
+              ..rateIncludesTax = true
+              ..gstRate = 500
+              ..discount = null,
+          ),
+        ),
+    ),
+  );
+  await shop.invoices.issue(draft.id);
+  await pumpApp(
+    tester,
+    size: size,
+    saved: saved,
+    location: '/app/invoices/${draft.id}',
     api: shop.account,
     masters: shop.masters,
     invoices: shop.invoices,
@@ -186,39 +231,7 @@ void main() {
 
     testWidgets('Cancel keeps the number and records the reason', (tester) async {
       final shop = regularShop();
-      final draft = await shop.invoices.create(
-        'k' * 32,
-        InvoiceDraft(
-          (b) => b
-            ..customerId = 'c' * 24
-            ..dueDate = '2026-12-18'
-            ..notes = null
-            ..lines.add(
-              InvoiceLineInput(
-                (x) => x
-                  ..itemId = 'a' * 24
-                  ..name = 'Rice'
-                  ..hsnSac = '1006'
-                  ..unit = Unit.KGS
-                  ..qty = 1000
-                  ..ratePaise = 6050
-                  ..rateIncludesTax = true
-                  ..gstRate = 500
-                  ..discount = null,
-              ),
-            ),
-        ),
-      );
-      await shop.invoices.issue(draft.id);
-      await pumpApp(
-        tester,
-        size: desktop,
-        saved: en,
-        location: '/app/invoices/${draft.id}',
-        api: shop.account,
-        masters: shop.masters,
-        invoices: shop.invoices,
-      );
+      await openIssuedBill(tester, shop);
 
       await tapText(tester, 'Cancel bill');
       expect(find.text('Cancel bill INV/2026-27/0001?'), findsOneWidget);
@@ -237,6 +250,46 @@ void main() {
       expect(find.text('Cancelled'), findsOneWidget);
       expect(find.text('Reason: Wrong rate'), findsOneWidget);
       expect(find.text('Cancel bill'), findsNothing);
+      expect(find.text('Share'), findsNothing); // a cancelled bill is not shared again
+    });
+
+    testWidgets("Share opens in the bill's language and fetches the link again for another", (tester) async {
+      final shop = regularShop(); // Ravi prefers Hindi
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String?;
+        return null;
+      });
+      await openIssuedBill(tester, shop);
+      expect(shop.invoices.invoices.single.language, Language.hi);
+
+      await tapText(tester, 'Share');
+      expect(find.text('Share bill INV/2026-27/0001'), findsOneWidget);
+      expect(shop.invoices.shareLanguages, [Language.hi]);
+      expect(find.textContaining('बिल INV/2026-27/0001'), findsOneWidget);
+
+      await tapText(tester, 'English');
+      expect(shop.invoices.shareLanguages.last, Language.en);
+      expect(find.textContaining(': bill INV/2026-27/0001'), findsOneWidget);
+      expect(find.textContaining('?lang=en'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open WhatsApp')).onPressed, isNotNull);
+
+      await tapText(tester, 'Copy link');
+      expect(find.text('Link copied'), findsOneWidget);
+      expect(copied, 'https://bills.test/i/${'t' * 32}?lang=en');
+      await tapText(tester, 'Close');
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('Share says so when the link cannot be fetched, and tries again', (tester) async {
+      final shop = regularShop();
+      await openIssuedBill(tester, shop);
+      shop.invoices.failWith = const ApiError('network');
+      await tapText(tester, 'Share');
+      expect(find.text("Couldn't get the link. Check your connection and try again."), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open WhatsApp')).onPressed, isNull);
+      await tapText(tester, 'Try again');
+      expect(find.textContaining('बिल INV/2026-27/0001'), findsOneWidget);
     });
   });
 
@@ -317,5 +370,14 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('నిర్ధారించి జారీ చేయండి'), findsOneWidget);
+  });
+
+  testWidgets('360 px Telugu: the share dialog fits', (tester) async {
+    final shop = regularShop();
+    await openIssuedBill(tester, shop, size: phone, saved: {'settings.locale': 'te'});
+    await tapText(tester, 'షేర్ చేయండి');
+    expect(tester.takeException(), isNull);
+    expect(find.text('WhatsApp తెరవండి'), findsOneWidget);
+    expect(find.text('లింక్ కాపీ చేయండి'), findsOneWidget);
   });
 }

@@ -1,0 +1,78 @@
+import type { Lang } from './names.js';
+
+/**
+ * Every label on the customer's invoice page and PDF, and the WhatsApp message, in the three languages
+ * (FR-8.1). Placeholders in braces are filled by `fill`. The Hindi and Telugu text needs the same
+ * native-speaker check as the app's strings; the legal lines also need the CA's (docs/gst-invoice-fields.md).
+ */
+const STRINGS = {
+  taxInvoice: { en: 'Tax Invoice', hi: 'टैक्स इनवॉइस', te: 'టాక్స్ ఇన్వాయిస్' },
+  billOfSupply: { en: 'Bill of Supply', hi: 'बिल ऑफ़ सप्लाई', te: 'బిల్ ఆఫ్ సప్లై' },
+  composition: {
+    en: 'Composition taxable person, not eligible to collect tax on supplies',
+    hi: 'कंपोज़िशन करदाता, आपूर्ति पर कर वसूलने के पात्र नहीं',
+    te: 'కంపోజిషన్ పన్ను చెల్లింపుదారు, సరఫరాలపై పన్ను వసూలు చేయడానికి అర్హులు కారు',
+  },
+  invoiceNo: { en: 'Invoice no.', hi: 'बिल नं.', te: 'బిల్ నం.' },
+  invoiceDate: { en: 'Date', hi: 'तारीख', te: 'తేదీ' },
+  dueDate: { en: 'Due date', hi: 'भुगतान की तारीख', te: 'చెల్లింపు తేదీ' },
+  placeOfSupply: { en: 'Place of supply', hi: 'आपूर्ति का स्थान', te: 'సరఫరా స్థలం' },
+  reverseCharge: { en: 'Reverse charge: No', hi: 'रिवर्स चार्ज: नहीं', te: 'రివర్స్ ఛార్జ్: లేదు' },
+  billTo: { en: 'Bill to', hi: 'ग्राहक', te: 'కస్టమర్' },
+  walkIn: { en: 'Walk-in customer', hi: 'नकद ग्राहक', te: 'నగదు కస్టమర్' },
+  state: { en: 'State', hi: 'राज्य', te: 'రాష్ట్రం' },
+  colItem: { en: 'Item', hi: 'सामान', te: 'వస్తువు' },
+  colHsn: { en: 'HSN/SAC', hi: 'HSN/SAC', te: 'HSN/SAC' },
+  colQty: { en: 'Qty', hi: 'मात्रा', te: 'పరిమాణం' },
+  colRate: { en: 'Rate', hi: 'दाम', te: 'ధర' },
+  colDiscount: { en: 'Discount', hi: 'छूट', te: 'తగ్గింపు' },
+  colTaxable: { en: 'Taxable value', hi: 'कर योग्य मूल्य', te: 'పన్ను విధించదగిన విలువ' },
+  colValue: { en: 'Value', hi: 'मूल्य', te: 'విలువ' },
+  colGst: { en: 'GST', hi: 'GST', te: 'GST' },
+  colAmount: { en: 'Amount', hi: 'रकम', te: 'విలువ' },
+  taxableValue: { en: 'Taxable value', hi: 'कर योग्य मूल्य', te: 'పన్ను విధించదగిన విలువ' },
+  roundOff: { en: 'Round off', hi: 'राउंड ऑफ़', te: 'రౌండ్ ఆఫ్' },
+  total: { en: 'Total', hi: 'कुल', te: 'మొత్తం' },
+  amountDue: { en: 'Amount due', hi: 'बकाया रकम', te: 'చెల్లించాల్సిన మొత్తం' },
+  note: { en: 'Note', hi: 'नोट', te: 'నోట్' },
+  forShop: { en: 'For {shop}', hi: '{shop} के लिए', te: '{shop} తరఫున' },
+  signatory: { en: 'Authorised signatory', hi: 'अधिकृत हस्ताक्षरकर्ता', te: 'అధీకృత సంతకందారు' },
+  computerGenerated: {
+    en: 'This is a computer-generated invoice.',
+    hi: 'यह कंप्यूटर से बना बिल है।',
+    te: 'ఇది కంప్యూటర్‌లో తయారైన బిల్.',
+  },
+  cancelledStamp: { en: 'CANCELLED', hi: 'रद्द', te: 'రద్దు' },
+  cancelledBanner: {
+    en: 'This bill was cancelled on {date}. Do not pay it.',
+    hi: 'यह बिल {date} को रद्द हो गया। इसका भुगतान न करें।',
+    te: 'ఈ బిల్ {date}న రద్దయింది. దీనికి చెల్లించవద్దు.',
+  },
+  downloadPdf: { en: 'Download PDF', hi: 'PDF डाउनलोड करें', te: 'PDF డౌన్‌లోడ్ చేయండి' },
+  preparing: {
+    en: 'Your PDF is being made. This page will refresh in a few seconds.',
+    hi: 'आपकी PDF बन रही है। यह पेज कुछ सेकंड में अपने आप खुल जाएगा।',
+    te: 'మీ PDF తయారవుతోంది. ఈ పేజీ కొన్ని సెకన్లలో మళ్లీ తెరుచుకుంటుంది.',
+  },
+  backToBill: { en: 'Back to the bill', hi: 'बिल पर वापस', te: 'బిల్‌కు తిరిగి' },
+  notFound: { en: 'This bill link is not valid.', hi: 'यह बिल लिंक सही नहीं है।', te: 'ఈ బిల్ లింక్ సరైనది కాదు.' },
+  tooMany: {
+    en: 'Too many requests. Please try again in a minute.',
+    hi: 'बहुत ज़्यादा अनुरोध। एक मिनट बाद फिर कोशिश करें।',
+    te: 'చాలా ఎక్కువ అభ్యర్థనలు. ఒక నిమిషం తర్వాత మళ్లీ ప్రయత్నించండి.',
+  },
+  pageTitle: { en: 'Bill {number} from {shop}', hi: '{shop} का बिल {number}', te: '{shop} నుండి బిల్ {number}' },
+  shareMessage: {
+    en: '{shop}: bill {number} for {amount}, due {date}. View and download: {url}',
+    hi: '{shop}: बिल {number}, रकम {amount}, {date} तक देय। देखें और डाउनलोड करें: {url}',
+    te: '{shop}: బిల్ {number}, మొత్తం {amount}, {date} లోపు చెల్లించాలి. చూడండి, డౌన్‌లోడ్ చేయండి: {url}',
+  },
+} as const satisfies Record<string, Record<Lang, string>>;
+
+export type StringKey = keyof typeof STRINGS;
+
+export const LANGUAGE_NAMES: Record<Lang, string> = { en: 'English', hi: 'हिन्दी', te: 'తెలుగు' };
+
+export function t(lang: Lang, key: StringKey, values: Record<string, string> = {}): string {
+  return STRINGS[key][lang].replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
+}

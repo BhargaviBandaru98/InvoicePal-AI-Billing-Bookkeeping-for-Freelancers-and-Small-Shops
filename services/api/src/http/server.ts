@@ -1,12 +1,14 @@
 import { createFirebaseVerifier } from '../auth/verifier.js';
-import { loadEnv } from '../config/env.js';
+import { loadEnv, publicBaseUrl, r2Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoMasterStore } from '../data/masters.js';
 import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
+import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
+import { createPdfQueue } from '../queue/queues.js';
 import { createRedis } from '../queue/redis.js';
 import { createApp } from './app.js';
 import { createRedisRateLimiter } from './rate-limit.js';
@@ -19,6 +21,7 @@ try {
   await connectMongo(env.MONGODB_URI);
   const redis = createRedis(env.REDIS_URL);
   await redis.connect();
+  const pdfQueue = createPdfQueue(env.REDIS_URL);
 
   const app = createApp({
     logger,
@@ -34,6 +37,9 @@ try {
     },
     masters: createMongoMasterStore(),
     invoices: createMongoInvoiceStore(),
+    pdfQueue,
+    files: createFileStore(r2Config(env), env.FILES_DIR),
+    publicBaseUrl: publicBaseUrl(env),
     corsOrigins: env.CORS_ORIGINS,
     ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),
   });
@@ -44,6 +50,7 @@ try {
 
   onShutdown(logger, async () => {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
+    await pdfQueue.close();
     await redis.quit();
     await disconnectMongo();
     await Sentry.flush(2_000);

@@ -55,6 +55,9 @@ abstract class InvoiceApi {
   Future<Invoice> save(String id, InvoiceDraft draft);
   Future<Invoice> issue(String id);
   Future<Invoice> cancel(String id, String? reason);
+
+  /// The customer's link, a prefilled message and a WhatsApp link; [language] null = the bill's own.
+  Future<ShareLink> share(String id, Language? language);
 }
 
 InvoicepalApi _client(AuthService auth) => InvoicepalApi(
@@ -125,6 +128,10 @@ class GeneratedInvoiceApi implements InvoiceApi {
   @override
   Future<Invoice> cancel(String id, String? reason) =>
       _call(() => _api.cancelInvoice(id: id, invoiceCancel: InvoiceCancel((b) => b.reason = reason)));
+
+  @override
+  Future<ShareLink> share(String id, Language? language) =>
+      _call(() => _api.shareInvoice(id: id, invoiceShare: InvoiceShare((b) => b.language = language)));
 }
 
 Future<T> _call<T>(Future<Response<T>> Function() request) async {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadEnv } from '../../src/config/env.js';
+import { loadEnv, publicBaseUrl, r2Config } from '../../src/config/env.js';
 
 const base = {
   MONGODB_URI: 'mongodb://localhost:27017/x',
@@ -36,5 +36,35 @@ describe('Firebase and CORS settings', () => {
       'http://localhost:8090',
       'https://app.example',
     ]);
+  });
+});
+
+describe('PDF settings (D14)', () => {
+  const r2 = { R2_ACCOUNT_ID: 'acc', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'secret', R2_BUCKET: 'bills' };
+  const prod = { ...base, NODE_ENV: 'production', PUBLIC_BASE_URL: 'https://api.example.in' };
+
+  it('uses a local folder and the API address in development', () => {
+    const env = loadEnv(base);
+    expect(r2Config(env)).toBeNull();
+    expect(env.FILES_DIR).toBe('.data/files');
+    expect(publicBaseUrl(env)).toBe('http://localhost:8080');
+  });
+
+  it('takes all four R2 settings or none', () => {
+    expect(r2Config(loadEnv({ ...base, ...r2 }))).toEqual({
+      accountId: 'acc',
+      accessKeyId: 'id',
+      secretAccessKey: 'secret',
+      bucket: 'bills',
+    });
+    expect(() => loadEnv({ ...base, R2_BUCKET: 'bills' })).toThrow(/R2_/);
+  });
+
+  it('refuses production without R2 or a public address', () => {
+    expect(() => loadEnv(prod)).toThrow(/R2 must be set up/);
+    expect(() => loadEnv({ ...base, ...r2, NODE_ENV: 'production' })).toThrow(/PUBLIC_BASE_URL/);
+    expect(publicBaseUrl(loadEnv({ ...prod, ...r2, PUBLIC_BASE_URL: 'https://api.example.in/' }))).toBe(
+      'https://api.example.in',
+    );
   });
 });

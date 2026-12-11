@@ -30,6 +30,11 @@ tags:
       Invoices (F2). A draft has no number; Issue gives it the next number of the financial year,
       copies the customer and business details, and lowers stock (FR-2.3, FR-3.4, FR-9.1). All tax is
       worked out by the API (FR-2.4); an issued invoice is never edited, only cancelled (FR-2.9).
+      Issue also queues the PDF; Share returns the customer's link and a WhatsApp link (D14).
+  - name: public
+    description: >-
+      What the customer opens from WhatsApp: the invoice page and its PDF, no sign-in (D14). These paths
+      are served at the API's root, not under /v1, and answer with HTML or PDF.
 # Health and readiness are public; every other operation names its security below.
 security: []
 paths:
@@ -665,8 +670,157 @@ paths:
           $ref: '#/components/responses/InvalidState'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /invoices/{id}/share:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [invoices]
+      operationId: shareInvoice
+      summary: The customer's link, a prefilled message and a WhatsApp link (FR-2.8)
+      description: >-
+        For an issued, part-paid or paid invoice. Queues the PDF in the chosen language if it is not made yet.
+        The WhatsApp link goes to the customer's WhatsApp number when the master has one.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceShare'
+      responses:
+        '200':
+          description: The links to share.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLink'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /i/{token}:
+    servers:
+      - url: http://localhost:8080
+        description: Local development (public pages are not under /v1)
+    parameters:
+      - $ref: '#/components/parameters/ShareToken'
+      - $ref: '#/components/parameters/PageLanguage'
+    get:
+      tags: [public]
+      operationId: getInvoicePage
+      summary: The customer's invoice page (HTML)
+      responses:
+        '200':
+          description: The invoice, a PDF download link and the amount due.
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: No invoice has this link.
+          content:
+            text/html:
+              schema:
+                type: string
+        '429':
+          description: Too many requests from this address.
+          content:
+            text/html:
+              schema:
+                type: string
+  /i/{token}/pdf:
+    servers:
+      - url: http://localhost:8080
+        description: Local development (public pages are not under /v1)
+    parameters:
+      - $ref: '#/components/parameters/ShareToken'
+      - $ref: '#/components/parameters/PageLanguage'
+    get:
+      tags: [public]
+      operationId: getInvoicePdf
+      summary: The invoice PDF
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: The PDF is being made; the page reloads itself in a few seconds.
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: No invoice has this link.
+          content:
+            text/html:
+              schema:
+                type: string
+        '429':
+          description: Too many requests from this address.
+          content:
+            text/html:
+              schema:
+                type: string
+  /assets/{file}:
+    servers:
+      - url: http://localhost:8080
+        description: Local development (public pages are not under /v1)
+    parameters:
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]+\.woff2$'
+    get:
+      tags: [public]
+      operationId: getPublicAsset
+      summary: Fonts of the customer page (its styles are inline)
+      responses:
+        '200':
+          description: The font, cached for a year.
+          content:
+            font/woff2:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: No such file.
+          content:
+            text/plain:
+              schema:
+                type: string
 components:
   parameters:
+    ShareToken:
+      name: token
+      in: path
+      required: true
+      description: The bill's unguessable link token.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{32}$'
+    PageLanguage:
+      name: lang
+      in: query
+      required: false
+      description: Language of the page or PDF; the bill's language when left out.
+      schema:
+        $ref: '#/components/schemas/Language'
     RecordId:
       name: id
       in: path
@@ -1415,6 +1569,33 @@ components:
         reason:
           type: ['string', 'null']
           maxLength: 200
+    InvoiceShare:
+      type: object
+      required: [language]
+      additionalProperties: false
+      properties:
+        language:
+          description: Language of the link, message and PDF; null for the bill's language.
+          oneOf:
+            - $ref: '#/components/schemas/Language'
+            - type: 'null'
+    ShareLink:
+      type: object
+      required: [url, language, message, whatsappUrl]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: The customer's invoice page.
+        language:
+          $ref: '#/components/schemas/Language'
+        message:
+          type: string
+          description: Prefilled WhatsApp text in that language, ending with the link.
+        whatsappUrl:
+          type: string
+          format: uri
+          description: A wa.me link with the message; to the customer's WhatsApp number when known.
     PartyCustomer:
       type: object
       required: [name, gstin, stateCode, address]
@@ -1452,7 +1633,8 @@ components:
     Invoice:
       type: object
       required: [id, status, docType, number, financialYear, invoiceDate, dueDate, customerId, customer,
-        seller, placeOfSupply, interState, lines, totals, notes, createdAt, issuedAt, cancelledAt, cancelReason]
+        seller, placeOfSupply, interState, lines, totals, notes, language, createdAt, issuedAt, cancelledAt,
+        cancelReason]
       properties:
         id:
           type: string
@@ -1498,6 +1680,13 @@ components:
           $ref: '#/components/schemas/InvoiceTotals'
         notes:
           type: ['string', 'null']
+        language:
+          description: >-
+            Language of the customer's page and PDF, copied on Issue: the customer's preferred language, or the
+            shop's bill language for a walk-in sale (FR-8.2). Null on a draft.
+          oneOf:
+            - $ref: '#/components/schemas/Language'
+            - type: 'null'
         createdAt:
           type: string
           format: date-time

@@ -905,5 +905,47 @@
         "example": "Wrong rate"
       }
     }
+  },
+  "shareBill": "Share",
+  "@shareBill": {
+    "description": "Opens the share dialog for an issued bill"
+  },
+  "shareTitle": "Share bill {number}",
+  "@shareTitle": {
+    "description": "Title of the share dialog",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "shareLanguage": "Language of the bill",
+  "@shareLanguage": {
+    "description": "Label above the language choices for the customer page and PDF"
+  },
+  "shareMessageLabel": "Message",
+  "@shareMessageLabel": {
+    "description": "Label above the prefilled WhatsApp message"
+  },
+  "openWhatsApp": "Open WhatsApp",
+  "@openWhatsApp": {
+    "description": "Opens WhatsApp with the message"
+  },
+  "copyLink": "Copy link",
+  "@copyLink": {
+    "description": "Copies the customer link"
+  },
+  "linkCopied": "Link copied",
+  "@linkCopied": {
+    "description": "Toast after copying the link"
+  },
+  "shareFailed": "Couldn't get the link. Check your connection and try again.",
+  "@shareFailed": {
+    "description": "Shown when the share link cannot be fetched"
+  },
+  "closeDialog": "Close",
+  "@closeDialog": {
+    "description": "Closes a dialog"
   }
 }

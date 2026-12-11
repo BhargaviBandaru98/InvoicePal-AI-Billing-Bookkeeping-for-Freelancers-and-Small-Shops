@@ -1,27 +1,11 @@
-import mongoose, { Schema, Types } from "mongoose";
-import {
-  GST_TYPES,
-  STATE_CODES,
-  type GstType,
-  type StateCode,
-} from "../domain/gst.js";
-import {
-  invoiceNumber,
-  type DocType,
-  type Discount,
-  type LineAmounts,
-  type Totals,
-} from "../domain/invoice.js";
-import type { Address } from "./accounts.js";
-import { escapeRegex, UNITS, type Page, type Unit } from "./masters.js";
+import { randomBytes } from 'node:crypto';
+import mongoose, { Schema, Types } from 'mongoose';
+import { GST_TYPES, STATE_CODES, type GstType, type StateCode } from '../domain/gst.js';
+import { invoiceNumber, type DocType, type Discount, type LineAmounts, type Totals } from '../domain/invoice.js';
+import { LANGUAGES, type Address, type Language } from './accounts.js';
+import { escapeRegex, UNITS, type Page, type Unit } from './masters.js';
 
-export const INVOICE_STATUSES = [
-  "draft",
-  "issued",
-  "partially_paid",
-  "paid",
-  "cancelled",
-] as const;
+export const INVOICE_STATUSES = ['draft', 'issued', 'partially_paid', 'paid', 'cancelled'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
 export type LineFields = {
@@ -70,9 +54,11 @@ export type IssueFields = DraftFields & {
   financialYear: string;
   seller: PartySeller;
   prefix: string;
+  /** The customer's page and PDF language (D14). */
+  language: Language;
 };
 
-export type InvoiceRecord = Omit<DraftFields, "docType"> & {
+export type InvoiceRecord = Omit<DraftFields, 'docType'> & {
   id: string;
   status: InvoiceStatus;
   docType: DocType;
@@ -80,11 +66,31 @@ export type InvoiceRecord = Omit<DraftFields, "docType"> & {
   financialYear: string | null;
   invoiceDate: string | null;
   seller: PartySeller | null;
+  /** Copied on Issue; null on a draft. */
+  language: Language | null;
   createdAt: Date;
   issuedAt: Date | null;
   cancelledAt: Date | null;
   cancelReason: string | null;
 };
+
+/** Storage keys of the PDFs made so far, by language. */
+export type PdfKeys = Record<Language, string | null>;
+
+/** What sharing needs: the link token and the PDFs already made. */
+export type ShareInfo = { token: string; pdfs: PdfKeys };
+
+/** A bill found by its link token, with the business it belongs to (D14). */
+export type PublicInvoice = { businessId: string; invoice: InvoiceRecord; pdfs: PdfKeys };
+
+/** 32 random URL-safe characters (192 bits). */
+export const newShareToken = (): string => randomBytes(24).toString('base64url');
+
+/** Where a PDF is stored; the status is part of the key, so a cancelled bill's PDF is a new file. */
+export const pdfKey = (businessId: string, id: string, status: InvoiceStatus, language: Language): string =>
+  `invoices/${businessId}/${id}/${status}-${language}.pdf`;
+
+const NO_PDFS: PdfKeys = { en: null, hi: null, te: null };
 
 export type InvoiceListQuery = {
   status?: InvoiceStatus | undefined;
@@ -98,10 +104,7 @@ export type InvoiceListQuery = {
  * Save, issue and cancel change an invoice only in the state that allows it and return null otherwise.
  */
 export interface InvoiceStore {
-  list(
-    businessId: string,
-    query: InvoiceListQuery,
-  ): Promise<Page<InvoiceRecord>>;
+  list(businessId: string, query: InvoiceListQuery): Promise<Page<InvoiceRecord>>;
   get(businessId: string, id: string): Promise<InvoiceRecord | null>;
   /** A second call with the same key returns the first draft, with created false. */
   createDraft(
@@ -109,33 +112,30 @@ export interface InvoiceStore {
     idempotencyKey: string,
     fields: DraftFields,
   ): Promise<{ invoice: InvoiceRecord; created: boolean }>;
-  saveDraft(
-    businessId: string,
-    id: string,
-    fields: DraftFields,
-  ): Promise<InvoiceRecord | null>;
+  saveDraft(businessId: string, id: string, fields: DraftFields): Promise<InvoiceRecord | null>;
   /** Numbers the draft, saves it as issued and lowers stock of tracked items, in one transaction. */
-  issue(
-    businessId: string,
-    id: string,
-    fields: IssueFields,
-    now: Date,
-  ): Promise<InvoiceRecord | null>;
+  issue(businessId: string, id: string, fields: IssueFields, now: Date): Promise<InvoiceRecord | null>;
   /** Cancels an issued invoice (its number is kept) and puts back the stock it took, in one transaction. */
-  cancel(
-    businessId: string,
-    id: string,
-    reason: string | null,
-    now: Date,
-  ): Promise<InvoiceRecord | null>;
+  cancel(businessId: string, id: string, reason: string | null, now: Date): Promise<InvoiceRecord | null>;
+  /** The link token (made now for a bill issued before links existed) and PDFs; null for a draft. */
+  share(businessId: string, id: string): Promise<ShareInfo | null>;
+  /**
+   * The one lookup not started from a signed-in business: the customer's link. Everything after it is
+   * scoped by the business ID it returns.
+   */
+  findByShareToken(token: string): Promise<PublicInvoice | null>;
+  /** Records a PDF made for the bill in `status`; false (nothing saved) if the bill's status changed since. */
+  setPdf(businessId: string, id: string, status: InvoiceStatus, language: Language, key: string): Promise<boolean>;
 }
 
-type LineDoc = Omit<InvoiceLine, "itemId"> & { itemId: Types.ObjectId | null };
-type InvoiceDoc = Omit<InvoiceRecord, "id" | "customerId" | "lines"> & {
+type LineDoc = Omit<InvoiceLine, 'itemId'> & { itemId: Types.ObjectId | null };
+type InvoiceDoc = Omit<InvoiceRecord, 'id' | 'customerId' | 'lines'> & {
   businessId: Types.ObjectId;
   customerId: Types.ObjectId | null;
   lines: LineDoc[];
   idempotencyKey: string;
+  shareToken: string | null;
+  pdfs: PdfKeys;
 };
 type CounterDoc = {
   businessId: Types.ObjectId;
@@ -147,7 +147,7 @@ type StockMovementDoc = {
   businessId: Types.ObjectId;
   itemId: Types.ObjectId;
   qtyChange: number;
-  reason: "sale" | "cancel" | "manual";
+  reason: 'sale' | 'cancel' | 'manual';
   refId: Types.ObjectId;
 };
 
@@ -164,7 +164,7 @@ const addressSchema = new Schema<Address>(
 const amount = { type: Number, required: true };
 const lineSchema = new Schema<LineDoc>(
   {
-    itemId: { type: Schema.Types.ObjectId, ref: "Item", default: null },
+    itemId: { type: Schema.Types.ObjectId, ref: 'Item', default: null },
     name: { type: String, required: true },
     hsnSac: { type: String, default: null },
     unit: { type: String, enum: UNITS, required: true },
@@ -175,7 +175,7 @@ const lineSchema = new Schema<LineDoc>(
     discount: {
       type: new Schema(
         {
-          kind: { type: String, enum: ["amount", "percent"], required: true },
+          kind: { type: String, enum: ['amount', 'percent'], required: true },
           value: amount,
         },
         { _id: false },
@@ -197,20 +197,20 @@ const invoiceSchema = new Schema<InvoiceDoc>(
   {
     businessId: {
       type: Schema.Types.ObjectId,
-      ref: "Business",
+      ref: 'Business',
       required: true,
     },
     status: { type: String, enum: INVOICE_STATUSES, required: true },
     docType: {
       type: String,
-      enum: ["tax_invoice", "bill_of_supply"],
+      enum: ['tax_invoice', 'bill_of_supply'],
       required: true,
     },
     number: { type: String, default: null },
     financialYear: { type: String, default: null },
     invoiceDate: { type: String, default: null },
     dueDate: { type: String, required: true },
-    customerId: { type: Schema.Types.ObjectId, ref: "Customer", default: null },
+    customerId: { type: Schema.Types.ObjectId, ref: 'Customer', default: null },
     customer: {
       type: new Schema<PartyCustomer>(
         {
@@ -249,7 +249,14 @@ const invoiceSchema = new Schema<InvoiceDoc>(
       totalPaise: amount,
     },
     notes: { type: String, default: null },
+    language: { type: String, enum: LANGUAGES, default: null },
     idempotencyKey: { type: String, required: true },
+    shareToken: { type: String, default: null },
+    pdfs: {
+      en: { type: String, default: null },
+      hi: { type: String, default: null },
+      te: { type: String, default: null },
+    },
     issuedAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
     cancelReason: { type: String, default: null },
@@ -262,32 +269,32 @@ invoiceSchema.index({ businessId: 1, idempotencyKey: 1 }, { unique: true });
 // Belt and braces for FR-2.3: one number per business, whatever happens to the counter.
 invoiceSchema.index(
   { businessId: 1, number: 1 },
-  { unique: true, partialFilterExpression: { number: { $type: "string" } } },
+  { unique: true, partialFilterExpression: { number: { $type: 'string' } } },
 );
 
+// The customer's link finds one bill.
+invoiceSchema.index({ shareToken: 1 }, { unique: true, partialFilterExpression: { shareToken: { $type: 'string' } } });
+
 const counterSchema = new Schema<CounterDoc>({
-  businessId: { type: Schema.Types.ObjectId, ref: "Business", required: true },
+  businessId: { type: Schema.Types.ObjectId, ref: 'Business', required: true },
   series: { type: String, required: true },
   financialYear: { type: String, required: true },
   next: { type: Number, required: true },
 });
-counterSchema.index(
-  { businessId: 1, series: 1, financialYear: 1 },
-  { unique: true },
-);
+counterSchema.index({ businessId: 1, series: 1, financialYear: 1 }, { unique: true });
 
 const stockMovementSchema = new Schema<StockMovementDoc>(
   {
     businessId: {
       type: Schema.Types.ObjectId,
-      ref: "Business",
+      ref: 'Business',
       required: true,
     },
-    itemId: { type: Schema.Types.ObjectId, ref: "Item", required: true },
+    itemId: { type: Schema.Types.ObjectId, ref: 'Item', required: true },
     qtyChange: { type: Number, required: true },
     reason: {
       type: String,
-      enum: ["sale", "cancel", "manual"],
+      enum: ['sale', 'cancel', 'manual'],
       required: true,
     },
     refId: { type: Schema.Types.ObjectId, required: true },
@@ -296,18 +303,13 @@ const stockMovementSchema = new Schema<StockMovementDoc>(
 );
 stockMovementSchema.index({ businessId: 1, refId: 1 });
 
-export const InvoiceModel =
-  mongoose.models["Invoice"] ??
-  mongoose.model<InvoiceDoc>("Invoice", invoiceSchema);
-export const CounterModel =
-  mongoose.models["Counter"] ??
-  mongoose.model<CounterDoc>("Counter", counterSchema);
+export const InvoiceModel = mongoose.models['Invoice'] ?? mongoose.model<InvoiceDoc>('Invoice', invoiceSchema);
+export const CounterModel = mongoose.models['Counter'] ?? mongoose.model<CounterDoc>('Counter', counterSchema);
 export const StockMovementModel =
-  mongoose.models["StockMovement"] ??
-  mongoose.model<StockMovementDoc>("StockMovement", stockMovementSchema);
+  mongoose.models['StockMovement'] ?? mongoose.model<StockMovementDoc>('StockMovement', stockMovementSchema);
 
 /** The one invoice series until devices get their own (FR-10.3, Phase 7). */
-const SERIES = "main";
+const SERIES = 'main';
 
 const toAddress = (a: Address | null | undefined): Address | null =>
   a
@@ -319,9 +321,7 @@ const toAddress = (a: Address | null | undefined): Address | null =>
       }
     : null;
 
-const toInvoice = (
-  doc: InvoiceDoc & { _id: Types.ObjectId; createdAt?: Date },
-): InvoiceRecord => ({
+const toInvoice = (doc: InvoiceDoc & { _id: Types.ObjectId; createdAt?: Date }): InvoiceRecord => ({
   id: doc._id.toString(),
   status: doc.status,
   docType: doc.docType,
@@ -358,9 +358,7 @@ const toInvoice = (
     ratePaise: l.ratePaise,
     rateIncludesTax: l.rateIncludesTax,
     gstRate: l.gstRate,
-    discount: l.discount
-      ? { kind: l.discount.kind, value: l.discount.value }
-      : null,
+    discount: l.discount ? { kind: l.discount.kind, value: l.discount.value } : null,
     grossPaise: l.grossPaise,
     discountPaise: l.discountPaise,
     taxablePaise: l.taxablePaise,
@@ -379,10 +377,17 @@ const toInvoice = (
     totalPaise: doc.totals.totalPaise,
   },
   notes: doc.notes,
+  language: doc.language ?? null,
   createdAt: doc.createdAt ?? new Date(0),
   issuedAt: doc.issuedAt,
   cancelledAt: doc.cancelledAt,
   cancelReason: doc.cancelReason,
+});
+
+const toPdfs = (pdfs: Partial<PdfKeys> | null | undefined): PdfKeys => ({
+  en: pdfs?.en ?? null,
+  hi: pdfs?.hi ?? null,
+  te: pdfs?.te ?? null,
 });
 
 const toDoc = (fields: DraftFields) => ({
@@ -396,19 +401,16 @@ const toDoc = (fields: DraftFields) => ({
 
 const DUPLICATE_KEY = 11000;
 const isDuplicateKey = (err: unknown) =>
-  typeof err === "object" &&
-  err !== null &&
-  "code" in err &&
-  err.code === DUPLICATE_KEY;
+  typeof err === 'object' && err !== null && 'code' in err && err.code === DUPLICATE_KEY;
 
 /** Thrown inside a transaction to roll it back when the invoice is not in the right state. */
 class WrongState extends Error {}
 
 export function createMongoInvoiceStore(): InvoiceStore {
-  const Invoices = mongoose.model<InvoiceDoc>("Invoice");
-  const Counters = mongoose.model<CounterDoc>("Counter");
-  const Movements = mongoose.model<StockMovementDoc>("StockMovement");
-  const Items = mongoose.model("Item");
+  const Invoices = mongoose.model<InvoiceDoc>('Invoice');
+  const Counters = mongoose.model<CounterDoc>('Counter');
+  const Movements = mongoose.model<StockMovementDoc>('StockMovement');
+  const Items = mongoose.model('Item');
   const scoped = (businessId: string, id: string) => ({
     _id: new Types.ObjectId(id),
     businessId: new Types.ObjectId(businessId),
@@ -422,8 +424,8 @@ export function createMongoInvoiceStore(): InvoiceStore {
         ...(query.q
           ? {
               $or: [
-                { number: new RegExp(escapeRegex(query.q), "i") },
-                { "customer.name": new RegExp(escapeRegex(query.q), "i") },
+                { number: new RegExp(escapeRegex(query.q), 'i') },
+                { 'customer.name': new RegExp(escapeRegex(query.q), 'i') },
               ],
             }
           : {}),
@@ -450,12 +452,15 @@ export function createMongoInvoiceStore(): InvoiceStore {
         const doc = await Invoices.create({
           ...toDoc(fields),
           businessId: new Types.ObjectId(businessId),
-          status: "draft",
+          status: 'draft',
           number: null,
           financialYear: null,
           invoiceDate: null,
           seller: null,
+          language: null,
           idempotencyKey,
+          shareToken: null,
+          pdfs: NO_PDFS,
           issuedAt: null,
           cancelledAt: null,
           cancelReason: null,
@@ -474,10 +479,10 @@ export function createMongoInvoiceStore(): InvoiceStore {
 
     async saveDraft(businessId, id, fields) {
       const doc = await Invoices.findOneAndUpdate(
-        { ...scoped(businessId, id), status: "draft" },
+        { ...scoped(businessId, id), status: 'draft' },
         { $set: toDoc(fields) },
         {
-          returnDocument: "after",
+          returnDocument: 'after',
           lean: true,
           runValidators: true,
         },
@@ -499,28 +504,27 @@ export function createMongoInvoiceStore(): InvoiceStore {
                 financialYear: fields.financialYear,
               },
               { $inc: { next: 1 } },
-              { upsert: true, returnDocument: "after", session, lean: true },
+              { upsert: true, returnDocument: 'after', session, lean: true },
             );
-            if (!counter) throw new Error("counter upsert returned nothing");
+            if (!counter) throw new Error('counter upsert returned nothing');
             const doc = await Invoices.findOneAndUpdate(
-              { ...scoped(businessId, id), status: "draft" },
+              { ...scoped(businessId, id), status: 'draft' },
               {
                 $set: {
                   ...toDoc(rest),
-                  status: "issued",
-                  number: invoiceNumber(
-                    prefix,
-                    fields.financialYear,
-                    counter.next,
-                  ),
+                  status: 'issued',
+                  number: invoiceNumber(prefix, fields.financialYear, counter.next),
                   financialYear: fields.financialYear,
                   invoiceDate: fields.invoiceDate,
                   seller: fields.seller,
+                  language: fields.language,
+                  shareToken: newShareToken(),
+                  pdfs: NO_PDFS,
                   issuedAt: now,
                 },
               },
               {
-                returnDocument: "after",
+                returnDocument: 'after',
                 lean: true,
                 runValidators: true,
                 session,
@@ -541,7 +545,7 @@ export function createMongoInvoiceStore(): InvoiceStore {
                       businessId: bid,
                       itemId: line.itemId,
                       qtyChange: -line.qty,
-                      reason: "sale",
+                      reason: 'sale',
                       refId: doc._id,
                     },
                   ],
@@ -564,23 +568,23 @@ export function createMongoInvoiceStore(): InvoiceStore {
       try {
         return await mongoose.connection.transaction(async (session) => {
           const doc = await Invoices.findOneAndUpdate(
-            { ...scoped(businessId, id), status: "issued" },
+            { ...scoped(businessId, id), status: 'issued' },
             {
               $set: {
-                status: "cancelled",
+                status: 'cancelled',
                 cancelledAt: now,
                 cancelReason: reason,
+                // The issued PDFs no longer match; the next ones carry the Cancelled stamp.
+                pdfs: NO_PDFS,
               },
             },
-            { returnDocument: "after", lean: true, session },
+            { returnDocument: 'after', lean: true, session },
           );
           if (!doc) throw new WrongState();
           // Put back exactly what Issue took, even if the item stopped tracking stock since.
-          const sales = await Movements.find(
-            { businessId: bid, refId: doc._id, reason: "sale" },
-            null,
-            { session },
-          ).lean();
+          const sales = await Movements.find({ businessId: bid, refId: doc._id, reason: 'sale' }, null, {
+            session,
+          }).lean();
           for (const sale of sales) {
             await Items.updateOne(
               { _id: sale.itemId, businessId: bid },
@@ -593,7 +597,7 @@ export function createMongoInvoiceStore(): InvoiceStore {
                   businessId: bid,
                   itemId: sale.itemId,
                   qtyChange: -sale.qtyChange,
-                  reason: "cancel",
+                  reason: 'cancel',
                   refId: doc._id,
                 },
               ],
@@ -606,6 +610,32 @@ export function createMongoInvoiceStore(): InvoiceStore {
         if (err instanceof WrongState) return null;
         throw err;
       }
+    },
+
+    async share(businessId, id) {
+      const filter = { ...scoped(businessId, id), status: { $ne: 'draft' as const } };
+      let doc = await Invoices.findOne(filter).lean();
+      if (!doc) return null;
+      if (!doc.shareToken) {
+        // Only one of two racing calls sets it; both then read the same token.
+        await Invoices.updateOne({ ...filter, shareToken: null }, { $set: { shareToken: newShareToken() } });
+        doc = await Invoices.findOne(filter).lean();
+        if (!doc?.shareToken) return null;
+      }
+      return { token: doc.shareToken, pdfs: toPdfs(doc.pdfs) };
+    },
+
+    async findByShareToken(token) {
+      const doc = await Invoices.findOne({ shareToken: token, status: { $ne: 'draft' as const } }).lean();
+      return doc ? { businessId: doc.businessId.toString(), invoice: toInvoice(doc), pdfs: toPdfs(doc.pdfs) } : null;
+    },
+
+    async setPdf(businessId, id, status, language, key) {
+      const result = await Invoices.updateOne(
+        { ...scoped(businessId, id), status },
+        { $set: { [`pdfs.${language}`]: key } },
+      );
+      return result.matchedCount === 1;
     },
   };
 }
