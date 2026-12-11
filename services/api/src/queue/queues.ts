@@ -15,8 +15,11 @@ export type PdfJobData = { businessId: string; invoiceId: string; language: Lang
 
 /** What the API needs from the PDF queue; tests pass a fake. */
 export interface PdfQueue {
-  /** Asks the worker for the PDF; a request for the same bill, status and language already waiting is dropped. */
-  request(job: PdfJobData & { status: string }): Promise<void>;
+  /**
+   * Asks the worker for the PDF; a request for the same bill, state (status and amount paid, see
+   * pdfStateName) and language already waiting is dropped.
+   */
+  request(job: PdfJobData & { state: string }): Promise<void>;
 }
 
 /** BullMQ needs maxRetriesPerRequest: null so blocking commands are never cut short. */
@@ -49,9 +52,9 @@ export function createPdfQueue(redisUrl: string): PdfQueue & { close(): Promise<
     },
   });
   return {
-    async request({ businessId, invoiceId, language, status }) {
-      // A fixed ID per bill, status and language: BullMQ ignores a second add while the first is still there.
-      const jobId = `${invoiceId}-${status}-${language}`;
+    async request({ businessId, invoiceId, language, state }) {
+      // A fixed ID per bill, state and language: BullMQ ignores a second add while the first is still there.
+      const jobId = `${invoiceId}-${state}-${language}`;
       // A job that used up its retries keeps the ID; clear it so asking again starts a fresh try.
       const previous = await queue.getJob(jobId);
       if (previous && (await previous.isFailed())) await previous.remove();

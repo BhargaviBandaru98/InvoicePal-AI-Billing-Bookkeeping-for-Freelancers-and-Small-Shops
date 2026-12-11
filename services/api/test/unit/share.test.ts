@@ -9,7 +9,7 @@ import {
   fakeAccounts,
   memoryFiles,
   memoryInvoices,
-  memoryMasters,
+  memoryStores,
   memoryPdfQueue,
   testGstin,
   validSetup,
@@ -22,22 +22,22 @@ let app: Express;
 let queue: ReturnType<typeof memoryPdfQueue>;
 let files: ReturnType<typeof memoryFiles>;
 let invoices: ReturnType<typeof memoryInvoices>;
+let stores: ReturnType<typeof memoryStores>;
 let rateLimit: RateLimiter;
 let keys = 0;
 
 beforeEach(async () => {
-  const masters = memoryMasters();
+  stores = memoryStores();
   queue = memoryPdfQueue();
   files = memoryFiles();
-  invoices = memoryInvoices(masters);
+  invoices = stores.invoices;
   rateLimit = async () => 0;
   app = createApp({
     logger,
     version: 'test',
     checks: [],
     accounts: fakeAccounts({ rateLimit: (...args) => rateLimit(...args) }),
-    masters,
-    invoices,
+    ...stores,
     pdfQueue: queue,
     files,
     publicBaseUrl: 'https://bills.test',
@@ -85,7 +85,7 @@ describe('Issue: language and PDF (D14)', () => {
     expect(res.status).toBe(200);
     expect(res.body.language).toBe('te');
     expect(queue.requests).toEqual([
-      { businessId: expect.any(String), invoiceId: res.body.id, status: 'issued', language: 'te' },
+      { businessId: expect.any(String), invoiceId: res.body.id, state: 'issued-0', language: 'te' },
     ]);
   });
 
@@ -99,7 +99,7 @@ describe('Issue: language and PDF (D14)', () => {
   it('asks for a PDF with the Cancelled stamp after a cancel', async () => {
     const res = await issued();
     await request(app).post(`/v1/invoices/${res.body.id}/cancel`).set(as('a')).send({ reason: null });
-    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: res.body.id, status: 'cancelled', language: 'te' });
+    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: res.body.id, state: 'cancelled-0', language: 'te' });
   });
 });
 
@@ -157,7 +157,7 @@ describe('POST /v1/invoices/{id}/share', () => {
     expect(res.body.url).toMatch(/\?lang=en$/);
     expect(res.body.message).toMatch(/^Lakshmi Kirana: bill INV\/2026-27\/0001 for ₹236\.00, due 18-12-2026/);
     expect(res.body.whatsappUrl).toMatch(/^https:\/\/wa\.me\/\?text=/);
-    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: bill.id, language: 'en', status: 'issued' });
+    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: bill.id, language: 'en', state: 'issued-0' });
   });
 
   it('refuses a draft and a cancelled bill, and another business', async () => {
@@ -232,12 +232,12 @@ describe('The PDF /i/{token}/pdf', () => {
     const first = await request(app).get(`/i/${token}/pdf`);
     expect(first.status).toBe(202);
     expect(first.text).toContain('http-equiv="refresh"');
-    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: bill.id, status: 'issued', language: 'te' });
+    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: bill.id, state: 'issued-0', language: 'te' });
 
     const owner = (await request(app).get('/v1/business').set(as('a'))).body as { id: string };
-    const key = `invoices/${owner.id}/${bill.id}/issued-te.pdf`;
+    const key = `invoices/${owner.id}/${bill.id}/issued-0-te.pdf`;
     files.files.set(key, new TextEncoder().encode('%PDF-1.7 test'));
-    expect(await invoices.setPdf(owner.id, bill.id, 'issued', 'te', key)).toBe(true);
+    expect(await invoices.setPdf(owner.id, bill.id, { status: 'issued', paidPaise: 0 }, 'te', key)).toBe(true);
 
     const res = await request(app).get(`/i/${token}/pdf`).buffer(true);
     expect(res.status).toBe(200);
@@ -249,7 +249,7 @@ describe('The PDF /i/{token}/pdf', () => {
     const bill = (await issued()).body;
     const owner = (await request(app).get('/v1/business').set(as('a'))).body as { id: string };
     await request(app).post(`/v1/invoices/${bill.id}/cancel`).set(as('a')).send({ reason: null });
-    expect(await invoices.setPdf(owner.id, bill.id, 'issued', 'te', 'x')).toBe(false);
+    expect(await invoices.setPdf(owner.id, bill.id, { status: 'issued', paidPaise: 0 }, 'te', 'x')).toBe(false);
   });
 });
 
@@ -272,8 +272,7 @@ describe('logs', () => {
       version: 'test',
       checks: [],
       accounts: fakeAccounts(),
-      masters: memoryMasters(),
-      invoices,
+      ...stores,
       pdfQueue: queue,
       files,
       publicBaseUrl: 'https://bills.test',

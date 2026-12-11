@@ -332,9 +332,14 @@ void main() {
       expect(find.text('INV/2026-27/0001'), findsOneWidget);
       expect(find.text('Draft bill'), findsOneWidget);
 
-      await tapText(tester, 'Issued');
+      // The chip, not the bill's "Due" badge.
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Due'));
+      await tester.pumpAndSettle();
       expect(find.text('Draft bill'), findsNothing);
       expect(find.text('INV/2026-27/0001'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Paid'));
+      await tester.pumpAndSettle();
+      expect(find.text('INV/2026-27/0001'), findsNothing);
 
       await tapText(tester, 'All');
       await tester.enterText(find.widgetWithText(TextField, 'Search by bill number or customer'), 'ravi');

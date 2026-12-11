@@ -15,6 +15,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../masters/master_list.dart' show TagLabel;
+import '../payments/payment_dialogs.dart';
 import 'invoice_common.dart';
 
 /// Screen IDs `invoices.new` (no [id]) and `invoices.detail`. A draft opens in the editor
@@ -39,6 +40,19 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
     if (widget.id != null) _load();
   }
 
+  /// A payment, udhaar or void (here, on the ledger or in another tab) can change this bill's status and paid
+  /// amount: fetch it again without the loading skeleton.
+  Future<void> _refresh() async {
+    final shown = _invoice;
+    if (shown == null || shown.status == InvoiceStatus.draft) return;
+    try {
+      final invoice = await ref.read(invoiceApiProvider).get(shown.id);
+      if (mounted) setState(() => _invoice = invoice);
+    } catch (_) {
+      if (mounted) showToast(context, AppLocalizations.of(context).loadFailed);
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -56,6 +70,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(ledgerChangesProvider, (_, _) => _refresh());
     final l = AppLocalizations.of(context);
     final phone = screenSizeOf(context) == ScreenSize.phone;
     final invoice = _invoice;
@@ -330,6 +345,7 @@ class _EditorState extends ConsumerState<_Editor> {
       if (!mounted) return;
       showToast(context, l.issuedToast(issued.number ?? ''));
       widget.onChanged(issued);
+      ref.read(ledgerChangesProvider.notifier).changed();
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(
@@ -560,6 +576,34 @@ class _Detail extends ConsumerStatefulWidget {
 class _DetailState extends ConsumerState<_Detail> {
   bool _busy = false;
 
+  /// Payments and adjustments recorded against this bill (D15); null while loading or if loading failed.
+  List<LedgerEntry>? _payments;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPayments();
+  }
+
+  Future<void> _loadPayments() async {
+    try {
+      final payments = await ref.read(paymentApiProvider).invoicePayments(widget.invoice.id);
+      if (mounted) setState(() => _payments = payments);
+    } catch (_) {
+      // The bill still shows its paid amount; the list is only missing.
+    }
+  }
+
+  /// The screen fetches the bill again on every money change (ledgerChangesProvider); the list follows it.
+  Future<void> _recordPayment() async {
+    final invoice = widget.invoice;
+    await showDialog<LedgerEntry>(
+      context: context,
+      builder: (_) =>
+          PaymentDialog(invoiceId: invoice.id, suggestedPaise: invoice.totals.totalPaise - invoice.paidPaise),
+    );
+  }
+
   Future<void> _cancel() async {
     final l = AppLocalizations.of(context);
     final invoice = widget.invoice;
@@ -575,6 +619,9 @@ class _DetailState extends ConsumerState<_Detail> {
       if (!mounted) return;
       showToast(context, l.cancelledToast);
       widget.onChanged(cancelled);
+      ref.read(ledgerChangesProvider.notifier).changed();
+    } on ApiError catch (e) {
+      if (mounted) showToast(context, e.code == 'has_payments' ? l.hasPaymentsError : l.saveFailed);
     } catch (_) {
       if (mounted) showToast(context, l.saveFailed);
     } finally {
@@ -584,6 +631,7 @@ class _DetailState extends ConsumerState<_Detail> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(ledgerChangesProvider, (_, _) => _loadPayments());
     final l = AppLocalizations.of(context);
     final t = Theme.of(context).textTheme;
     final invoice = widget.invoice;
@@ -653,6 +701,16 @@ class _DetailState extends ConsumerState<_Detail> {
           totals: totalsOf(invoice.totals),
           interState: invoice.interState && invoice.docType == DocType.taxInvoice,
         ),
+        if (invoice.paidPaise > 0 && invoice.status != InvoiceStatus.cancelled) ...[
+          const SizedBox(height: Space.md),
+          Text(
+            [
+              l.paidSoFar(formatRupees(invoice.paidPaise)),
+              l.leftToPay(formatRupees(invoice.totals.totalPaise - invoice.paidPaise)),
+            ].join(' · '),
+            style: t.titleSmall,
+          ),
+        ],
         if (invoice.notes case final notes?) ...[const SizedBox(height: Space.md), Text(notes)],
         if (invoice.status == InvoiceStatus.cancelled) ...[
           const SizedBox(height: Space.md),
@@ -673,7 +731,7 @@ class _DetailState extends ConsumerState<_Detail> {
                   icon: const Icon(Icons.block),
                   label: Text(l.cancelBill),
                 ),
-              FilledButton.icon(
+              OutlinedButton.icon(
                 onPressed: _busy
                     ? null
                     : () => showDialog<void>(
@@ -683,7 +741,32 @@ class _DetailState extends ConsumerState<_Detail> {
                 icon: const Icon(Icons.share),
                 label: Text(l.shareBill),
               ),
+              if (invoice.status != InvoiceStatus.paid)
+                FilledButton.icon(
+                  onPressed: _busy ? null : _recordPayment,
+                  icon: const Icon(Icons.payments_outlined),
+                  label: Text(l.recordPayment),
+                ),
             ],
+          ),
+        ],
+        if (_payments case final payments? when payments.isNotEmpty) ...[
+          const SizedBox(height: Space.lg),
+          Text(l.paymentsHeading, style: t.titleMedium),
+          const SizedBox(height: Space.sm),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (final (i, entry) in payments.indexed) ...[
+                  if (i > 0) const Divider(height: 1),
+                  LedgerEntryTile(
+                    entry: entry,
+                    onVoid: () => voidLedgerEntry(context, ref, entry),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ],

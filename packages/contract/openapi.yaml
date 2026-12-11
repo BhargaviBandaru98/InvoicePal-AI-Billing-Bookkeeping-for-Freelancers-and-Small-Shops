@@ -5,8 +5,8 @@ info:
   description: >-
     The single contract between the InvoicePal apps and the API. The server must match it,
     and the Dart client is generated from it. Phase 0 covers health checks and the shared
-    error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers, items and
-    invoices.
+    error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers, items,
+    invoices, payments and the udhaar ledger.
     Each later phase adds its endpoints here first.
   license:
     name: Proprietary
@@ -31,6 +31,10 @@ tags:
       copies the customer and business details, and lowers stock (FR-2.3, FR-3.4, FR-9.1). All tax is
       worked out by the API (FR-2.4); an issued invoice is never edited, only cancelled (FR-2.9).
       Issue also queues the PDF; Share returns the customer's link and a WhatsApp link (D14).
+  - name: payments
+    description: >-
+      Payments, adjustments and the udhaar ledger (F5, D15). A general payment pays the oldest unpaid bills
+      and udhaar first; mistakes are voided with a reason, never deleted. Also the dashboard figures.
   - name: public
     description: >-
       What the customer opens from WhatsApp: the invoice page and its PDF, no sign-in (D14). These paths
@@ -642,6 +646,8 @@ paths:
       tags: [invoices]
       operationId: cancelInvoice
       summary: Cancel an issued invoice (its number is kept) and put stock back
+      description: >-
+        Refused with 409 has_payments while money is paid on it: void those payments first (D15).
       security:
         - firebaseIdToken: []
       requestBody:
@@ -706,6 +712,258 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/payments:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [payments]
+      operationId: listInvoicePayments
+      summary: Payments and adjustments recorded against this invoice, newest first, voided ones included
+      description: >-
+        Only those recorded against the bill. A general payment that paid it shows in the customer's
+        ledger; the bill's paidPaise counts both.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The entries.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LedgerEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /payments:
+    post:
+      tags: [payments]
+      operationId: recordPayment
+      summary: Record a payment or an adjustment (FR-5.2)
+      description: >-
+        Against a bill (invoiceId), or a general one for a customer (customerId) that pays their oldest
+        unpaid bills and udhaar first; what is left over is advance credit (D15). Against a bill it may not
+        be more than what is left to pay on it. Updates the bills' status (Part-paid, Paid) in one
+        transaction. A repeat with the same Idempotency-Key returns the entry made the first time.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCreate'
+      responses:
+        '201':
+          description: The new entry.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '200':
+          description: The entry made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /ledger/{id}/void:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [payments]
+      operationId: voidLedgerEntry
+      summary: Void a payment, adjustment or udhaar entry recorded by mistake
+      description: >-
+        The entry stays, marked voided with the reason; what it paid or owed is undone and advance credit is
+        applied again oldest first (D15). Nothing is ever deleted.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerVoid'
+      responses:
+        '200':
+          description: The voided entry.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /customers/{id}/ledger:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [payments]
+      operationId: getCustomerLedger
+      summary: The customer's udhaar ledger, newest first (FR-5.1, FR-5.4)
+      description: Bills (cancelled ones marked voided), udhaar entries, payments and adjustments.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The ledger.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ledger'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [payments]
+      operationId: addUdhaar
+      summary: Record credit given without a bill, with a note (FR-5.3)
+      description: >-
+        Advance credit the customer has pays it at once (D15). A repeat with the same Idempotency-Key returns
+        the entry made the first time.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UdhaarCreate'
+      responses:
+        '201':
+          description: The new entry.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '200':
+          description: The entry made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /customers/{id}/statement:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [payments]
+      operationId: shareStatement
+      summary: A WhatsApp message with what the customer owes and links to unpaid bills (FR-5.4)
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceShare'
+      responses:
+        '200':
+          description: The message to share.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statement'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The customer owes nothing.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /dashboard:
+    get:
+      tags: [payments]
+      operationId: getDashboard
+      summary: Today's sales, money due and overdue, worked out from the database
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The figures.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
         '4XX':
           $ref: '#/components/responses/ClientError'
   /i/{token}:
@@ -990,6 +1248,8 @@ components:
                 - business_exists
                 - rate_limited
                 - invalid_state
+                - has_payments
+                - nothing_due
             message:
               type: string
               description: English text for logs and developers, not shown to users.
@@ -1213,7 +1473,7 @@ components:
       maxLength: 60
     Customer:
       type: object
-      required: [id, name, whatsapp, gstin, stateCode, address, language, archived]
+      required: [id, name, whatsapp, gstin, stateCode, address, language, archived, balancePaise, oldestUnpaidDate]
       properties:
         id:
           type: string
@@ -1237,6 +1497,14 @@ components:
           $ref: '#/components/schemas/Language'
         archived:
           type: boolean
+        balancePaise:
+          type: integer
+          description: What the customer owes on the udhaar ledger; negative when paid in advance (FR-5.1).
+        oldestUnpaidDate:
+          description: Date of the oldest bill or udhaar entry not fully paid (FR-5.4).
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
     CustomerCreate:
       type: object
       required: [name, stateCode]
@@ -1596,6 +1864,165 @@ components:
           type: string
           format: uri
           description: A wa.me link with the message; to the customer's WhatsApp number when known.
+    PaymentMode:
+      type: string
+      enum: [cash, upi, bank, other]
+    LedgerKind:
+      type: string
+      enum: [bill, udhaar, payment, adjustment]
+      description: >-
+        bill and udhaar add to what the customer owes; payment (money received) and adjustment (a write-off
+        or settlement discount, no money) reduce it.
+    Amount:
+      type: integer
+      minimum: 1
+      maximum: 100000000000
+      description: Money in whole paise, more than zero, at most Rs 100 crore.
+    PaymentCreate:
+      type: object
+      required: [customerId, invoiceId, kind, amountPaise, date, mode, note]
+      additionalProperties: false
+      description: >-
+        Give exactly one: invoiceId to record against a bill (the customer is taken from the bill), or
+        customerId for a general payment. A walk-in bill takes payments only against the bill.
+      properties:
+        customerId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        invoiceId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        kind:
+          type: string
+          enum: [payment, adjustment]
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        mode:
+          description: Required for a payment; null for an adjustment.
+          oneOf:
+            - $ref: '#/components/schemas/PaymentMode'
+            - type: 'null'
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+    UdhaarCreate:
+      type: object
+      required: [amountPaise, date, note]
+      additionalProperties: false
+      properties:
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        note:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: What the credit was for.
+    LedgerVoid:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+    LedgerEntry:
+      type: object
+      required: [id, kind, date, amountPaise, paidPaise, mode, note, invoiceId, invoiceNumber, customerId, voided,
+        voidReason, createdAt]
+      properties:
+        id:
+          type: string
+          description: The entry's ID; for a bill, the invoice ID.
+        kind:
+          $ref: '#/components/schemas/LedgerKind'
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        amountPaise:
+          type: integer
+        paidPaise:
+          type: integer
+          description: For a bill or udhaar entry, how much of it is paid; 0 for the others.
+        mode:
+          oneOf:
+            - $ref: '#/components/schemas/PaymentMode'
+            - type: 'null'
+        note:
+          type: ['string', 'null']
+        invoiceId:
+          type: ['string', 'null']
+          description: The bill, for a bill or a payment recorded against one.
+        invoiceNumber:
+          type: ['string', 'null']
+        customerId:
+          type: ['string', 'null']
+          description: Null for a payment on a walk-in bill.
+        voided:
+          type: boolean
+          description: A voided entry or a cancelled bill; it counts for nothing.
+        voidReason:
+          type: ['string', 'null']
+        createdAt:
+          type: string
+          format: date-time
+    Ledger:
+      type: object
+      required: [customerId, balancePaise, advancePaise, oldestUnpaidDate, entries]
+      properties:
+        customerId:
+          type: string
+        balancePaise:
+          type: integer
+          description: What the customer owes; negative when they have paid in advance (FR-5.1).
+        advancePaise:
+          type: integer
+          minimum: 0
+          description: Paid in advance, not yet used by a bill or udhaar entry.
+        oldestUnpaidDate:
+          description: Date of the oldest bill or udhaar entry not fully paid (FR-5.4).
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
+        entries:
+          type: array
+          description: Newest first.
+          items:
+            $ref: '#/components/schemas/LedgerEntry'
+    Statement:
+      type: object
+      required: [language, message, whatsappUrl]
+      properties:
+        language:
+          $ref: '#/components/schemas/Language'
+        message:
+          type: string
+          description: What is owed, since when, and each unpaid bill's link, in that language.
+        whatsappUrl:
+          type: string
+          format: uri
+    Dashboard:
+      type: object
+      required: [today, todaySalesPaise, todayBillCount, receivablePaise, overduePaise, overdueBillCount]
+      properties:
+        today:
+          $ref: '#/components/schemas/IndiaDate'
+        todaySalesPaise:
+          type: integer
+          description: Total of bills issued today and not cancelled.
+        todayBillCount:
+          type: integer
+        receivablePaise:
+          type: integer
+          description: Left to pay on all bills and udhaar entries, walk-in bills included (FR-5.4).
+        overduePaise:
+          type: integer
+          description: Left to pay on bills past their due date.
+        overdueBillCount:
+          type: integer
     PartyCustomer:
       type: object
       required: [name, gstin, stateCode, address]
@@ -1633,8 +2060,8 @@ components:
     Invoice:
       type: object
       required: [id, status, docType, number, financialYear, invoiceDate, dueDate, customerId, customer,
-        seller, placeOfSupply, interState, lines, totals, notes, language, createdAt, issuedAt, cancelledAt,
-        cancelReason]
+        seller, placeOfSupply, interState, lines, totals, paidPaise, notes, language, createdAt, issuedAt,
+        cancelledAt, cancelReason]
       properties:
         id:
           type: string
@@ -1678,6 +2105,12 @@ components:
             $ref: '#/components/schemas/InvoiceLine'
         totals:
           $ref: '#/components/schemas/InvoiceTotals'
+        paidPaise:
+          type: integer
+          minimum: 0
+          description: >-
+            Paid so far by payments against the bill and general payments applied to it (D15). The status is
+            Part-paid while it is less than the total and Paid when it reaches it.
         notes:
           type: ['string', 'null']
         language:

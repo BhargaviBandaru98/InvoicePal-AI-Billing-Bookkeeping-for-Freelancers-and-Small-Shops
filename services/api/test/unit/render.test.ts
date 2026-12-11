@@ -89,6 +89,7 @@ function bill(
   const invoice: InvoiceRecord = {
     id: 'x',
     status: 'issued',
+    paidPaise: 0,
     docType: gstType === 'regular' ? 'tax_invoice' : 'bill_of_supply',
     number: 'INV/2026-27/0001',
     financialYear: '2026-27',
@@ -166,6 +167,15 @@ describe('invoice template (Rule 46 / Rule 49)', () => {
     const html = renderInvoice(cancelled, 'te', { kind: 'pdf' });
     expect(html).toContain('class="stamp">రద్దు');
     expect(html).toContain('13-12-2026'); // 20:00 UTC is the next day in India
+  });
+
+  it('shows what is paid and what is left (D15)', () => {
+    const base = bill();
+    const part = { ...base, status: 'partially_paid' as const, paidPaise: 10000 };
+    const html = renderInvoice(part, 'hi', { kind: 'pdf' });
+    expect(html).toContain('भुगतान हो चुका</span><span>₹100.00');
+    expect(html).toContain(`बकाया रकम</span><span>${rupees(base.totals.totalPaise - 10000)}`);
+    expect(renderInvoice(base, 'en', { kind: 'pdf' })).not.toContain('Amount paid');
   });
 });
 

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,9 +12,11 @@ import '../../domain/states.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
+import '../payments/ledger_screen.dart' show balanceText;
 import 'master_list.dart';
 
-/// Screen ID `customers.list` (FR-3.1, FR-3.3). Balances and the udhaar ledger come with F5.
+/// Screen ID `customers.list` (FR-3.1, FR-3.3), with each customer's balance (FR-5.4). A row opens the
+/// customer's ledger, where the details are edited too.
 class CustomersScreen extends ConsumerWidget {
   const CustomersScreen({super.key});
 
@@ -23,6 +26,7 @@ class CustomersScreen extends ConsumerWidget {
     final api = ref.watch(masterApiProvider);
     final lang = Localizations.localeOf(context).languageCode;
     return MasterList<Customer>(
+      reloadKey: ref.watch(ledgerChangesProvider),
       title: l.navCustomers,
       addLabel: l.addCustomer,
       searchHint: l.searchCustomers,
@@ -33,8 +37,17 @@ class CustomersScreen extends ConsumerWidget {
         final page = await api.listCustomers(query: query, includeArchived: includeArchived, offset: offset);
         return (rows: page.data.toList(), nextOffset: page.nextOffset);
       },
-      onAdd: () => _openForm(context, null),
-      onOpen: (customer) => _openForm(context, customer),
+      // The list says "Saved" itself only for a new customer; opening a row goes to the ledger.
+      savedToast: false,
+      onAdd: () async {
+        final saved = await _openForm(context, null);
+        if (saved && context.mounted) showToast(context, l.saved);
+        return saved;
+      },
+      onOpen: (customer) async {
+        await context.push('/app/customers/${customer.id}');
+        return true; // Balances may have changed there.
+      },
       rowBuilder: (context, c) {
         final state = indianStates.where((s) => s.code == _code(c.stateCode)).firstOrNull;
         final details = [
@@ -45,7 +58,12 @@ class CustomersScreen extends ConsumerWidget {
         return ListTile(
           title: Text(c.name),
           subtitle: details.isEmpty ? null : Text(details),
-          trailing: c.archived ? TagLabel(l.archivedBadge) : const Icon(Icons.chevron_right),
+          trailing: c.archived
+              ? TagLabel(l.archivedBadge)
+              : Text(
+                  balanceText(l, c.balancePaise),
+                  style: TextStyle(color: c.balancePaise > 0 ? AppColors.of(context).due : AppColors.of(context).muted),
+                ),
         );
       },
     );

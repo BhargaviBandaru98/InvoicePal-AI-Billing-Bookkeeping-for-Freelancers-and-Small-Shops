@@ -38,6 +38,7 @@ class _FirebaseTokenInterceptor extends QueuedInterceptor {
 /// Customers and items of the owner's business (F3). Saving sends the whole record (decision D12).
 abstract class MasterApi {
   Future<CustomerPage> listCustomers({String? query, bool includeArchived = false, int offset = 0});
+  Future<Customer> getCustomer(String id);
   Future<Customer> createCustomer(CustomerCreate customer);
   Future<Customer> saveCustomer(String id, CustomerUpdate customer);
   Future<ItemPage> listItems({String? query, bool includeArchived = false, int offset = 0});
@@ -58,6 +59,22 @@ abstract class InvoiceApi {
 
   /// The customer's link, a prefilled message and a WhatsApp link; [language] null = the bill's own.
   Future<ShareLink> share(String id, Language? language);
+}
+
+/// Payments, adjustments, udhaar and the dashboard (F5, D15). Widget tests replace it with a fake.
+abstract class PaymentApi {
+  /// [idempotencyKey] is made once per payment the owner enters, so a retry never records it twice.
+  Future<LedgerEntry> record(String idempotencyKey, PaymentCreate payment);
+  Future<LedgerEntry> addUdhaar(String customerId, String idempotencyKey, UdhaarCreate udhaar);
+  Future<LedgerEntry> voidEntry(String id, String reason);
+
+  /// Payments and adjustments recorded against the bill, newest first.
+  Future<List<LedgerEntry>> invoicePayments(String invoiceId);
+  Future<Ledger> ledger(String customerId);
+
+  /// What the customer owes as a WhatsApp message; [language] null = the customer's own.
+  Future<Statement> statement(String customerId, Language? language);
+  Future<Dashboard> dashboard();
 }
 
 InvoicepalApi _client(AuthService auth) => InvoicepalApi(
@@ -85,6 +102,9 @@ class GeneratedMasterApi implements MasterApi {
   @override
   Future<CustomerPage> listCustomers({String? query, bool includeArchived = false, int offset = 0}) =>
       _call(() => _api.listCustomers(q: query, includeArchived: includeArchived, offset: offset));
+
+  @override
+  Future<Customer> getCustomer(String id) => _call(() => _api.getCustomer(id: id));
 
   @override
   Future<Customer> createCustomer(CustomerCreate customer) => _call(() => _api.createCustomer(customerCreate: customer));
@@ -132,6 +152,37 @@ class GeneratedInvoiceApi implements InvoiceApi {
   @override
   Future<ShareLink> share(String id, Language? language) =>
       _call(() => _api.shareInvoice(id: id, invoiceShare: InvoiceShare((b) => b.language = language)));
+}
+
+class GeneratedPaymentApi implements PaymentApi {
+  GeneratedPaymentApi(AuthService auth) : _api = _client(auth).getPaymentsApi();
+  final PaymentsApi _api;
+
+  @override
+  Future<LedgerEntry> record(String idempotencyKey, PaymentCreate payment) =>
+      _call(() => _api.recordPayment(idempotencyKey: idempotencyKey, paymentCreate: payment));
+
+  @override
+  Future<LedgerEntry> addUdhaar(String customerId, String idempotencyKey, UdhaarCreate udhaar) =>
+      _call(() => _api.addUdhaar(id: customerId, idempotencyKey: idempotencyKey, udhaarCreate: udhaar));
+
+  @override
+  Future<LedgerEntry> voidEntry(String id, String reason) =>
+      _call(() => _api.voidLedgerEntry(id: id, ledgerVoid: LedgerVoid((b) => b.reason = reason)));
+
+  @override
+  Future<List<LedgerEntry>> invoicePayments(String invoiceId) async =>
+      (await _call(() => _api.listInvoicePayments(id: invoiceId))).toList();
+
+  @override
+  Future<Ledger> ledger(String customerId) => _call(() => _api.getCustomerLedger(id: customerId));
+
+  @override
+  Future<Statement> statement(String customerId, Language? language) =>
+      _call(() => _api.shareStatement(id: customerId, invoiceShare: InvoiceShare((b) => b.language = language)));
+
+  @override
+  Future<Dashboard> dashboard() => _call(() => _api.getDashboard());
 }
 
 Future<T> _call<T>(Future<Response<T>> Function() request) async {

@@ -1,4 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../core/session.dart';
+import '../../domain/numbers.dart';
+import '../invoices/invoice_common.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../shell/new_bill.dart';
@@ -6,16 +13,52 @@ import '../../ui/components.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 
-/// Dashboard. Figures (sales, udhaar, overdue, expenses) arrive with real data in Phases 2-5;
-/// until then only the quick actions and empty states show. No sample numbers.
-class DashboardScreen extends StatelessWidget {
+/// Dashboard: quick actions, today's sales, money due and overdue (D15), and the latest bills.
+/// Every figure comes from the API; nothing is worked out or made up here.
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
+
+  @override
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  Dashboard? _figures;
+  List<Invoice>? _recent;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _failed = false);
+    try {
+      final results = await Future.wait([
+        ref.read(paymentApiProvider).dashboard(),
+        ref.read(invoiceApiProvider).list(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _figures = results[0] as Dashboard;
+        _recent = (results[1] as InvoicePage).data.take(5).toList();
+      });
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final t = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
     final phone = screenSizeOf(context) == ScreenSize.phone;
+    ref.listen(ledgerChangesProvider, (_, _) => _load());
+    final figures = _figures;
+    final recent = _recent;
     return SingleChildScrollView(
       padding: EdgeInsets.all(phone ? Space.lg : Space.xxl - 4),
       child: ConstrainedBox(
@@ -35,19 +78,93 @@ class DashboardScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.xl),
-            AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            if (_failed)
+              EmptyState(
+                icon: Icons.cloud_off_outlined,
+                title: l.loadFailed,
+                body: '',
+                action: TextButton(onPressed: _load, child: Text(l.tryAgain)),
+              )
+            else if (figures == null || recent == null)
+              const Skeleton()
+            else ...[
+              Wrap(
+                spacing: 14,
+                runSpacing: 14,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
-                    child: Text(l.recentInvoices, style: t.titleLarge),
+                  _Figure(
+                    label: l.dashTodaySales,
+                    value: formatRupees(figures.todaySalesPaise),
+                    note: l.dashBillCount('${figures.todayBillCount}'),
+                    fullWidth: phone,
                   ),
-                  EmptyState(icon: Icons.receipt_long_outlined, title: l.noInvoicesTitle, body: l.noInvoicesBody),
+                  _Figure(label: l.dashMoneyDue, value: formatRupees(figures.receivablePaise), fullWidth: phone),
+                  _Figure(
+                    label: l.dashOverdue,
+                    value: formatRupees(figures.overduePaise),
+                    note: l.dashBillCount('${figures.overdueBillCount}'),
+                    color: figures.overduePaise > 0 ? c.overdue : null,
+                    fullWidth: phone,
+                  ),
                 ],
               ),
-            ),
+              const SizedBox(height: Space.xl),
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(Space.lg, Space.lg, Space.lg, 0),
+                      child: Text(l.recentInvoices, style: t.titleLarge),
+                    ),
+                    if (recent.isEmpty)
+                      EmptyState(icon: Icons.receipt_long_outlined, title: l.noInvoicesTitle, body: l.noInvoicesBody)
+                    else
+                      for (final invoice in recent)
+                        ListTile(
+                          onTap: () => context.push('/app/invoices/${invoice.id}'),
+                          title: Text(invoice.number ?? l.draftBill),
+                          subtitle: Text(
+                            [invoice.customer?.name ?? l.walkIn, formatRupees(invoice.totals.totalPaise)].join(' · '),
+                          ),
+                          trailing: StatusBadge(badgeFor(invoice, isoDate(DateTime.now()))),
+                        ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One dashboard figure: a label, the amount and an optional note under it.
+class _Figure extends StatelessWidget {
+  const _Figure({required this.label, required this.value, this.note, this.color, this.fullWidth = false});
+  final String label;
+  final String value;
+  final String? note;
+  final Color? color;
+  final bool fullWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return ConstrainedBox(
+      constraints: fullWidth
+          ? const BoxConstraints(minWidth: double.infinity)
+          : const BoxConstraints(minWidth: 220, maxWidth: 360),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: t.titleSmall),
+            const SizedBox(height: Space.xs),
+            Text(value, style: t.headlineSmall?.copyWith(color: color)),
+            if (note case final n?) Text(n, style: t.bodySmall),
           ],
         ),
       ),

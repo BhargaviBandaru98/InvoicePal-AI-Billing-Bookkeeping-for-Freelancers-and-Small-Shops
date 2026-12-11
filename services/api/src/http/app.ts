@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../logger.js';
 import type { InvoiceStore } from '../data/invoices.js';
+import type { LedgerStore } from '../data/ledger.js';
 import type { FileStore } from '../files/store.js';
 import type { PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
@@ -10,6 +11,7 @@ import { accountRoutes, type AccountDeps } from './accounts.js';
 import { sendError } from './errors.js';
 import { invoiceRoutes } from './invoices.js';
 import { masterRoutes } from './masters.js';
+import { paymentRoutes } from './payments.js';
 import { hideLinkToken, publicRoutes } from './public.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
@@ -24,6 +26,8 @@ export type AppDeps = {
   masters: MasterStore;
   /** Invoices (F2). */
   invoices: InvoiceStore;
+  /** Payments and the udhaar ledger (F5). */
+  ledger: LedgerStore;
   /** Invoice PDFs: the queue that makes them and where they are kept (D14). */
   pdfQueue: PdfQueue;
   files: FileStore;
@@ -130,6 +134,17 @@ export function createApp(deps: AppDeps): Express {
   });
 
   v1.use(accountRoutes(deps.accounts));
+  // Before masters and invoices: it serves paths under /customers and /invoices with its own guards.
+  v1.use(
+    paymentRoutes({
+      ...deps.accounts,
+      masters: deps.masters,
+      invoices: deps.invoices,
+      ledger: deps.ledger,
+      publicBaseUrl: deps.publicBaseUrl,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
   v1.use(masterRoutes({ ...deps.accounts, masters: deps.masters }));
   v1.use(
     invoiceRoutes({

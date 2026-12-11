@@ -4,6 +4,7 @@ import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:invoicepal_app/core/api.dart';
 import 'package:invoicepal_app/core/auth.dart';
 import 'package:invoicepal_app/domain/invoice_maths.dart' as maths;
+import 'package:invoicepal_app/domain/numbers.dart' show formatRupees;
 
 /// Google sign-in without Firebase: signInWithGoogle signs in the given test user.
 class FakeAuth implements AuthService {
@@ -138,9 +139,18 @@ class FakeMasterApi implements MasterApi {
           ..stateCode = c.stateCode
           ..address = c.address?.toBuilder()
           ..language = c.language ?? Language.te
-          ..archived = false);
+          ..archived = false
+          ..balancePaise = 0
+          ..oldestUnpaidDate = null);
         customers.add(customer);
         return customer;
+      });
+
+  @override
+  Future<Customer> getCustomer(String id) => _answer(() {
+        final found = customers.where((c) => c.id == id).firstOrNull;
+        if (found == null) throw const ApiError('not_found');
+        return found;
       });
 
   @override
@@ -155,7 +165,10 @@ class FakeMasterApi implements MasterApi {
           ..stateCode = c.stateCode
           ..address = c.address?.toBuilder()
           ..language = c.language
-          ..archived = c.archived);
+          ..archived = c.archived
+          // Only the ledger changes these (D15).
+          ..balancePaise = customers[index].balancePaise
+          ..oldestUnpaidDate = customers[index].oldestUnpaidDate);
         customers[index] = customer;
         return customer;
       });
@@ -224,6 +237,9 @@ class FakeInvoiceApi implements InvoiceApi {
   ApiError? failWith;
   int _next = 1;
   int _number = 1;
+
+  /// Set by FakePaymentApi: Issue and Cancel apply the customer's ledger again, as the API does.
+  void Function(String customerId)? onLedgerChange;
 
   Future<T> _answer<T>(T Function() value) async {
     final error = failWith;
@@ -318,6 +334,7 @@ class FakeInvoiceApi implements InvoiceApi {
       ..totals.subtotalPaise = t.subtotalPaise
       ..totals.roundOffPaise = t.roundOffPaise
       ..totals.totalPaise = t.totalPaise
+      ..paidPaise = from?.paidPaise ?? 0
       ..notes = d.notes
       ..language = from?.language
       ..createdAt = from?.createdAt ?? DateTime.utc(2026, 12, 11)
@@ -384,20 +401,25 @@ class FakeInvoiceApi implements InvoiceApi {
           ..language = masters?.customers.where((c) => c.id == old.customerId).firstOrNull?.language ?? business.language
           ..issuedAt = DateTime.utc(2026, 12, 11, 5));
         _put(invoice);
-        return invoice;
+        if (invoice.customerId case final c?) onLedgerChange?.call(c);
+        return _find(id);
       });
 
   @override
   Future<Invoice> cancel(String id, String? reason) => _answer(() {
         lastCancelReason = reason;
         final old = _find(id);
+        if (old.status == InvoiceStatus.partiallyPaid || old.status == InvoiceStatus.paid) {
+          throw const ApiError('has_payments');
+        }
         if (old.status != InvoiceStatus.issued) throw const ApiError('invalid_state');
         final invoice = old.rebuild((b) => b
           ..status = InvoiceStatus.cancelled
           ..cancelledAt = DateTime.utc(2026, 12, 11, 6)
           ..cancelReason = reason);
         _put(invoice);
-        return invoice;
+        if (invoice.customerId case final c?) onLedgerChange?.call(c);
+        return _find(id);
       });
 
   /// Messages as the API words them, enough to tell the languages apart.
@@ -420,5 +442,217 @@ class FakeInvoiceApi implements InvoiceApi {
           ..language = lang
           ..message = message
           ..whatsappUrl = 'https://wa.me/?text=${Uri.encodeComponent(message)}');
+      });
+}
+
+/// Payments, udhaar and the ledger without a server, with the API's rules (D15): a payment against a bill
+/// pays that bill, anything else pays the oldest debts first, and every change applies the ledger again.
+class FakePaymentApi implements PaymentApi {
+  FakePaymentApi({required this.bills, this.masters}) {
+    bills.onLedgerChange = (customerId) => _apply(customerId, null);
+  }
+  final FakeInvoiceApi bills;
+  final FakeMasterApi? masters;
+  final entries = <LedgerEntry>[];
+  final _keys = <String, LedgerEntry>{};
+  final statementLanguages = <Language?>[];
+  ApiError? failWith;
+  int _next = 1;
+
+  Future<T> _answer<T>(T Function() value) async {
+    final error = failWith;
+    if (error != null) {
+      failWith = null;
+      throw error;
+    }
+    return value();
+  }
+
+  static const _open = [InvoiceStatus.issued, InvoiceStatus.partiallyPaid, InvoiceStatus.paid];
+  bool _owed(LedgerEntry e) => e.kind == LedgerKind.bill || e.kind == LedgerKind.udhaar;
+
+  LedgerEntry _billEntry(Invoice i) => LedgerEntry((b) => b
+    ..id = i.id
+    ..kind = LedgerKind.bill
+    ..date = i.invoiceDate ?? ''
+    ..amountPaise = i.totals.totalPaise
+    ..paidPaise = i.paidPaise
+    ..invoiceId = i.id
+    ..invoiceNumber = i.number
+    ..customerId = i.customerId
+    ..voided = i.status == InvoiceStatus.cancelled
+    ..voidReason = i.status == InvoiceStatus.cancelled ? i.cancelReason : null
+    ..createdAt = i.issuedAt ?? DateTime.utc(2026));
+
+  /// The customer's (or a walk-in bill's) bills and entries, oldest first.
+  List<LedgerEntry> _group(String? customerId, String? walkInBill) {
+    final rows = [
+      ...bills.invoices
+          .where((i) => i.status != InvoiceStatus.draft)
+          .where((i) => customerId != null ? i.customerId == customerId : i.id == walkInBill)
+          .map(_billEntry),
+      ...entries.where((e) => customerId != null ? e.customerId == customerId : e.invoiceId == walkInBill),
+    ]..sort((a, b) {
+        final byDate = a.date.compareTo(b.date);
+        return byDate != 0 ? byDate : a.createdAt.compareTo(b.createdAt);
+      });
+    return rows;
+  }
+
+  ({Map<String, int> paid, int balance, int advance, String? oldest}) _applied(List<LedgerEntry> rows) {
+    final live = rows.where((e) => !e.voided).toList();
+    final debts = live.where(_owed).toList();
+    final paid = {for (final d in debts) d.id: 0};
+    var pool = 0;
+    for (final c in live.where((e) => !_owed(e))) {
+      final bill = debts.where((d) => d.id == c.invoiceId).firstOrNull;
+      final used = bill == null ? 0 : (bill.amountPaise - paid[bill.id]!).clamp(0, c.amountPaise);
+      if (bill != null) paid[bill.id] = paid[bill.id]! + used;
+      pool += c.amountPaise - used;
+    }
+    for (final d in debts) {
+      final used = (d.amountPaise - paid[d.id]!).clamp(0, pool);
+      paid[d.id] = paid[d.id]! + used;
+      pool -= used;
+    }
+    final owed = debts.fold(0, (sum, d) => sum + d.amountPaise);
+    final received = live.where((e) => !_owed(e)).fold(0, (sum, e) => sum + e.amountPaise);
+    final oldest = debts.where((d) => paid[d.id]! < d.amountPaise).firstOrNull?.date;
+    return (paid: paid, balance: owed - received, advance: pool, oldest: oldest);
+  }
+
+  void _apply(String? customerId, String? walkInBill) {
+    final result = _applied(_group(customerId, walkInBill));
+    for (final bill in [...bills.invoices]) {
+      final paid = result.paid[bill.id];
+      if (paid == null || !_open.contains(bill.status)) continue;
+      bills._put(bill.rebuild((b) => b
+        ..paidPaise = paid
+        ..status = paid == 0
+            ? InvoiceStatus.issued
+            : paid >= bill.totals.totalPaise
+            ? InvoiceStatus.paid
+            : InvoiceStatus.partiallyPaid));
+    }
+    for (final (i, e) in entries.indexed) {
+      if (result.paid[e.id] case final paid?) entries[i] = e.rebuild((b) => b..paidPaise = paid);
+    }
+    final customers = masters?.customers;
+    final index = customers?.indexWhere((c) => c.id == customerId) ?? -1;
+    if (customers != null && index >= 0) {
+      customers[index] = customers[index].rebuild((b) => b
+        ..balancePaise = result.balance
+        ..oldestUnpaidDate = result.oldest);
+    }
+  }
+
+  LedgerEntry _add(String key, void Function(LedgerEntryBuilder) fill) {
+    final entry = LedgerEntry((b) {
+      b
+        ..id = 'e${(_next++).toString().padLeft(23, '0')}'
+        ..paidPaise = 0
+        ..voided = false
+        ..createdAt = DateTime.utc(2026, 12, 11, 7, 0, _next);
+      fill(b);
+    });
+    _keys[key] = entry;
+    entries.add(entry);
+    _apply(entry.customerId, entry.customerId == null ? entry.invoiceId : null);
+    return entry;
+  }
+
+  @override
+  Future<LedgerEntry> record(String idempotencyKey, PaymentCreate p) => _answer(() {
+        if (_keys[idempotencyKey] case final first?) return first;
+        var customerId = p.customerId;
+        String? number;
+        if (p.invoiceId case final id?) {
+          final bill = bills._find(id);
+          if (!_open.contains(bill.status)) throw const ApiError('invalid_state');
+          if (p.amountPaise > bill.totals.totalPaise - bill.paidPaise) {
+            throw const ApiError('validation_failed', fields: {'amountPaise': 'More than is left'});
+          }
+          customerId = bill.customerId;
+          number = bill.number;
+        }
+        return _add(idempotencyKey, (b) => b
+          ..kind = p.kind == PaymentCreateKindEnum.adjustment ? LedgerKind.adjustment : LedgerKind.payment
+          ..date = p.date
+          ..amountPaise = p.amountPaise
+          ..mode = p.mode
+          ..note = p.note
+          ..invoiceId = p.invoiceId
+          ..invoiceNumber = number
+          ..customerId = customerId);
+      });
+
+  @override
+  Future<LedgerEntry> addUdhaar(String customerId, String idempotencyKey, UdhaarCreate u) => _answer(() {
+        if (_keys[idempotencyKey] case final first?) return first;
+        return _add(idempotencyKey, (b) => b
+          ..kind = LedgerKind.udhaar
+          ..date = u.date
+          ..amountPaise = u.amountPaise
+          ..note = u.note
+          ..customerId = customerId);
+      });
+
+  @override
+  Future<LedgerEntry> voidEntry(String id, String reason) => _answer(() {
+        final index = entries.indexWhere((e) => e.id == id);
+        if (index < 0) throw const ApiError('not_found');
+        if (entries[index].voided) throw const ApiError('invalid_state');
+        entries[index] = entries[index].rebuild((b) => b
+          ..voided = true
+          ..voidReason = reason);
+        final e = entries[index];
+        _apply(e.customerId, e.customerId == null ? e.invoiceId : null);
+        return entries[index];
+      });
+
+  @override
+  Future<List<LedgerEntry>> invoicePayments(String invoiceId) =>
+      _answer(() => entries.where((e) => e.invoiceId == invoiceId).toList().reversed.toList());
+
+  @override
+  Future<Ledger> ledger(String customerId) => _answer(() {
+        final rows = _group(customerId, null);
+        final result = _applied(rows);
+        return Ledger((b) => b
+          ..customerId = customerId
+          ..balancePaise = result.balance
+          ..advancePaise = result.advance
+          ..oldestUnpaidDate = result.oldest
+          ..entries.replace(rows.reversed));
+      });
+
+  @override
+  Future<Statement> statement(String customerId, Language? language) => _answer(() {
+        statementLanguages.add(language);
+        final result = _applied(_group(customerId, null));
+        if (result.balance <= 0) throw const ApiError('nothing_due');
+        final lang = language ?? Language.en;
+        final message = 'Lakshmi Kirana (${lang.name}): ${formatRupees(result.balance)} since ${result.oldest}';
+        return Statement((b) => b
+          ..language = lang
+          ..message = message
+          ..whatsappUrl = 'https://wa.me/?text=${Uri.encodeComponent(message)}');
+      });
+
+  @override
+  Future<Dashboard> dashboard() => _answer(() {
+        final open = bills.invoices.where((i) => _open.contains(i.status)).toList();
+        final unpaid = open.where((i) => i.status != InvoiceStatus.paid).toList();
+        final overdue = unpaid.where((i) => i.dueDate.compareTo('2026-12-11') < 0).toList();
+        int left(Invoice i) => i.totals.totalPaise - i.paidPaise;
+        final udhaar = entries.where((e) => e.kind == LedgerKind.udhaar && !e.voided);
+        return Dashboard((b) => b
+          ..today = '2026-12-11'
+          ..todaySalesPaise = open.where((i) => i.invoiceDate == '2026-12-11').fold(0, (s, i) => s! + i.totals.totalPaise)
+          ..todayBillCount = open.where((i) => i.invoiceDate == '2026-12-11').length
+          ..receivablePaise =
+              unpaid.fold(0, (s, i) => s + left(i)) + udhaar.fold(0, (s, e) => s + e.amountPaise - e.paidPaise)
+          ..overduePaise = overdue.fold(0, (s, i) => s! + left(i))
+          ..overdueBillCount = overdue.length);
       });
 }

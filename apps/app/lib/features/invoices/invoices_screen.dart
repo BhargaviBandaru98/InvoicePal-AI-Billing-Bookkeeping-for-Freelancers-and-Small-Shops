@@ -15,7 +15,15 @@ class InvoicesScreen extends ConsumerWidget {
   const InvoicesScreen({super.key});
 
   /// Filter chips in order: all, drafts, issued, cancelled.
-  static const _statuses = <InvoiceStatus?>[null, InvoiceStatus.draft, InvoiceStatus.issued, InvoiceStatus.cancelled];
+  /// One chip per status, named as the badges name them; "Due" is an issued bill with nothing paid (D15).
+  static const _statuses = <InvoiceStatus?>[
+    null,
+    InvoiceStatus.draft,
+    InvoiceStatus.issued,
+    InvoiceStatus.partiallyPaid,
+    InvoiceStatus.paid,
+    InvoiceStatus.cancelled,
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,13 +37,14 @@ class InvoicesScreen extends ConsumerWidget {
     }
 
     return MasterList<Invoice>(
+      reloadKey: ref.watch(ledgerChangesProvider),
       title: l.navInvoices,
       addLabel: l.newBill,
       searchHint: l.invoicesSearch,
       emptyIcon: Icons.receipt_long_outlined,
       emptyTitle: l.noInvoicesTitle,
       emptyBody: l.noInvoicesBody,
-      filters: [l.filterAll, l.statusDraft, l.statusIssued, l.statusCancelled],
+      filters: [l.filterAll, l.statusDraft, l.statusDue, l.statusPartPaid, l.statusPaid, l.statusCancelled],
       savedToast: false,
       load: ({query, required includeArchived, required filter, required offset}) async {
         final page = await api.list(status: _statuses[filter], query: query, offset: offset);

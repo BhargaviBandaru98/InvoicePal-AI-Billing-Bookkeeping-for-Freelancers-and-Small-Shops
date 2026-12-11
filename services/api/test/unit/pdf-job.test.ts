@@ -69,7 +69,7 @@ describe('PDF job', () => {
     const { invoices, files, made, run } = setup();
     const bill = await issuedBill(invoices);
     const result = await run(job({ businessId: 'b1', invoiceId: bill.id, language: 'hi' }));
-    const key = `invoices/b1/${bill.id}/issued-hi.pdf`;
+    const key = `invoices/b1/${bill.id}/issued-0-hi.pdf`;
     expect(result).toEqual({ key });
     expect(made[0]).toContain('<html lang="hi">');
     expect(made[0]).toContain('data:font/woff2;base64,');
@@ -82,7 +82,7 @@ describe('PDF job', () => {
     const bill = await issuedBill(invoices);
     await invoices.cancel('b1', bill.id, null, new Date());
     expect(await run(job({ businessId: 'b1', invoiceId: bill.id, language: 'en' }))).toEqual({
-      key: `invoices/b1/${bill.id}/cancelled-en.pdf`,
+      key: `invoices/b1/${bill.id}/cancelled-0-en.pdf`,
     });
   });
 

@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Express } from 'express';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryInvoices, pdfDeps, memoryMasters, testGstin, validSetup } from '../fakes.js';
+import { fakeAccounts, memoryStores, pdfDeps, testGstin, validSetup } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
@@ -15,14 +15,13 @@ const key = () => `test-key-${String(++keys).padStart(8, '0')}`;
 
 beforeEach(async () => {
   now = new Date('2026-12-11T05:00:00Z'); // 10:30 in India
-  const masters = memoryMasters();
   app = createApp({
     logger,
     version: 'test',
     checks: [],
     accounts: fakeAccounts(),
-    masters,
-    invoices: memoryInvoices(masters), ...pdfDeps(),
+    ...memoryStores(),
+    ...pdfDeps(),
     now: () => now,
   });
   // Owner "a": regular GST business in Telangana (36), prefix INV.
@@ -139,6 +138,21 @@ describe('drafts (FR-1.5, FR-2.4, FR-2.6)', () => {
         totalPaise: 23600,
       },
     });
+  });
+
+  it('uses IGST for a customer without a GSTIN in another state too', async () => {
+    const customer = await addCustomer({ name: 'Ramesh', stateCode: '27' });
+    const res = await create(draft({ customerId: customer.id }));
+    expect(res.body).toMatchObject({
+      docType: 'tax_invoice',
+      placeOfSupply: '27',
+      interState: true,
+      customer: { name: 'Ramesh', gstin: null, stateCode: '27' },
+      totals: { cgstPaise: 0, sgstPaise: 0, igstPaise: 3600, totalPaise: 23600 },
+    });
+    const issued = await request(app).post(`/v1/invoices/${res.body.id}/issue`).set(as('a'));
+    expect(issued.status).toBe(200);
+    expect(issued.body).toMatchObject({ status: 'issued', interState: true, totals: { igstPaise: 3600 } });
   });
 
   it('makes a bill of supply without GST for a composition business', async () => {

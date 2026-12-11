@@ -2,6 +2,7 @@ import { createFirebaseVerifier } from '../auth/verifier.js';
 import { loadEnv, publicBaseUrl, r2Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
+import { createMongoLedgerStore } from '../data/ledger.js';
 import { createMongoMasterStore } from '../data/masters.js';
 import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
@@ -37,6 +38,7 @@ try {
     },
     masters: createMongoMasterStore(),
     invoices: createMongoInvoiceStore(),
+    ledger: createMongoLedgerStore(),
     pdfQueue,
     files: createFileStore(r2Config(env), env.FILES_DIR),
     publicBaseUrl: publicBaseUrl(env),
