@@ -27,8 +27,13 @@ test('signs in with Google and sets up the business', async () => {
   const popupOpens = page.waitForEvent('popup');
   await page.getByRole('button', { name: 'Continue with Google' }).click();
   const popup = await popupOpens;
-  // The Auth emulator's own sign-in page.
-  await popup.getByRole('button', { name: 'Add new account' }).click();
+  // The Auth emulator's own sign-in page. A click before its script is ready does nothing (seen in CI, where
+  // the emulator starts empty), so click until the new-account form shows.
+  await popup.waitForLoadState('load');
+  await expect(async () => {
+    await popup.getByRole('button', { name: 'Add new account' }).click({ timeout: 2_000 });
+    await expect(popup.getByRole('textbox').first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await popup.getByRole('textbox').first().fill(owner);
   await popup.getByRole('textbox').nth(1).fill('E2E Owner');
   await popup.getByRole('button', { name: 'Sign in with Google.com' }).click();
