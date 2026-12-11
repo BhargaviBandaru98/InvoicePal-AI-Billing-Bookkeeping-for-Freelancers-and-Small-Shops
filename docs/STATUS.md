@@ -42,14 +42,35 @@ _Last updated: 2026-12-12_
   was read sure (2 kg at ₹60, customer matched); "రవికి 3 కిలో బియ్యం" and "2 kg mangoes 100" were ready but
   not sure; one agent run each was saved with the capture's ID as the job ID.
 
+### Done in Phase 3 (branch `phase-3/ai-router`, D19)
+- Contract first: `aiBusyUntil` on a capture; `GET /v1/ai/usage` (enabled, limit, used, left). Dart client
+  regenerated.
+- `services/api/src/ai/`: one adapter per provider with its official SDK (Groq, OpenRouter, Gemini), the provider
+  list with models and free limits (`providers.ts`), quotas and each business's daily AI captures in Redis
+  (`quota.ts`), masking (`mask.ts`: phone numbers always; customer names and GSTINs for Gemini) and the router
+  (`router.ts`: order, quotas, 429 cool-down, switch-off after 3 errors, 20 s per call, zod check, next provider).
+- Extractor v2: `extract` (our parser) then `readWithAi` for a bill the parser is not sure of; prompt
+  `extract-1`; `checkExtraction` decides whether the model's reading is sure. Every failed provider call is an
+  agent run of its own.
+- Job: all providers busy → back in the queue until the earliest reset, `aiBusyUntil` on the capture; over the
+  daily limit, switched off or no key → our parser's reading.
+- Settings: `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, optional `*_MODEL`, `AI_CAPTURE_ENABLED`,
+  `AI_DAILY_CAPTURE_LIMIT` (in `.env.example`). `npm run ai:check` tries each key once.
+- CI: the OpenAPI generator's jar is cached (`~/.openapi-generator`); Maven Central's 429 had failed a run.
+- Tests: `ai.test.ts` (masking and router, 11), new capture tests (AI paths, waiting, usage route), runtime tests
+  for call records; integration tests for the Redis quotas and a real worker that waits for a busy provider and
+  then reads the bill (CI only). Checks: lint, typecheck, API 244 tests, site 12 tests pass; Dart client builds,
+  `dart analyze --no-fatal-warnings` and `flutter analyze` pass. E2E not run (no screen changed).
+- Run on 2026-12-12 against the dev API and worker with no AI key: `GET /v1/ai/usage` said enabled false, limit
+  20; typed bills were read by our parser as before (queued → ready in about 0.4 s).
+
 ### Next in Phase 3 (one branch each, in this order)
-1. AI router with Groq first and masking (D3), with the daily AI capture limit (20 per business) and the AI
-   capture switch (D18 moved them here: they gate model calls); needs a free Groq API key in `.env`.
-2. Signed uploads (`POST /uploads`) with CORS on the B2 bucket, and speech-to-text (D4).
-3. Ledger agent: draft invoice with GST from the extraction.
-4. App capture and review screens (FR-1.1 to FR-1.6).
-5. Agent runs page for the owner's staff view (D10).
-6. Eval set (`npm run eval:agents`) in CI; needs real sample bills and voice notes in three languages.
+1. Signed uploads (`POST /uploads`) with CORS on the B2 bucket, and speech-to-text (D4).
+2. Ledger agent: draft invoice with GST from the extraction.
+3. App capture and review screens (FR-1.1 to FR-1.6), including "AI is busy" from `aiBusyUntil` and the AI
+   captures left today.
+4. Agent runs page for the owner's staff view (D10).
+5. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
 
 ### Known issues (Phase 3)
 - The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
@@ -57,7 +78,14 @@ _Last updated: 2026-12-12_
 - "Ravi 2 kg chawal" (a customer named without "ko"/"for") is not read by the parser; it goes to the AI.
 - A capture job that stalls twice (worker killed twice mid-step) is failed by BullMQ without running the
   processor, so the capture stays `processing`; the app's review screen needs a time-out message for it.
-- The dev database holds a "Capture Test shop" (test user on the Auth emulator) from the 2026-12-12 run.
+- The dev database holds a "Capture Test shop" and an "AI Router Test shop" (test users on the Auth emulator)
+  from the 2026-12-12 runs.
+- No AI key is in `.env` yet, so no model has been called: the adapters are checked against the SDKs' types and
+  with stand-in providers in tests. Add the keys and run `npm run ai:check` (the default model names come from
+  December 2026 reports and may need `*_MODEL`).
+- Provider free limits come from third-party reports and change often; re-check them on each dashboard.
+- Daily provider counts use the UTC day; Gemini resets at midnight Pacific time, and a 429 covers the gap.
+- A capture can wait up to a day for AI quota; the owner can finish it by hand meanwhile (review screen).
 
 ## Phase 2 — masters and manual invoice (done; PRs open)
 

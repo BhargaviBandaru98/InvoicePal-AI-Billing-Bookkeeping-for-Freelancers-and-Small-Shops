@@ -1042,6 +1042,29 @@ paths:
           $ref: '#/components/responses/NotFound'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /ai/usage:
+    get:
+      tags: [captures]
+      operationId: getAiUsage
+      summary: Whether AI reading is on, and how many AI captures the business has left today (D19)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: Today's AI captures, counted by the day in India.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiUsage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /i/{token}:
     servers:
       - url: http://localhost:8080
@@ -2316,7 +2339,7 @@ components:
           type: ['string', 'null']
     Capture:
       type: object
-      required: [id, kind, intent, status, step, text, extraction, sure, error, createdAt, updatedAt]
+      required: [id, kind, intent, status, step, text, extraction, sure, aiBusyUntil, error, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2345,6 +2368,12 @@ components:
           description: >-
             Whether every part was read and matched with confidence; when false the owner finishes the draft
             by hand (D17, D18). Null until the extracting step is done.
+        aiBusyUntil:
+          type: ['string', 'null']
+          format: date-time
+          description: >-
+            Set while every AI provider is out of quota: the capture waits until about then and the owner may
+            finish the bill by hand meanwhile (D19). Null otherwise.
         error:
           description: Why the capture failed; null unless failed.
           oneOf:
@@ -2356,3 +2385,20 @@ components:
         updatedAt:
           type: string
           format: date-time
+    AiUsage:
+      type: object
+      required: [enabled, limit, used, left]
+      properties:
+        enabled:
+          type: boolean
+          description: AI reading is switched on and a provider is set up; when false bills are read by our own parser only.
+        limit:
+          type: integer
+          minimum: 0
+          description: AI captures the business may make each day.
+        used:
+          type: integer
+          minimum: 0
+        left:
+          type: integer
+          minimum: 0

@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run test/unit",
     "worker:ping": "tsx --env-file=../../.env scripts/ping.ts",
+    "ai:check": "tsx --env-file=../../.env scripts/ai-check.ts",
     "test:integration": "vitest run test/integration"
   },
   "dependencies": {
@@ -19,10 +20,13 @@
     "@fontsource/noto-sans": "^5.3.1",
     "@fontsource/noto-sans-devanagari": "^5.3.2",
     "@fontsource/noto-sans-telugu": "^5.3.1",
+    "@google/genai": "^3.9.0",
+    "@openrouter/sdk": "^1.5.213",
     "@sentry/node": "^11.25.0",
     "bullmq": "^6.7.13",
     "express": "^5.3.0",
     "firebase-admin": "^14.6.0",
+    "groq-sdk": "^1.6.0",
     "ioredis": "^6.1.1",
     "mongoose": "^9.13.4",
     "pino": "^10.4.0",

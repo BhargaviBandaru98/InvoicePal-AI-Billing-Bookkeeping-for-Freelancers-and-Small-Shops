@@ -1,5 +1,8 @@
 // In-memory stand-ins for Firebase and MongoDB, for fast unit tests of the HTTP layer.
 import type { Identity, TokenVerifier } from '../src/auth/verifier.js';
+import { ERRORS_BEFORE_OFF, type AiUsage, type ProviderQuota } from '../src/ai/quota.js';
+import { createAiRouter } from '../src/ai/router.js';
+import type { AiSettings } from '../src/worker/processors/capture.js';
 import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
 import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
 import type { EntryKind, LedgerEntryRecord, LedgerStore, PaymentMode } from '../src/data/ledger.js';
@@ -392,6 +395,8 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
         step: null,
         extraction: null,
         sure: null,
+        extractedBy: null,
+        aiBusyUntil: null,
         error: null,
         createdAt: at,
         updatedAt: at,
@@ -404,11 +409,72 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
       return row ? strip(row) : null;
     },
     startStep: (businessId, id, step) => change(businessId, id, { status: 'processing', step }),
-    saveExtraction: (businessId, id, extraction, sure) => change(businessId, id, { extraction: structuredClone(extraction), sure }),
-    finish: (businessId, id) => change(businessId, id, { status: 'ready', step: null }),
-    fail: (businessId, id, error) => change(businessId, id, { status: 'failed', step: null, error }),
+    saveExtraction: (businessId, id, extraction, sure, by) =>
+      change(businessId, id, { extraction: structuredClone(extraction), sure, extractedBy: by, aiBusyUntil: null }),
+    waitForAi: (businessId, id, until) => change(businessId, id, { aiBusyUntil: until }),
+    finish: (businessId, id) => change(businessId, id, { status: 'ready', step: null, aiBusyUntil: null }),
+    fail: (businessId, id, error) => change(businessId, id, { status: 'failed', step: null, aiBusyUntil: null, error }),
   };
 }
+
+/** Provider counters in memory, with the same rules as the Redis ones (D19). */
+export function memoryProviderQuota(): ProviderQuota & { calls: Map<string, number>; coolUntil: Map<string, number> } {
+  const calls = new Map<string, number>();
+  const coolUntil = new Map<string, number>();
+  const errors = new Map<string, number>();
+  const off = new Set<string>();
+  let now = 0;
+  return {
+    calls,
+    coolUntil,
+    async waitMs(provider, at) {
+      now = at;
+      if (off.has(provider.name)) return 'off';
+      const cooling = Math.max(0, (coolUntil.get(provider.name) ?? 0) - at);
+      return (calls.get(provider.name) ?? 0) >= provider.perDay ? Math.max(cooling, 3_600_000) : cooling;
+    },
+    async take(name) {
+      calls.set(name, (calls.get(name) ?? 0) + 1);
+    },
+    async coolDown(name, ms) {
+      coolUntil.set(name, now + ms);
+    },
+    async failed(name) {
+      const count = (errors.get(name) ?? 0) + 1;
+      errors.set(name, count);
+      if (count >= ERRORS_BEFORE_OFF) off.add(name);
+    },
+    async succeeded(name) {
+      errors.delete(name);
+    },
+  };
+}
+
+/** Each business's AI captures in memory, one day only. */
+export function memoryAiUsage(): AiUsage {
+  const used = new Map<string, Set<string>>();
+  return {
+    async claim(businessId, captureId, limit) {
+      const set = used.get(businessId) ?? new Set<string>();
+      used.set(businessId, set);
+      if (set.has(captureId)) return true;
+      if (set.size >= limit) return false;
+      set.add(captureId);
+      return true;
+    },
+    async used(businessId) {
+      return used.get(businessId)?.size ?? 0;
+    },
+  };
+}
+
+/** No AI provider has a key: captures are read by our parser only. */
+export const noAi = (): AiSettings => ({
+  router: createAiRouter({ providers: [], quota: memoryProviderQuota() }),
+  usage: memoryAiUsage(),
+  enabled: true,
+  dailyLimit: 20,
+});
 
 /** Agent runs in memory. */
 export function memoryRuns(): AgentRunStore & { runs: (AgentRunInput & { businessId: string })[] } {
@@ -674,5 +740,12 @@ export function memoryStores(clock?: () => Date) {
   const masters = memoryMasters();
   const invoices = memoryInvoices(masters);
   const ledger = memoryLedger(invoices, masters, clock);
-  return { masters, invoices, ledger, captures: memoryCaptures(clock), captureQueue: memoryCaptureQueue() };
+  return {
+    masters,
+    invoices,
+    ledger,
+    captures: memoryCaptures(clock),
+    captureQueue: memoryCaptureQueue(),
+    ai: { enabled: true, dailyLimit: 20, usage: memoryAiUsage() },
+  };
 }

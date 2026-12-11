@@ -93,4 +93,32 @@ describe('agent runtime (D18)', () => {
     await expect(runStep(agent, step, { n: 2 }, target, broken)).rejects.toThrow('database down');
     expect(seen).toHaveLength(1);
   });
+
+  it('records each model call a step reports as failed, besides the try itself (D19)', async () => {
+    const { agent, step } = scripted([
+      async (context) => {
+        await context.recordCall({ model: 'groq:m', durationMs: 7, error: 'groq: rate limited' });
+        return { doubled: 4 };
+      },
+    ]);
+    const runs = memoryRuns();
+    expect(await runStep(agent, step, { n: 2 }, target, runs)).toEqual({ ok: true, output: { doubled: 4 } });
+    expect(runs.runs.map((r) => [r.model, r.durationMs, r.error, r.output])).toEqual([
+      ['groq:m', 7, 'groq: rate limited', null],
+      ['test-model', expect.any(Number), null, { doubled: 4 }],
+    ]);
+  });
+
+  it('fails the job, not the step, when a call record from inside the step cannot be saved', async () => {
+    const { agent, step, seen } = scripted([
+      async (context) => {
+        await context.recordCall({ model: 'groq:m', durationMs: 7, error: 'groq: HTTP 500' });
+        return { doubled: 4 };
+      },
+      async () => ({ doubled: 4 }),
+    ]);
+    const broken = { record: async () => Promise.reject(new Error('database down')) };
+    await expect(runStep(agent, step, { n: 2 }, target, broken)).rejects.toThrow('database down');
+    expect(seen).toHaveLength(1);
+  });
 });

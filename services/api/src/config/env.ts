@@ -59,6 +59,23 @@ const EnvSchema = z
     S3_BUCKET: optional,
     /** Local folder for files while S3 storage is not set up (development only). */
     FILES_DIR: z.string().default('.data/files'),
+    /**
+     * AI providers (D3, D19): a key turns a provider on. Models and limits are in src/ai/providers.ts; a model can be
+     * changed here without a release when a provider renames or drops one.
+     */
+    GROQ_API_KEY: optional,
+    GROQ_MODEL: optional,
+    OPENROUTER_API_KEY: optional,
+    OPENROUTER_MODEL: optional,
+    GEMINI_API_KEY: optional,
+    GEMINI_MODEL: optional,
+    /** The AI capture switch (D19): false sends no capture to a model; our own parser and manual billing still work. */
+    AI_CAPTURE_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    /** Captures one business may send to the AI each day (India time), so one shop cannot use everyone's quota. */
+    AI_DAILY_CAPTURE_LIMIT: z.coerce.number().int().min(0).max(1000).default(20),
   })
   .refine((env) => !(env.NODE_ENV === 'production' && env.FIREBASE_AUTH_EMULATOR_HOST), {
     message: 'FIREBASE_AUTH_EMULATOR_HOST must not be set in production',

@@ -1,4 +1,7 @@
 import { Worker } from 'bullmq';
+import { providersFromEnv } from '../ai/providers.js';
+import { createRedisAiUsage, createRedisProviderQuota } from '../ai/quota.js';
+import { createAiRouter } from '../ai/router.js';
 import { loadEnv, s3Config } from '../config/env.js';
 import { createMongoAgentRunStore } from '../data/agent-runs.js';
 import { createMongoCaptureStore } from '../data/captures.js';
@@ -10,6 +13,7 @@ import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
 import { QUEUE, queueBase, type CaptureJobData, type PdfJobData } from '../queue/queues.js';
+import { createRedis } from '../queue/redis.js';
 import { createPdfMaker } from './pdf.js';
 import { captureProcessor } from './processors/capture.js';
 import { pdfProcessor } from './processors/pdf.js';
@@ -25,6 +29,16 @@ try {
   const maker = createPdfMaker(env.CHROME_PATH, { noSandbox: env.CHROME_NO_SANDBOX });
 
   const base = queueBase(env.REDIS_URL, env.QUEUE_PREFIX);
+  // AI quotas are counted in Redis so every worker shares them (D19).
+  const redis = createRedis(env.REDIS_URL);
+  await redis.connect();
+  const providers = providersFromEnv(env);
+  const ai = {
+    router: createAiRouter({ providers, quota: createRedisProviderQuota(redis) }),
+    usage: createRedisAiUsage(redis),
+    enabled: env.AI_CAPTURE_ENABLED,
+    dailyLimit: env.AI_DAILY_CAPTURE_LIMIT,
+  };
   const workers = [
     new Worker(QUEUE.system, processSystemJob, { ...base, concurrency: 5 }),
     new Worker<PdfJobData>(
@@ -43,6 +57,7 @@ try {
         captures: createMongoCaptureStore(),
         masters: createMongoMasterStore(),
         runs: createMongoAgentRunStore(),
+        ai,
       }),
       { ...base, concurrency: 5 },
     ),
@@ -59,12 +74,21 @@ try {
   }
 
   await Promise.all(workers.map((w) => w.waitUntilReady()));
-  logger.info({ queues: workers.map((w) => w.name), version: env.APP_VERSION }, 'worker ready');
+  logger.info(
+    {
+      queues: workers.map((w) => w.name),
+      version: env.APP_VERSION,
+      aiProviders: providers.map((p) => `${p.name}:${p.model}`),
+      aiCapture: env.AI_CAPTURE_ENABLED,
+    },
+    'worker ready',
+  );
 
   onShutdown(logger, async () => {
     // Lets the jobs in progress finish before the process exits.
     await Promise.all(workers.map((w) => w.close()));
     await maker.close();
+    await redis.quit();
     await disconnectMongo();
     await Sentry.flush(2_000);
   });

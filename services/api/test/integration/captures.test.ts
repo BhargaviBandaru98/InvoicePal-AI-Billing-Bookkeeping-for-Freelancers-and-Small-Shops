@@ -6,12 +6,16 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { Queue, QueueEvents, Worker } from 'bullmq';
 import mongoose, { Types } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ProviderLimited, type ModelAdapter } from '../../src/ai/model.js';
+import { createRedisAiUsage, createRedisProviderQuota } from '../../src/ai/quota.js';
+import { createAiRouter } from '../../src/ai/router.js';
 import { createMongoAgentRunStore } from '../../src/data/agent-runs.js';
 import { createMongoCaptureStore } from '../../src/data/captures.js';
 import { createMongoMasterStore } from '../../src/data/masters.js';
 import { connectMongo, disconnectMongo } from '../../src/data/mongo.js';
 import { createCaptureQueue, QUEUE, queueBase, type CaptureJobData } from '../../src/queue/queues.js';
-import { captureProcessor } from '../../src/worker/processors/capture.js';
+import { createRedis } from '../../src/queue/redis.js';
+import { captureProcessor, type AiSettings } from '../../src/worker/processors/capture.js';
 
 let mongo: StartedMongoDBContainer;
 let redisC: StartedRedisContainer;
@@ -69,7 +73,11 @@ describe('MongoDB capture store', () => {
       statedTotal: null,
       notes: null,
     };
-    expect(await captures.saveExtraction(shopA, capture.id, extraction, true)).toBe(true);
+    const until = new Date('2026-12-13T00:00:00Z');
+    expect(await captures.waitForAi(shopA, capture.id, until)).toBe(true);
+    expect(await captures.get(shopA, capture.id)).toMatchObject({ status: 'processing', aiBusyUntil: until });
+    expect(await captures.saveExtraction(shopA, capture.id, extraction, true, 'ai')).toBe(true);
+    expect(await captures.get(shopA, capture.id)).toMatchObject({ extractedBy: 'ai', aiBusyUntil: null });
     expect(await captures.finish(shopA, capture.id)).toBe(true);
     expect(await captures.get(shopA, capture.id)).toMatchObject({ status: 'ready', step: null, sure: true, extraction });
     expect(await captures.fail(shopA, capture.id, 'processing_failed')).toBe(false);
@@ -109,13 +117,64 @@ describe('MongoDB capture store', () => {
   });
 });
 
+describe('AI quotas in Redis', () => {
+  it('counts each business\'s AI captures once each, up to its limit', async () => {
+    const redis = createRedis(redisC.getConnectionUrl());
+    await redis.connect();
+    try {
+      const usage = createRedisAiUsage(redis);
+      const now = Date.parse('2026-12-12T10:00:00Z');
+      const claims = await Promise.all(['c1', 'c2', 'c3', 'c4'].map((c) => usage.claim(shopA, c, 3, now)));
+      expect(claims.filter(Boolean)).toHaveLength(3);
+      expect(await usage.claim(shopA, 'c1', 3, now)).toBe(true); // the same capture again
+      expect(await usage.used(shopA, now)).toBe(3);
+      // The next day in India (05:30 in UTC terms is 11:00 IST; 19:00 UTC is past midnight IST).
+      expect(await usage.used(shopA, Date.parse('2026-12-12T19:00:00Z'))).toBe(0);
+    } finally {
+      redis.disconnect();
+    }
+  });
+
+  it('skips a provider at its limit, after a 429, and switches it off after three errors', async () => {
+    const redis = createRedis(redisC.getConnectionUrl());
+    await redis.connect();
+    try {
+      const quota = createRedisProviderQuota(redis);
+      const now = Date.parse('2026-12-12T10:00:30Z');
+      const groq = { name: 'groq-it', perMinute: 2, perDay: 100 };
+      expect(await quota.waitMs(groq, now)).toBe(0);
+      await quota.take(groq.name, now);
+      await quota.take(groq.name, now);
+      expect(await quota.waitMs(groq, now)).toBe(30_000); // until the next minute
+      const gemini = { name: 'gemini-it', perMinute: 5, perDay: 1 };
+      await quota.take(gemini.name, now);
+      expect(await quota.waitMs(gemini, now)).toBe(Date.parse('2026-12-13T00:00:00Z') - now);
+      const or = { name: 'openrouter-it', perMinute: 5, perDay: 50 };
+      await quota.coolDown(or.name, 5_000);
+      expect(await quota.waitMs(or, now)).toBeGreaterThan(4_000);
+      for (let i = 0; i < 3; i++) await quota.failed('broken-it');
+      expect(await quota.waitMs({ name: 'broken-it', perMinute: 5, perDay: 50 }, now)).toBe('off');
+    } finally {
+      redis.disconnect();
+    }
+  });
+});
+
+const noProviders = (): AiSettings => ({
+  router: createAiRouter({ providers: [], quota: { waitMs: async () => 0, take: async () => {}, coolDown: async () => {}, failed: async () => {}, succeeded: async () => {} } }),
+  usage: { claim: async () => true, used: async () => 0 },
+  enabled: true,
+  dailyLimit: 20,
+});
+
 describe('the capture job on a real worker', () => {
   it('reads a capture once, with its ID as the job ID, and saves the agent run', async () => {
     const base = queueBase(redisC.getConnectionUrl(), 'captures-test');
     const queue = createCaptureQueue(base);
     const reader = new Queue<CaptureJobData>(QUEUE.capture, base);
     const events = new QueueEvents(QUEUE.capture, base);
-    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, runs }), base);
+    const deps = { captures, masters, runs, ai: noProviders() };
+    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor(deps), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
       const { capture } = await captures.create(shopA, key(), text('Ravi Kumar ko 2 kilo chawal 120'));
@@ -133,12 +192,78 @@ describe('the capture job on a real worker', () => {
         .find({ businessId: new Types.ObjectId(shopA), captureId: new Types.ObjectId(capture.id) })
         .lean();
       expect(saved).toHaveLength(1);
-      expect(saved[0]).toMatchObject({ agent: 'extractor', version: '1', step: 'extract', jobId: capture.id, error: null });
+      expect(saved[0]).toMatchObject({ agent: 'extractor', version: '2', step: 'extract', jobId: capture.id, error: null });
     } finally {
       await worker.close();
       await events.close();
       await reader.close();
       await queue.close();
+    }
+  });
+
+  it('waits in the queue while every provider is busy, then reads the bill with the AI', async () => {
+    const base = queueBase(redisC.getConnectionUrl(), 'captures-ai-test');
+    const redis = createRedis(redisC.getConnectionUrl());
+    await redis.connect();
+    const queue = createCaptureQueue(base);
+    const reader = new Queue<CaptureJobData>(QUEUE.capture, base);
+    const events = new QueueEvents(QUEUE.capture, base);
+    let calls = 0;
+    const adapter: ModelAdapter = {
+      async call() {
+        // Busy for a second on the first call, then a good reply.
+        if (++calls === 1) throw new ProviderLimited(1_000);
+        const extraction = {
+          intent: 'sale',
+          language: 'en',
+          party: { name: null, confidence: 0.9 },
+          items: [{ name: 'Sona Masoori Rice', quantity: 2, unit: 'kg', rate: 50, discount: null, confidence: 0.9 }],
+          statedTotal: null,
+          notes: null,
+        };
+        return { text: JSON.stringify(extraction), tokens: 120 };
+      },
+    };
+    const provider = { name: 'groq' as const, model: 'test-model', perMinute: 30, perDay: 100, trainsOnData: false, adapter };
+    const ai: AiSettings = {
+      router: createAiRouter({ providers: [provider], quota: createRedisProviderQuota(redis) }),
+      usage: createRedisAiUsage(redis),
+      enabled: true,
+      dailyLimit: 20,
+    };
+    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, runs, ai }), base);
+    try {
+      await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
+      // Our parser cannot tell whether 100 is the rate or the line amount, so it is not sure.
+      const { capture } = await captures.create(shopA, key(), text('2 kg rice 100'));
+      await queue.request({ businessId: shopA, captureId: capture.id });
+      const job = await reader.getJob(capture.id);
+      expect(await job!.waitUntilFinished(events, 15_000)).toEqual({ status: 'ready', sure: true });
+      expect(calls).toBe(2);
+      expect(await captures.get(shopA, capture.id)).toMatchObject({
+        status: 'ready',
+        extractedBy: 'ai',
+        aiBusyUntil: null,
+        extraction: { items: [{ name: 'Sona Masoori Rice', rate: 50 }] },
+      });
+      const job2 = await reader.getJob(capture.id);
+      expect(job2!.attemptsMade).toBe(0); // waiting for quota is not a failed attempt
+      const saved = await mongoose
+        .model('AgentRun')
+        .find({ businessId: new Types.ObjectId(shopA), captureId: new Types.ObjectId(capture.id), step: 'readWithAi' })
+        .sort({ createdAt: 1, _id: 1 })
+        .lean<{ model: string | null; error: string | null }[]>();
+      expect(saved.map((r) => [r.model, r.error])).toEqual([
+        ['groq:test-model', 'groq: rate limited'],
+        [null, null],
+        ['groq:test-model', null],
+      ]);
+    } finally {
+      await worker.close();
+      await events.close();
+      await reader.close();
+      await queue.close();
+      redis.disconnect();
     }
   });
 });

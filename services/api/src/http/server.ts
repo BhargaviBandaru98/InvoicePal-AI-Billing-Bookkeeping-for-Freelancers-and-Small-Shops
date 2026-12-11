@@ -1,3 +1,5 @@
+import { providersFromEnv } from '../ai/providers.js';
+import { createRedisAiUsage } from '../ai/quota.js';
 import { createFirebaseVerifier } from '../auth/verifier.js';
 import { loadEnv, publicBaseUrl, s3Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
@@ -46,6 +48,11 @@ try {
     files: createFileStore(s3Config(env), env.FILES_DIR),
     captures: createMongoCaptureStore(),
     captureQueue,
+    ai: {
+      enabled: env.AI_CAPTURE_ENABLED && providersFromEnv(env).length > 0,
+      dailyLimit: env.AI_DAILY_CAPTURE_LIMIT,
+      usage: createRedisAiUsage(redis),
+    },
     publicBaseUrl: publicBaseUrl(env),
     corsOrigins: env.CORS_ORIGINS,
     ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),
