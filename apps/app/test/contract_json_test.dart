@@ -28,4 +28,38 @@ void main() {
     expect(json['language'], 'te');
     expect((json['reminderDefaults'] as Map)['enabled'], true);
   });
+
+  test('saving a customer or item sends null for a cleared field (why edits use PUT, D12)', () {
+    final customer = CustomerUpdate((b) => b
+      ..name = 'Ravi'
+      ..whatsapp = null
+      ..gstin = null
+      ..stateCode = StateCode.n36
+      ..address = null
+      ..language = Language.te
+      ..archived = true);
+    final json = standardSerializers.serializeWith(CustomerUpdate.serializer, customer) as Map<String, Object?>;
+    for (final key in ['whatsapp', 'gstin', 'address']) {
+      expect(json.containsKey(key), isTrue, reason: key);
+      expect(json[key], isNull, reason: key);
+    }
+    expect(json['archived'], true);
+
+    final item = ItemUpdate((b) => b
+      ..name = 'Rice'
+      ..hsnSac = null
+      ..unit = Unit.KGS
+      ..ratePaise = 6050
+      ..rateIncludesTax = true
+      ..gstRate = 500
+      ..trackStock = false
+      ..lowStockAt = null
+      ..archived = false);
+    final itemJson = standardSerializers.serializeWith(ItemUpdate.serializer, item) as Map<String, Object?>;
+    expect(itemJson.containsKey('hsnSac') && itemJson['hsnSac'] == null, isTrue);
+    expect(itemJson.containsKey('lowStockAt') && itemJson['lowStockAt'] == null, isTrue);
+    expect(itemJson['aliases'], <String>[]);
+    expect(itemJson['unit'], 'KGS');
+    expect(itemJson.containsKey('stockQty'), isFalse);
+  });
 }

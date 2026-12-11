@@ -11,7 +11,7 @@ import { createApp } from '../../src/http/app.js';
 import { createSystemQueue, QUEUE, redisConnection } from '../../src/queue/queues.js';
 import { createRedis } from '../../src/queue/redis.js';
 import { processSystemJob } from '../../src/worker/processors/system.js';
-import { fakeAccounts } from '../fakes.js';
+import { fakeAccounts, memoryMasters } from '../fakes.js';
 
 let mongo: StartedMongoDBContainer;
 let redisC: StartedRedisContainer;
@@ -36,7 +36,7 @@ describe('infrastructure', () => {
     const redis = createRedis(redisUrl);
     await redis.connect();
     const app = createApp({
-      accounts: fakeAccounts(),
+      accounts: fakeAccounts(), masters: memoryMasters(),
       logger: pino({ level: 'silent' }),
       version: 'test',
       checks: [

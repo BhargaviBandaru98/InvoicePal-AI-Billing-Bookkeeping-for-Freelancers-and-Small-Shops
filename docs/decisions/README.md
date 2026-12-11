@@ -16,3 +16,4 @@ changes only by editing both, with the new reason and the date.
 | [D9](D9-mobile-platforms.md) | Mobile platforms | Decided |
 | [D10](D10-agent-tracing.md) | Agent tracing | Decided (changed 2026-12-10: zero budget) |
 | [D11](D11-business-setup.md) | Business setup details | Decided 2026-12-10 |
+| [D12](D12-customer-item-masters.md) | Customer and item masters | Decided 2026-12-11 |

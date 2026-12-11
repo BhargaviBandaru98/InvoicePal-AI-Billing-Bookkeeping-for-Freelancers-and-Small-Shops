@@ -11,7 +11,7 @@ export type AccountDeps = { verifier: TokenVerifier; store: AccountStore; rateLi
 const SESSION_LIMIT = 30;
 const SESSION_WINDOW_SECONDS = 600;
 
-type Authed = { user: UserRecord };
+export type Authed = { user: UserRecord };
 
 const userJson = (u: UserRecord) => ({
   id: u.id,
@@ -40,7 +40,7 @@ const sessionJson = (user: UserRecord, business: BusinessRecord | null) => ({
 });
 
 /** Verifies `Authorization: Bearer <Firebase ID token>` and loads (or creates) the user. */
-function requireUser(deps: AccountDeps) {
+export function requireUser(deps: Pick<AccountDeps, 'verifier' | 'store'>) {
   return async (req: Request, res: Response<unknown, Authed>, next: NextFunction) => {
     const header = req.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';

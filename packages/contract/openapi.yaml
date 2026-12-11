@@ -5,8 +5,8 @@ info:
   description: >-
     The single contract between the InvoicePal apps and the API. The server must match it,
     and the Dart client is generated from it. Phase 0 covers health checks and the shared
-    error shape; Phase 1 adds sign-in and business setup. Each later phase adds its endpoints
-    here first.
+    error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers and items.
+    Each later phase adds its endpoints here first.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -20,6 +20,10 @@ tags:
     description: Sign-in with a Firebase ID token (Google sign-in, decision D2)
   - name: business
     description: The signed-in owner's business (one business per owner)
+  - name: masters
+    description: >-
+      Customers and items of the owner's business (F3). Edits send the whole record with PUT,
+      because the generated Dart client cannot send null in a partial update (decision D12).
 # Health and readiness are public; every other operation names its security below.
 security: []
 paths:
@@ -210,7 +214,281 @@ paths:
           $ref: '#/components/responses/SetupRequired'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /customers:
+    get:
+      tags: [masters]
+      operationId: listCustomers
+      summary: List customers, sorted by name
+      description: Archived customers are left out unless includeArchived is true.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/IncludeArchived'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of customers.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [masters]
+      operationId: createCustomer
+      summary: Add a customer
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerCreate'
+      responses:
+        '201':
+          description: The new customer.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /customers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [masters]
+      operationId: getCustomer
+      summary: One customer, archived or not
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The customer.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [masters]
+      operationId: updateCustomer
+      summary: Save a customer (the whole record; archiving too)
+      description: >-
+        Send every field; null clears an optional one. Archived customers stay on past invoices
+        (FR-3.3).
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerUpdate'
+      responses:
+        '200':
+          description: The saved customer.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /items:
+    get:
+      tags: [masters]
+      operationId: listItems
+      summary: List items, sorted by name
+      description: Archived items are left out unless includeArchived is true.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/IncludeArchived'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of items.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [masters]
+      operationId: createItem
+      summary: Add a item
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreate'
+      responses:
+        '201':
+          description: The new item.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /items/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [masters]
+      operationId: getItem
+      summary: One item, archived or not
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The item.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [masters]
+      operationId: updateItem
+      summary: Save a item (the whole record; archiving too)
+      description: >-
+        Send every field; null clears an optional one. Archived items stay on past invoices
+        (FR-3.3). Stock quantity is not part of an edit: it is set once at creation and later changed only by stock adjustments (decision D6, Phase 5).
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+      responses:
+        '200':
+          description: The saved item.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
 components:
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{24}$'
+    SearchQuery:
+      name: q
+      in: query
+      description: Part of the name (or an alternate name of an item, or a customer's WhatsApp number), any case.
+      schema:
+        type: string
+        maxLength: 60
+    IncludeArchived:
+      name: includeArchived
+      in: query
+      schema:
+        type: boolean
+        default: false
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
   securitySchemes:
     firebaseIdToken:
       type: http
@@ -220,6 +498,15 @@ components:
   responses:
     Unauthorized:
       description: The Firebase ID token is missing, invalid or expired.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: No such record in this business (or business setup is not done yet).
       headers:
         x-request-id:
           $ref: '#/components/headers/RequestId'
@@ -507,3 +794,237 @@ components:
           $ref: '#/components/schemas/Language'
         reminderDefaults:
           $ref: '#/components/schemas/ReminderDefaults'
+    Unit:
+      type: string
+      description: >-
+        Unit of quantity, stored as its GST Unit Quantity Code (UQC) for GST returns (decision D12):
+        pieces, kilograms, grams, quintal, litres, millilitres, metres, box, pack, dozen, bag,
+        bottles, set, pairs, others (services and anything else).
+      enum: [PCS, KGS, GMS, QTL, LTR, MLT, MTR, BOX, PAC, DOZ, BAG, BTL, SET, PRS, OTH]
+    Paise:
+      type: integer
+      minimum: 0
+      maximum: 1000000000
+      description: Money in whole paise (100 = Rs 1). Never a decimal.
+    Quantity:
+      type: integer
+      minimum: 0
+      maximum: 1000000000000
+      description: Quantity in thousandths of the unit (2500 = 2.5 kg), so decimals never need floats (D12).
+    GstRate:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: >-
+        GST rate in hundredths of a percent (1800 = 18%, 25 = 0.25%). Stored on each item, not
+        hard-coded, because slabs change (FR-2.5).
+    HsnSac:
+      type: string
+      pattern: '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'
+      description: HSN code (goods) or SAC (services, starting 99); 4, 6 or 8 digits.
+    Alias:
+      type: string
+      minLength: 1
+      maxLength: 60
+    Customer:
+      type: object
+      required: [id, name, whatsapp, gstin, stateCode, address, language, archived]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        whatsapp:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          oneOf:
+            - $ref: '#/components/schemas/Address'
+            - type: 'null'
+        language:
+          $ref: '#/components/schemas/Language'
+        archived:
+          type: boolean
+    CustomerCreate:
+      type: object
+      required: [name, stateCode]
+      additionalProperties: false
+      description: >-
+        Name and state are required (the app fills in the shop's state). A GSTIN must be valid and
+        belong to the state. Language defaults to the business's customer language.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        whatsapp:
+          $ref: '#/components/schemas/IndianMobile'
+        gstin:
+          $ref: '#/components/schemas/Gstin'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          $ref: '#/components/schemas/Address'
+        language:
+          $ref: '#/components/schemas/Language'
+    CustomerUpdate:
+      type: object
+      required: [name, whatsapp, gstin, stateCode, address, language, archived]
+      additionalProperties: false
+      description: The whole customer; null clears an optional field.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        whatsapp:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          oneOf:
+            - $ref: '#/components/schemas/Address'
+            - type: 'null'
+        language:
+          $ref: '#/components/schemas/Language'
+        archived:
+          type: boolean
+    CustomerPage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page; null on the last page.
+    Item:
+      type: object
+      required: [id, name, aliases, hsnSac, unit, ratePaise, rateIncludesTax, gstRate, trackStock, stockQty, lowStockAt, archived]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        aliases:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alias'
+          description: Other names, in any language (chawal, चावल), used to match spoken or typed items.
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+          description: True when the rate already includes GST (MRP-style price).
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        trackStock:
+          type: boolean
+        stockQty:
+          type: integer
+          description: Current stock in thousandths of the unit. Can go below zero after sales (Phase 5).
+        lowStockAt:
+          oneOf:
+            - $ref: '#/components/schemas/Quantity'
+            - type: 'null'
+          description: Warn when stock falls to this level; null for no warning.
+        archived:
+          type: boolean
+    ItemCreate:
+      type: object
+      required: [name, unit, ratePaise, rateIncludesTax, gstRate]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        aliases:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Alias'
+        hsnSac:
+          $ref: '#/components/schemas/HsnSac'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        trackStock:
+          type: boolean
+          default: false
+        stockQty:
+          $ref: '#/components/schemas/Quantity'
+        lowStockAt:
+          $ref: '#/components/schemas/Quantity'
+    ItemUpdate:
+      type: object
+      required: [name, aliases, hsnSac, unit, ratePaise, rateIncludesTax, gstRate, trackStock, lowStockAt, archived]
+      additionalProperties: false
+      description: The whole item except its stock quantity; null clears an optional field.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        aliases:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Alias'
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        trackStock:
+          type: boolean
+        lowStockAt:
+          oneOf:
+            - $ref: '#/components/schemas/Quantity'
+            - type: 'null'
+        archived:
+          type: boolean
+    ItemPage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page; null on the last page.

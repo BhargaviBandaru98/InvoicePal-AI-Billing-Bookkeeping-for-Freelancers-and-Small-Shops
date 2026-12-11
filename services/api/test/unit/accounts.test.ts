@@ -1,12 +1,14 @@
+import { readFileSync } from 'node:fs';
 import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, testGstin, validSetup } from '../fakes.js';
+import { fakeAccounts, testGstin, validSetup, memoryMasters } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const newApp = (overrides: Parameters<typeof fakeAccounts>[0] = {}) =>
-  createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(overrides), corsOrigins: ['http://localhost:8090'] });
+  createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(overrides), masters: memoryMasters(), corsOrigins: ['http://localhost:8090'] });
 const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
 
 describe('sign-in', () => {
@@ -137,6 +139,20 @@ describe('CORS', () => {
     expect(res.status).toBe(204);
     expect(res.headers['access-control-allow-origin']).toBe('http://localhost:8090');
     expect(res.headers['access-control-allow-headers']).toContain('authorization');
+  });
+
+  it('allows every method the contract uses', async () => {
+    const contract = parse(readFileSync(new URL('../../../../packages/contract/openapi.yaml', import.meta.url), 'utf8')) as {
+      paths: Record<string, Record<string, unknown>>;
+    };
+    const used = new Set(
+      Object.values(contract.paths).flatMap((item) =>
+        Object.keys(item).filter((k) => ['get', 'post', 'put', 'patch', 'delete'].includes(k)),
+      ),
+    );
+    const res = await request(newApp()).options('/v1/customers').set('Origin', 'http://localhost:8090');
+    const allowed = String(res.headers['access-control-allow-methods']).split(',').map((m) => m.trim().toLowerCase());
+    for (const method of used) expect(allowed, method).toContain(method);
   });
 
   it('gives other origins no CORS headers', async () => {

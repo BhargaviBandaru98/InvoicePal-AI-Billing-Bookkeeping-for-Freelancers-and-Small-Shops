@@ -6,7 +6,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts } from '../fakes.js';
+import { fakeAccounts, memoryMasters } from '../fakes.js';
 
 type Schema = { $ref?: string; required?: string[] };
 type Operation = { responses: Record<string, { content?: { 'application/json'?: { schema: Schema } } }> };
@@ -23,7 +23,7 @@ const resolve = (schema: Schema): Schema =>
   schema.$ref ? (contract.components.schemas[schema.$ref.split('/').at(-1) ?? ''] ?? {}) : schema;
 
 const app = createApp({
-  accounts: fakeAccounts(),
+  accounts: fakeAccounts(), masters: memoryMasters(),
   logger: pino({ level: 'silent' }),
   version: 'test',
   checks: [{ name: 'mongo', check: async () => {} }],

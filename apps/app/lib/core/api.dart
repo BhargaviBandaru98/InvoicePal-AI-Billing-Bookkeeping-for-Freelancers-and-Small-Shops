@@ -35,13 +35,24 @@ class _FirebaseTokenInterceptor extends QueuedInterceptor {
   }
 }
 
+/// Customers and items of the owner's business (F3). Saving sends the whole record (decision D12).
+abstract class MasterApi {
+  Future<CustomerPage> listCustomers({String? query, bool includeArchived = false, int offset = 0});
+  Future<Customer> createCustomer(CustomerCreate customer);
+  Future<Customer> saveCustomer(String id, CustomerUpdate customer);
+  Future<ItemPage> listItems({String? query, bool includeArchived = false, int offset = 0});
+  Future<Item> createItem(ItemCreate item);
+  Future<Item> saveItem(String id, ItemUpdate item);
+}
+
+InvoicepalApi _client(AuthService auth) => InvoicepalApi(
+      basePathOverride: AppConfig.apiBaseUrl,
+      interceptors: [_FirebaseTokenInterceptor(auth)],
+    );
+
 /// Uses the Dart client generated from packages/contract/openapi.yaml.
 class GeneratedAccountApi implements AccountApi {
-  GeneratedAccountApi(AuthService auth)
-      : _api = InvoicepalApi(
-          basePathOverride: AppConfig.apiBaseUrl,
-          interceptors: [_FirebaseTokenInterceptor(auth)],
-        );
+  GeneratedAccountApi(AuthService auth) : _api = _client(auth);
   final InvoicepalApi _api;
 
   @override
@@ -50,29 +61,55 @@ class GeneratedAccountApi implements AccountApi {
   @override
   Future<Session> setUpBusiness(BusinessSetup setup) =>
       _call(() => _api.getBusinessApi().setUpBusiness(businessSetup: setup));
+}
 
-  Future<T> _call<T>(Future<Response<T>> Function() request) async {
-    try {
-      final data = (await request()).data;
-      if (data == null) throw const ApiError('internal');
-      return data;
-    } on DioException catch (e) {
-      throw _toApiError(e);
-    }
+class GeneratedMasterApi implements MasterApi {
+  GeneratedMasterApi(AuthService auth) : _api = _client(auth).getMastersApi();
+  final MastersApi _api;
+
+  @override
+  Future<CustomerPage> listCustomers({String? query, bool includeArchived = false, int offset = 0}) =>
+      _call(() => _api.listCustomers(q: query, includeArchived: includeArchived, offset: offset));
+
+  @override
+  Future<Customer> createCustomer(CustomerCreate customer) => _call(() => _api.createCustomer(customerCreate: customer));
+
+  @override
+  Future<Customer> saveCustomer(String id, CustomerUpdate customer) =>
+      _call(() => _api.updateCustomer(id: id, customerUpdate: customer));
+
+  @override
+  Future<ItemPage> listItems({String? query, bool includeArchived = false, int offset = 0}) =>
+      _call(() => _api.listItems(q: query, includeArchived: includeArchived, offset: offset));
+
+  @override
+  Future<Item> createItem(ItemCreate item) => _call(() => _api.createItem(itemCreate: item));
+
+  @override
+  Future<Item> saveItem(String id, ItemUpdate item) => _call(() => _api.updateItem(id: id, itemUpdate: item));
+}
+
+Future<T> _call<T>(Future<Response<T>> Function() request) async {
+  try {
+    final data = (await request()).data;
+    if (data == null) throw const ApiError('internal');
+    return data;
+  } on DioException catch (e) {
+    throw _toApiError(e);
   }
+}
 
-  static ApiError _toApiError(DioException e) {
-    final body = e.response?.data;
-    if (body is Map && body['error'] is Map) {
-      final error = body['error'] as Map;
-      final fields = <String, String>{};
-      if (error['details'] case final List details) {
-        for (final d in details) {
-          if (d case {'path': final String path, 'message': final String message}) fields[path] = message;
-        }
+ApiError _toApiError(DioException e) {
+  final body = e.response?.data;
+  if (body is Map && body['error'] is Map) {
+    final error = body['error'] as Map;
+    final fields = <String, String>{};
+    if (error['details'] case final List details) {
+      for (final d in details) {
+        if (d case {'path': final String path, 'message': final String message}) fields[path] = message;
       }
-      return ApiError('${error['code']}', fields: fields);
     }
-    return const ApiError('network');
+    return ApiError('${error['code']}', fields: fields);
   }
+  return const ApiError('network');
 }

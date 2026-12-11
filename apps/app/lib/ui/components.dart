@@ -177,6 +177,8 @@ void showToast(BuildContext context, String message) {
 Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder}) {
   return showModalBottomSheet<T>(
     context: context,
+    // Above the whole shell: on phones the shell's bottom bar would otherwise cover the sheet.
+    useRootNavigator: true,
     isScrollControlled: true,
     builder: (context) => SafeArea(
       child: Padding(

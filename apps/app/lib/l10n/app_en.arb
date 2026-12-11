@@ -410,5 +410,292 @@
         "type": "String"
       }
     }
+  },
+  "addCustomer": "Add customer",
+  "@addCustomer": {
+    "description": "Button"
+  },
+  "editCustomer": "Edit customer",
+  "@editCustomer": {
+    "description": "Form title"
+  },
+  "searchCustomers": "Search by name or number",
+  "@searchCustomers": {
+    "description": "Search box on Customers"
+  },
+  "noCustomersTitle": "No customers yet",
+  "@noCustomersTitle": {
+    "description": "Empty Customers list"
+  },
+  "noCustomersBody": "Add the people you bill often, so bills fill in faster.",
+  "@noCustomersBody": {
+    "description": "Empty Customers list"
+  },
+  "customerName": "Customer name",
+  "@customerName": {
+    "description": "Field"
+  },
+  "whatsappOptional": "WhatsApp number (optional)",
+  "@whatsappOptional": {
+    "description": "Field"
+  },
+  "gstinOptional": "GSTIN (optional)",
+  "@gstinOptional": {
+    "description": "Field"
+  },
+  "addressOptional": "Address (optional)",
+  "@addressOptional": {
+    "description": "Section heading"
+  },
+  "customerLanguageLabel": "Language for this customer's bills and messages",
+  "@customerLanguageLabel": {
+    "description": "Field"
+  },
+  "errAddressIncomplete": "Fill in address, city and PIN code, or leave them all empty",
+  "@errAddressIncomplete": {
+    "description": "Validation"
+  },
+  "addItem": "Add item",
+  "@addItem": {
+    "description": "Button"
+  },
+  "editItem": "Edit item",
+  "@editItem": {
+    "description": "Form title"
+  },
+  "searchItems": "Search items",
+  "@searchItems": {
+    "description": "Search box on Items"
+  },
+  "noItemsTitle": "No items yet",
+  "@noItemsTitle": {
+    "description": "Empty Items list"
+  },
+  "noItemsBody": "Add what you sell, with its price and GST rate.",
+  "@noItemsBody": {
+    "description": "Empty Items list"
+  },
+  "itemName": "Item name",
+  "@itemName": {
+    "description": "Field"
+  },
+  "itemAliases": "Other names (optional)",
+  "@itemAliases": {
+    "description": "Field"
+  },
+  "itemAliasesHelp": "Separate with commas, in any language: chawal, चावल",
+  "@itemAliasesHelp": {
+    "description": "Help under Other names"
+  },
+  "hsnSacOptional": "HSN/SAC code (optional)",
+  "@hsnSacOptional": {
+    "description": "Field"
+  },
+  "errHsnSac": "HSN/SAC is 4, 6 or 8 digits",
+  "@errHsnSac": {
+    "description": "Validation"
+  },
+  "unitLabel": "Unit",
+  "@unitLabel": {
+    "description": "Field"
+  },
+  "priceLabel": "Price (₹)",
+  "@priceLabel": {
+    "description": "Field"
+  },
+  "rateIncludesTax": "Price includes GST",
+  "@rateIncludesTax": {
+    "description": "Switch"
+  },
+  "rateIncludesTaxHelp": "Keep on for MRP-style prices; the bill works out the tax inside the price.",
+  "@rateIncludesTaxHelp": {
+    "description": "Help under the switch"
+  },
+  "gstRateLabel": "GST rate",
+  "@gstRateLabel": {
+    "description": "Field"
+  },
+  "gstRateOther": "Other",
+  "@gstRateOther": {
+    "description": "Chip for a rate not in the list"
+  },
+  "gstRatePercent": "GST rate (%)",
+  "@gstRatePercent": {
+    "description": "Field for another rate"
+  },
+  "errGstRate": "Enter a rate from 0 to 100",
+  "@errGstRate": {
+    "description": "Validation"
+  },
+  "errAmount": "Enter an amount like 60 or 60.50",
+  "@errAmount": {
+    "description": "Validation"
+  },
+  "errQuantity": "Enter a number with up to 3 decimals",
+  "@errQuantity": {
+    "description": "Validation"
+  },
+  "trackStock": "Track stock",
+  "@trackStock": {
+    "description": "Switch"
+  },
+  "openingStock": "Opening stock",
+  "@openingStock": {
+    "description": "Field"
+  },
+  "stockNow": "Stock now: {qty}",
+  "@stockNow": {
+    "description": "Shown on the edit form",
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      }
+    }
+  },
+  "stockChangeLater": "Stock will change through stock adjustments, coming soon.",
+  "@stockChangeLater": {
+    "description": "Help on the edit form"
+  },
+  "lowStockAt": "Warn when stock falls to (optional)",
+  "@lowStockAt": {
+    "description": "Field"
+  },
+  "lowStock": "Low stock",
+  "@lowStock": {
+    "description": "Badge"
+  },
+  "inStock": "{qty} in stock",
+  "@inStock": {
+    "description": "Item list line",
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      }
+    }
+  },
+  "pricePerUnit": "{price} / {unit}",
+  "@pricePerUnit": {
+    "description": "Item list line, e.g. ₹60.00 / kg",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "showArchived": "Show archived",
+  "@showArchived": {
+    "description": "Filter chip"
+  },
+  "archivedBadge": "Archived",
+  "@archivedBadge": {
+    "description": "Badge"
+  },
+  "archive": "Archive",
+  "@archive": {
+    "description": "Button"
+  },
+  "unarchive": "Restore",
+  "@unarchive": {
+    "description": "Button"
+  },
+  "archiveHelp": "Archived records leave your lists but stay on old bills.",
+  "@archiveHelp": {
+    "description": "Help next to Archive"
+  },
+  "noMatches": "Nothing matches “{query}”",
+  "@noMatches": {
+    "description": "Search found nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Button"
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button"
+  },
+  "saved": "Saved",
+  "@saved": {
+    "description": "Toast"
+  },
+  "saveFailed": "Couldn't save. Check your connection and try again.",
+  "@saveFailed": {
+    "description": "Toast"
+  },
+  "loadFailed": "Couldn't load the list.",
+  "@loadFailed": {
+    "description": "List could not load"
+  },
+  "loadMore": "Show more",
+  "@loadMore": {
+    "description": "Button under a long list"
+  },
+  "unitPcs": "pcs",
+  "@unitPcs": {
+    "description": "Unit PCS"
+  },
+  "unitKgs": "kg",
+  "@unitKgs": {
+    "description": "Unit KGS"
+  },
+  "unitGms": "g",
+  "@unitGms": {
+    "description": "Unit GMS"
+  },
+  "unitQtl": "quintal",
+  "@unitQtl": {
+    "description": "Unit QTL"
+  },
+  "unitLtr": "litre",
+  "@unitLtr": {
+    "description": "Unit LTR"
+  },
+  "unitMlt": "ml",
+  "@unitMlt": {
+    "description": "Unit MLT"
+  },
+  "unitMtr": "metre",
+  "@unitMtr": {
+    "description": "Unit MTR"
+  },
+  "unitBox": "box",
+  "@unitBox": {
+    "description": "Unit BOX"
+  },
+  "unitPac": "pack",
+  "@unitPac": {
+    "description": "Unit PAC"
+  },
+  "unitDoz": "dozen",
+  "@unitDoz": {
+    "description": "Unit DOZ"
+  },
+  "unitBag": "bag",
+  "@unitBag": {
+    "description": "Unit BAG"
+  },
+  "unitBtl": "bottle",
+  "@unitBtl": {
+    "description": "Unit BTL"
+  },
+  "unitSet": "set",
+  "@unitSet": {
+    "description": "Unit SET"
+  },
+  "unitPrs": "pair",
+  "@unitPrs": {
+    "description": "Unit PRS"
+  },
+  "unitOth": "other / service",
+  "@unitOth": {
+    "description": "Unit OTH (services and anything else)"
   }
 }

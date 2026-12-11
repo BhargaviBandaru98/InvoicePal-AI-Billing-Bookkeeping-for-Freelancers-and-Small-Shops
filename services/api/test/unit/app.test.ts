@@ -2,7 +2,7 @@ import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp, type ReadinessCheck } from '../../src/http/app.js';
-import { fakeAccounts } from '../fakes.js';
+import { fakeAccounts, memoryMasters } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const up: ReadinessCheck = { name: 'mongo', check: async () => {} };
@@ -15,7 +15,7 @@ const down: ReadinessCheck = {
 
 describe('GET /v1/health', () => {
   it('answers ok with the version', async () => {
-    const res = await request(createApp({ accounts: fakeAccounts(), logger, version: '1.2.3', checks: [] })).get('/v1/health');
+    const res = await request(createApp({ accounts: fakeAccounts(), masters: memoryMasters(), logger, version: '1.2.3', checks: [] })).get('/v1/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ok', version: '1.2.3' });
   });
@@ -23,20 +23,20 @@ describe('GET /v1/health', () => {
 
 describe('GET /v1/ready', () => {
   it('is ready when every check passes', async () => {
-    const res = await request(createApp({ accounts: fakeAccounts(), logger, version: 'test', checks: [up] })).get('/v1/ready');
+    const res = await request(createApp({ accounts: fakeAccounts(), masters: memoryMasters(), logger, version: 'test', checks: [up] })).get('/v1/ready');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: 'ready', checks: { mongo: 'up' } });
   });
 
   it('returns 503 and names the failing dependency', async () => {
-    const res = await request(createApp({ accounts: fakeAccounts(), logger, version: 'test', checks: [up, down] })).get('/v1/ready');
+    const res = await request(createApp({ accounts: fakeAccounts(), masters: memoryMasters(), logger, version: 'test', checks: [up, down] })).get('/v1/ready');
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ status: 'not_ready', checks: { mongo: 'up', redis: 'down' } });
   });
 });
 
 describe('request IDs and errors', () => {
-  const app = createApp({ accounts: fakeAccounts(), logger, version: 'test', checks: [] });
+  const app = createApp({ accounts: fakeAccounts(), masters: memoryMasters(), logger, version: 'test', checks: [] });
 
   it('echoes a valid incoming request ID', async () => {
     const res = await request(app).get('/v1/health').set('x-request-id', 'abc-123');

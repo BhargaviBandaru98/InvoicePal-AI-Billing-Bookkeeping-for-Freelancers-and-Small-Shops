@@ -2,7 +2,39 @@
 
 _Last updated: 2026-12-11_
 
-## Current phase: Phase 1 — design system, public site, sign-in (in progress)
+## Current phase: Phase 2 — masters (in progress)
+
+### Done in Phase 2 (branch `phase-2/customer-item-masters`, FR-3.1 to FR-3.3)
+- Decision D12: UQC units, whole-number paise / thousandths / hundredths of a percent, GST rate per
+  item, "price includes GST", opening stock only, customer required fields, archive, `PUT` for edits.
+- Contract: `GET`/`POST /customers`, `GET`/`PUT /customers/{id}`, the same for `/items`; search `q`,
+  `includeArchived`, `limit` (1-200), `offset`; `404 not_found`.
+- API: `customers` and `items` data layer (every query by `businessId`, case-insensitive sort and
+  search, regex text escaped, stock never changed by a save), zod validation (GSTIN must match state,
+  aliases trimmed and de-duplicated), routes need sign-in and a business. WhatsApp numbers redacted in
+  logs. CORS now allows `PUT` (a test checks every method in the contract).
+- App: Customers and Items screens (search, show archived, paging, empty states), add/edit forms in a
+  sheet with checks on the device, archive and restore. Money, quantity and rate parsing in
+  `lib/domain/numbers.dart` (no floats). Sheets now open above the phone bottom bar.
+- Tests: API 61 unit tests plus integration tests of both stores (CI); Flutter 37 tests (forms, the
+  numbers sent, archive, clearing a field sends null, search, 360 px Telugu, JSON the client sends).
+- Run end to end on 2026-12-11 against Atlas with the Auth emulator: customer added, edited (WhatsApp
+  cleared, language changed) and read back from Atlas; item with names in three scripts, ₹60.50/kg,
+  5%, 2.5 kg opening stock saved as 6050 / 500 / 2500; Telugu search found it; low-stock tag shown.
+  Screens checked at 360 px (Telugu, light), 768 px (Hindi, dark, with errors), 1280 px (English, dark).
+
+### Next in Phase 2
+- Next branch: manual invoice (GST maths in `src/domain`, numbering per financial year, draft, issue,
+  cancel), stacked on this one.
+- Requirements doc updated for D12 (FR-3.1, FR-3.2, `PUT` in the API table, data model, decision row).
+
+### Known issues (Phase 2)
+- `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.
+- CA to confirm the UQC for services and the 0.25% and 3% rates.
+- New Hindi and Telugu strings need the native-speaker review.
+- Integration tests for the masters run only in CI (no Docker here).
+
+## Phase 1 — design system, public site, sign-in (done; PRs open)
 
 ### Done in Phase 1 (branch `phase-1/app-shell`)
 - Flutter app `apps/app`: design tokens, light and dark themes, fonts (google_fonts, weight-matched

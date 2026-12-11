@@ -82,3 +82,126 @@ class FakeAccountApi implements AccountApi {
         return sessionFor();
       });
 }
+
+/// Customers and items without a server, kept in memory like the API (search, archived, sorted).
+class FakeMasterApi implements MasterApi {
+  final customers = <Customer>[];
+  final items = <Item>[];
+  CustomerCreate? lastCustomerCreate;
+  CustomerUpdate? lastCustomerUpdate;
+  ItemCreate? lastItemCreate;
+  ItemUpdate? lastItemUpdate;
+  ApiError? failWith;
+  int _next = 1;
+
+  String _id() => (_next++).toRadixString(16).padLeft(24, '0');
+
+  Future<T> _answer<T>(T Function() value) async {
+    final error = failWith;
+    if (error != null) {
+      failWith = null;
+      throw error;
+    }
+    return value();
+  }
+
+  List<T> _list<T>(List<T> rows, String Function(T) name, bool Function(T) archived, String? query,
+      bool includeArchived, bool Function(T, String) matches) {
+    final found = rows
+        .where((r) => includeArchived || !archived(r))
+        .where((r) => query == null || matches(r, query.toLowerCase()))
+        .toList()
+      ..sort((a, b) => name(a).toLowerCase().compareTo(name(b).toLowerCase()));
+    return found;
+  }
+
+  @override
+  Future<CustomerPage> listCustomers({String? query, bool includeArchived = false, int offset = 0}) => _answer(() {
+        final rows = _list(customers, (c) => c.name, (c) => c.archived, query, includeArchived,
+            (c, q) => c.name.toLowerCase().contains(q) || (c.whatsapp ?? '').contains(q));
+        return CustomerPage((b) => b
+          ..data.replace(rows)
+          ..nextOffset = null);
+      });
+
+  @override
+  Future<Customer> createCustomer(CustomerCreate c) => _answer(() {
+        lastCustomerCreate = c;
+        final customer = Customer((b) => b
+          ..id = _id()
+          ..name = c.name
+          ..whatsapp = c.whatsapp
+          ..gstin = c.gstin
+          ..stateCode = c.stateCode
+          ..address = c.address?.toBuilder()
+          ..language = c.language ?? Language.te
+          ..archived = false);
+        customers.add(customer);
+        return customer;
+      });
+
+  @override
+  Future<Customer> saveCustomer(String id, CustomerUpdate c) => _answer(() {
+        lastCustomerUpdate = c;
+        final index = customers.indexWhere((x) => x.id == id);
+        final customer = Customer((b) => b
+          ..id = id
+          ..name = c.name
+          ..whatsapp = c.whatsapp
+          ..gstin = c.gstin
+          ..stateCode = c.stateCode
+          ..address = c.address?.toBuilder()
+          ..language = c.language
+          ..archived = c.archived);
+        customers[index] = customer;
+        return customer;
+      });
+
+  @override
+  Future<ItemPage> listItems({String? query, bool includeArchived = false, int offset = 0}) => _answer(() {
+        final rows = _list(items, (i) => i.name, (i) => i.archived, query, includeArchived,
+            (i, q) => [i.name, ...i.aliases].any((n) => n.toLowerCase().contains(q)));
+        return ItemPage((b) => b
+          ..data.replace(rows)
+          ..nextOffset = null);
+      });
+
+  @override
+  Future<Item> createItem(ItemCreate i) => _answer(() {
+        lastItemCreate = i;
+        final item = Item((b) => b
+          ..id = _id()
+          ..name = i.name
+          ..aliases.replace(i.aliases ?? const <String>[])
+          ..hsnSac = i.hsnSac
+          ..unit = i.unit
+          ..ratePaise = i.ratePaise
+          ..rateIncludesTax = i.rateIncludesTax
+          ..gstRate = i.gstRate
+          ..trackStock = i.trackStock ?? false
+          ..stockQty = i.stockQty ?? 0
+          ..lowStockAt = i.lowStockAt
+          ..archived = false);
+        items.add(item);
+        return item;
+      });
+
+  @override
+  Future<Item> saveItem(String id, ItemUpdate i) => _answer(() {
+        lastItemUpdate = i;
+        final index = items.indexWhere((x) => x.id == id);
+        final item = items[index].rebuild((b) => b
+          ..name = i.name
+          ..aliases.replace(i.aliases)
+          ..hsnSac = i.hsnSac
+          ..unit = i.unit
+          ..ratePaise = i.ratePaise
+          ..rateIncludesTax = i.rateIncludesTax
+          ..gstRate = i.gstRate
+          ..trackStock = i.trackStock
+          ..lowStockAt = i.lowStockAt
+          ..archived = i.archived);
+        items[index] = item;
+        return item;
+      });
+}
