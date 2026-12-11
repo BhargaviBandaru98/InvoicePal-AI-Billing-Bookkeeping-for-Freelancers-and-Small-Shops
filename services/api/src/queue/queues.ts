@@ -7,6 +7,8 @@ export const QUEUE = {
   system: 'system',
   /** Invoice PDFs (D14). */
   pdf: 'pdf',
+  /** Reading captures with the agents (D18). */
+  capture: 'capture',
 } as const;
 
 export type SystemJob = { name: 'ping'; data: { sentAt: string } };
@@ -65,6 +67,38 @@ export function createPdfQueue(base: QueueBase): PdfQueue & { close(): Promise<v
       const previous = await queue.getJob(jobId);
       if (previous && (await previous.isFailed())) await previous.remove();
       await queue.add('invoice', { businessId, invoiceId, language }, { jobId });
+    },
+    close: () => queue.close(),
+  };
+}
+
+export type CaptureJobData = { businessId: string; captureId: string };
+
+/** Attempts of one capture job; the last failed one marks the capture failed (D18). */
+export const CAPTURE_JOB_ATTEMPTS = 3;
+
+/** What the API needs from the capture queue; tests pass a fake. */
+export interface CaptureQueue {
+  /** Asks the worker to read the capture; one already waiting or running is not added twice. */
+  request(job: CaptureJobData): Promise<void>;
+}
+
+export function createCaptureQueue(base: QueueBase): CaptureQueue & { close(): Promise<void> } {
+  const queue = new Queue<CaptureJobData, unknown, 'process'>(QUEUE.capture, {
+    ...base,
+    defaultJobOptions: {
+      attempts: CAPTURE_JOB_ATTEMPTS,
+      backoff: { type: 'exponential', delay: 2_000 },
+      removeOnComplete: { count: 1_000 },
+      removeOnFail: { count: 1_000 },
+    },
+  });
+  return {
+    async request({ businessId, captureId }) {
+      // The capture's ID is the job ID, so one capture never runs twice at once (D18).
+      const previous = await queue.getJob(captureId);
+      if (previous && (await previous.isFailed())) await previous.remove();
+      await queue.add('process', { businessId, captureId }, { jobId: captureId });
     },
     close: () => queue.close(),
   };

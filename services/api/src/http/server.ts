@@ -1,6 +1,7 @@
 import { createFirebaseVerifier } from '../auth/verifier.js';
 import { loadEnv, publicBaseUrl, s3Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
+import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoLedgerStore } from '../data/ledger.js';
 import { createMongoMasterStore } from '../data/masters.js';
@@ -9,7 +10,7 @@ import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
-import { createPdfQueue, queueBase } from '../queue/queues.js';
+import { createCaptureQueue, createPdfQueue, queueBase } from '../queue/queues.js';
 import { createRedis } from '../queue/redis.js';
 import { createApp } from './app.js';
 import { createRedisRateLimiter } from './rate-limit.js';
@@ -22,7 +23,9 @@ try {
   await connectMongo(env.MONGODB_URI);
   const redis = createRedis(env.REDIS_URL);
   await redis.connect();
-  const pdfQueue = createPdfQueue(queueBase(env.REDIS_URL, env.QUEUE_PREFIX));
+  const base = queueBase(env.REDIS_URL, env.QUEUE_PREFIX);
+  const pdfQueue = createPdfQueue(base);
+  const captureQueue = createCaptureQueue(base);
 
   const app = createApp({
     logger,
@@ -41,6 +44,8 @@ try {
     ledger: createMongoLedgerStore(),
     pdfQueue,
     files: createFileStore(s3Config(env), env.FILES_DIR),
+    captures: createMongoCaptureStore(),
+    captureQueue,
     publicBaseUrl: publicBaseUrl(env),
     corsOrigins: env.CORS_ORIGINS,
     ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),
@@ -53,6 +58,7 @@ try {
   onShutdown(logger, async () => {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     await pdfQueue.close();
+    await captureQueue.close();
     await redis.quit();
     await disconnectMongo();
     await Sentry.flush(2_000);

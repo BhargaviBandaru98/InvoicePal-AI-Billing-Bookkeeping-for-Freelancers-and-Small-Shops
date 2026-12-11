@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../logger.js';
+import type { CaptureStore } from '../data/captures.js';
 import type { InvoiceStore } from '../data/invoices.js';
 import type { LedgerStore } from '../data/ledger.js';
 import type { FileStore } from '../files/store.js';
-import type { PdfQueue } from '../queue/queues.js';
+import type { CaptureQueue, PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
+import { captureRoutes } from './captures.js';
 import { sendError } from './errors.js';
 import { invoiceRoutes } from './invoices.js';
 import { masterRoutes } from './masters.js';
@@ -31,6 +33,9 @@ export type AppDeps = {
   /** Invoice PDFs: the queue that makes them and where they are kept (D14). */
   pdfQueue: PdfQueue;
   files: FileStore;
+  /** Captures and the queue the agents read them from (F1, D18). */
+  captures: CaptureStore;
+  captureQueue: CaptureQueue;
   /** Address customer links start with, without a trailing slash. */
   publicBaseUrl: string;
   /** The clock; tests pin it to a date. */
@@ -156,6 +161,8 @@ export function createApp(deps: AppDeps): Express {
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );
+
+  v1.use(captureRoutes({ ...deps.accounts, captures: deps.captures, captureQueue: deps.captureQueue }));
 
   app.use('/v1', v1);
   app.use(

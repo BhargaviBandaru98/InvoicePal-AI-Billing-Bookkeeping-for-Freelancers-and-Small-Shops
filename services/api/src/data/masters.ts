@@ -36,6 +36,11 @@ export type ItemRecord = ItemSave & { id: string; stockQty: number };
 
 export type ListQuery = { q?: string | undefined; includeArchived: boolean; limit: number; offset: number };
 export type Page<T> = { data: T[]; nextOffset: number | null };
+/** What the parser matches spoken names against (D17): every customer and item not archived. */
+export type MatchNames = {
+  customers: { id: string; name: string }[];
+  items: { id: string; name: string; aliases: string[]; unit: Unit; ratePaise: number }[];
+};
 
 /**
  * Customers and items. Every method takes the business ID first and every query filters by it,
@@ -51,6 +56,7 @@ export interface MasterStore {
   createItem(businessId: string, fields: ItemCreateFields): Promise<ItemRecord>;
   /** Saves everything except the stock quantity, which only stock adjustments change (D6). */
   saveItem(businessId: string, id: string, fields: ItemSave): Promise<ItemRecord | null>;
+  namesForMatching(businessId: string): Promise<MatchNames>;
 }
 
 type CustomerDoc = CustomerSave & {
@@ -235,6 +241,24 @@ export function createMongoMasterStore(): MasterStore {
         runValidators: true,
       });
       return doc ? toItem(doc) : null;
+    },
+
+    async namesForMatching(businessId) {
+      const filter = { businessId: new Types.ObjectId(businessId), archived: false };
+      const [customers, items] = await Promise.all([
+        Customers.find(filter, { name: 1 }).lean(),
+        Items.find(filter, { name: 1, aliases: 1, unit: 1, ratePaise: 1 }).lean(),
+      ]);
+      return {
+        customers: customers.map((c) => ({ id: c._id.toString(), name: c.name })),
+        items: items.map((i) => ({
+          id: i._id.toString(),
+          name: i.name,
+          aliases: [...i.aliases],
+          unit: i.unit,
+          ratePaise: i.ratePaise,
+        })),
+      };
     },
   };
 }
