@@ -139,11 +139,13 @@ _Last updated: 2026-12-11_
 - Docs: D14 (storage, with what it was and why it changed), D8 (files on B2; Oracle sign-up needs a card,
   open), D16, privacy page in three languages ("files in Backblaze B2 in the European Union", dated
   11 December 2026), requirements doc.
-- Not run yet against B2: waits for the owner's bucket and key.
+- Run against B2 on 2026-12-11: the owner made the account (no card), a private bucket in EU Central with
+  default encryption and an application key for that bucket only. A file written and read back matched; a
+  missing file read as none. The dev API and worker on B2: bill `INV/2026-27/0002` shared in Telugu, the
+  worker made the PDF (47 KB) and stored it in B2 (nothing new in the local folder), and the customer link
+  served it. PDFs made earlier in the local folder are made again into B2 the first time they are opened.
 
 ### Next in Phase 2
-- Backblaze B2: the owner creates the account, a private bucket in EU Central and an application key for it,
-  and adds the five `S3_` lines to `.env`; then one PDF run against B2.
 - CA review of sample invoices (tax invoice, bill of supply, other state, discount, round-off, cancelled,
   part paid) together with the CA points under Known issues.
 - Merge PRs #1 to #6 in order (the owner merges).
@@ -156,7 +158,6 @@ _Last updated: 2026-12-11_
 - CA to confirm the D13 rounding, discount before tax, walk-in bills without a name, and D7.
 - CA to confirm the field checklist in `docs/gst-invoice-fields.md` (billing address as delivery address,
   the computer-generated line, composition wording, HSN digits).
-- PDFs are kept in the local folder until B2 is set up; the S3 code path has not run yet.
 - The Docker image's Chromium is only built in CI, not run (no Docker here).
 - Files on B2 are in the EU, not India (D14 notes this against D8). B2's free tier allows 2,500 file
   downloads a day; a public launch needs a paid plan. The new Hindi and Telugu privacy lines need review too.
