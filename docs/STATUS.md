@@ -2,7 +2,42 @@
 
 _Last updated: 2026-12-11_
 
-## Current phase: Phase 2 — masters and manual invoice (in progress)
+## Current phase: Phase 3 — AI capture (in progress)
+
+### Done in Phase 3 (branch `phase-3/bill-parser`, FR-1.2, FR-1.3, D17)
+- `services/api/src/agents/extraction.ts`: the `Extraction` schema from the requirements (section 7), checked by
+  zod; `LOW_CONFIDENCE` 0.75 for highlighted fields (FR-1.4).
+- `services/api/src/agents/script.ts`: Devanagari and Telugu digits to 0-9, a small transliteration of both
+  scripts to Latin letters, and a folded key so one name in three scripts or spellings compares equal
+  (चावल, chawal, chaawal → `caval`). No library.
+- `services/api/src/agents/ledger/match.ts`: customer and item matching, exact → alias → spelling across
+  scripts (edit distance on the folded key), one word of a longer name highlighted; two near-equal matches
+  are highlighted, not guessed.
+- `services/api/src/agents/extractor/`: our own bill parser (D17) for typed text or a transcript in English,
+  Hindi and Telugu, in their scripts or in Latin letters: number words, units (to D12 codes), prices,
+  "per"/"each", the customer ("for Ravi", "Ravi ko", "रवि को", "రవికి"), the stated total. Quantity and rate
+  come in the item's own unit. Says `sure` only when everything was read and matched; otherwise lists why.
+- Pure code; not yet called by any route or job (the capture runtime is the next branch).
+- Tests: `test/unit/match.test.ts`, `test/unit/parser.test.ts` (25 tests). Checks: lint, typecheck, API 205
+  tests and site 12 tests pass; e2e tests only listed, not run (nothing they cover changed).
+
+### Next in Phase 3 (one branch each, in this order)
+1. Capture runtime: contract first (`POST /captures`, `GET /captures/:id`), captures data layer, agent
+   definition and runner with `agentRuns`, resume after a crash, timeouts and retries, daily limit 20, AI
+   feature switch; typed text goes through the parser first.
+2. AI router with Groq first and masking (D3); needs a free Groq API key in `.env`.
+3. Signed uploads (`POST /uploads`) with CORS on the B2 bucket, and speech-to-text (D4).
+4. Ledger agent: draft invoice with GST from the extraction.
+5. App capture and review screens (FR-1.1 to FR-1.6).
+6. Agent runs page for the owner's staff view (D10).
+7. Eval set (`npm run eval:agents`) in CI; needs real sample bills and voice notes in three languages.
+
+### Known issues (Phase 3)
+- The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
+- The Hindi and Telugu number and unit words need the native-speaker review.
+- "Ravi 2 kg chawal" (a customer named without "ko"/"for") is not read by the parser; it goes to the AI.
+
+## Phase 2 — masters and manual invoice (done; PRs open)
 
 ### Done in Phase 2 (branch `phase-2/customer-item-masters`, FR-3.1 to FR-3.3)
 - Decision D12: UQC units, whole-number paise / thousandths / hundredths of a percent, GST rate per
@@ -148,7 +183,7 @@ _Last updated: 2026-12-11_
 ### Next in Phase 2
 - CA review of sample invoices (tax invoice, bill of supply, other state, discount, round-off, cancelled,
   part paid) together with the CA points under Known issues.
-- Merge PRs #1 to #6 in order (the owner merges).
+- Merge PRs #1 to #8 in order (the owner merges).
 
 ### Known issues (Phase 2)
 - `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.

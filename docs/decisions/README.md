@@ -21,3 +21,4 @@ changes only by editing both, with the new reason and the date.
 | [D14](D14-invoice-pdf-share.md) | Invoice PDF, customer page and WhatsApp share | Decided 2026-12-11; storage changed to Backblaze B2 the same day; CA to confirm the field checklist |
 | [D15](D15-payments-ledger.md) | Payments and the udhaar ledger | Decided 2026-12-11 |
 | [D16](D16-end-to-end-tests.md) | End-to-end browser tests | Decided 2026-12-11 |
+| [D17](D17-bill-parser-matching.md) | Our own bill parser and name matching | Decided 2026-12-11 |
