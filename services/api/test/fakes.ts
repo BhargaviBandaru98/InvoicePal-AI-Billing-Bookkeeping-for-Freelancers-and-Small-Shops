@@ -1,30 +1,18 @@
 // In-memory stand-ins for Firebase and MongoDB, for fast unit tests of the HTTP layer.
-import type { Identity, TokenVerifier } from "../src/auth/verifier.js";
-import type {
-  AccountStore,
-  BusinessFields,
-  BusinessRecord,
-  SetupInput,
-  UserRecord,
-} from "../src/data/accounts.js";
-import type { InvoiceRecord, InvoiceStore } from "../src/data/invoices.js";
-import type {
-  CustomerRecord,
-  ItemRecord,
-  ListQuery,
-  MasterStore,
-  Page,
-} from "../src/data/masters.js";
-import { invoiceNumber } from "../src/domain/invoice.js";
-import type { AccountDeps } from "../src/http/accounts.js";
-import type { RateLimiter } from "../src/http/rate-limit.js";
-import { gstinCheckChar } from "../src/domain/gst.js";
+import type { Identity, TokenVerifier } from '../src/auth/verifier.js';
+import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
+import type { InvoiceRecord, InvoiceStore } from '../src/data/invoices.js';
+import type { CustomerRecord, ItemRecord, ListQuery, MasterStore, Page } from '../src/data/masters.js';
+import { invoiceNumber } from '../src/domain/invoice.js';
+import type { AccountDeps } from '../src/http/accounts.js';
+import type { RateLimiter } from '../src/http/rate-limit.js';
+import { gstinCheckChar } from '../src/domain/gst.js';
 
 /** Accepts tokens of the form "valid:<uid>"; anything else is rejected like a forged token. */
 export const fakeVerifier: TokenVerifier = {
   async verify(token): Promise<Identity> {
-    if (!token.startsWith("valid:")) throw new Error("invalid signature");
-    const uid = token.slice("valid:".length);
+    if (!token.startsWith('valid:')) throw new Error('invalid signature');
+    const uid = token.slice('valid:'.length);
     return { uid, name: `Owner ${uid}`, email: `${uid}@example.com` };
   },
 };
@@ -43,7 +31,7 @@ export function memoryStore(): AccountStore {
         name: identity.name,
         email: identity.email,
         phone: null,
-        appLanguage: "en" as const,
+        appLanguage: 'en' as const,
         termsAcceptedAt: null,
       };
       users.set(user.id, user);
@@ -58,11 +46,11 @@ export function memoryStore(): AccountStore {
       const business = { ...fields, id: `b${next++}` };
       businesses.set(ownerId, business);
       const user = users.get(ownerId);
-      if (!user) throw new Error("owner not found");
+      if (!user) throw new Error('owner not found');
       Object.assign(user, {
         phone: ownerPhone,
         appLanguage,
-        termsAcceptedAt: new Date("2026-12-10T00:00:00Z"),
+        termsAcceptedAt: new Date('2026-12-10T00:00:00Z'),
       });
       return { user, business };
     },
@@ -78,9 +66,7 @@ export function memoryStore(): AccountStore {
 
 export const noRateLimit: RateLimiter = async () => 0;
 
-export const fakeAccounts = (
-  overrides: Partial<AccountDeps> = {},
-): AccountDeps => ({
+export const fakeAccounts = (overrides: Partial<AccountDeps> = {}): AccountDeps => ({
   verifier: fakeVerifier,
   store: memoryStore(),
   rateLimit: noRateLimit,
@@ -94,65 +80,45 @@ export const testGstin = (state: string) => {
 };
 
 export const validSetup = () => ({
-  name: "Lakshmi Kirana",
-  address: { line1: "12-3 Main Road", city: "Hyderabad", pincode: "500001" },
-  stateCode: "36",
-  gstType: "regular",
-  gstin: testGstin("36"),
-  invoicePrefix: "INV",
-  language: "te",
+  name: 'Lakshmi Kirana',
+  address: { line1: '12-3 Main Road', city: 'Hyderabad', pincode: '500001' },
+  stateCode: '36',
+  gstType: 'regular',
+  gstin: testGstin('36'),
+  invoicePrefix: 'INV',
+  language: 'te',
   reminderDefaults: { enabled: true },
-  ownerPhone: "9876543210",
-  appLanguage: "te",
+  ownerPhone: '9876543210',
+  appLanguage: 'te',
   acceptTerms: true,
 });
 
 /** In-memory customers and items, kept per business like the real store. */
 /** Stock can be changed by the invoice fake, as Issue and Cancel do in MongoDB. */
 export type MemoryMasters = MasterStore & {
-  changeStock(
-    businessId: string,
-    itemId: string,
-    delta: number,
-    onlyTracked: boolean,
-  ): boolean;
+  changeStock(businessId: string, itemId: string, delta: number, onlyTracked: boolean): boolean;
 };
 
 export function memoryMasters(): MemoryMasters {
   const customers: (CustomerRecord & { businessId: string })[] = [];
   const items: (ItemRecord & { businessId: string })[] = [];
   let next = 1;
-  const newId = () => (next++).toString(16).padStart(24, "0");
-  const strip = <T extends { businessId: string }>({
-    businessId,
-    ...rest
-  }: T) => rest;
-  const list = <
-    T extends { businessId: string; name: string; archived: boolean },
-  >(
+  const newId = () => (next++).toString(16).padStart(24, '0');
+  const strip = <T extends { businessId: string }>({ businessId, ...rest }: T) => rest;
+  const list = <T extends { businessId: string; name: string; archived: boolean }>(
     rows: T[],
     businessId: string,
     query: ListQuery,
     matches: (row: T, q: string) => boolean,
-  ): Page<Omit<T, "businessId">> => {
+  ): Page<Omit<T, 'businessId'>> => {
     const found = rows
-      .filter(
-        (r) =>
-          r.businessId === businessId && (query.includeArchived || !r.archived),
-      )
+      .filter((r) => r.businessId === businessId && (query.includeArchived || !r.archived))
       .filter((r) => !query.q || matches(r, query.q.toLowerCase()))
-      .sort((a, b) =>
-        a.name.localeCompare(b.name, "en", { sensitivity: "base" }),
-      );
-    const data = found
-      .slice(query.offset, query.offset + query.limit)
-      .map(strip);
+      .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+    const data = found.slice(query.offset, query.offset + query.limit).map(strip);
     return {
       data,
-      nextOffset:
-        found.length > query.offset + query.limit
-          ? query.offset + query.limit
-          : null,
+      nextOffset: found.length > query.offset + query.limit ? query.offset + query.limit : null,
     };
   };
   return {
@@ -161,15 +127,11 @@ export function memoryMasters(): MemoryMasters {
         customers,
         businessId,
         query,
-        (c, q) =>
-          c.name.toLowerCase().includes(q) ||
-          (/^[0-9]+$/.test(q) && (c.whatsapp ?? "").includes(q)),
+        (c, q) => c.name.toLowerCase().includes(q) || (/^[0-9]+$/.test(q) && (c.whatsapp ?? '').includes(q)),
       );
     },
     async getCustomer(businessId, id) {
-      const found = customers.find(
-        (c) => c.businessId === businessId && c.id === id,
-      );
+      const found = customers.find((c) => c.businessId === businessId && c.id === id);
       return found ? strip(found) : null;
     },
     async createCustomer(businessId, fields) {
@@ -178,22 +140,16 @@ export function memoryMasters(): MemoryMasters {
       return customer;
     },
     async saveCustomer(businessId, id, fields) {
-      const found = customers.find(
-        (c) => c.businessId === businessId && c.id === id,
-      );
+      const found = customers.find((c) => c.businessId === businessId && c.id === id);
       if (!found) return null;
       Object.assign(found, fields);
       return strip(found);
     },
     async listItems(businessId, query) {
-      return list(items, businessId, query, (i, q) =>
-        [i.name, ...i.aliases].some((n) => n.toLowerCase().includes(q)),
-      );
+      return list(items, businessId, query, (i, q) => [i.name, ...i.aliases].some((n) => n.toLowerCase().includes(q)));
     },
     async getItem(businessId, id) {
-      const found = items.find(
-        (i) => i.businessId === businessId && i.id === id,
-      );
+      const found = items.find((i) => i.businessId === businessId && i.id === id);
       return found ? strip(found) : null;
     },
     async createItem(businessId, fields) {
@@ -202,17 +158,13 @@ export function memoryMasters(): MemoryMasters {
       return item;
     },
     async saveItem(businessId, id, fields) {
-      const found = items.find(
-        (i) => i.businessId === businessId && i.id === id,
-      );
+      const found = items.find((i) => i.businessId === businessId && i.id === id);
       if (!found) return null;
       Object.assign(found, fields);
       return strip(found);
     },
     changeStock(businessId, itemId, delta, onlyTracked) {
-      const found = items.find(
-        (i) => i.businessId === businessId && i.id === itemId,
-      );
+      const found = items.find((i) => i.businessId === businessId && i.id === itemId);
       if (!found || (onlyTracked && !found.trackStock)) return false;
       found.stockQty += delta;
       return true;
@@ -221,9 +173,7 @@ export function memoryMasters(): MemoryMasters {
 }
 
 /** Invoices in memory, with the same rules as the MongoDB store: state checks, numbering, stock. */
-export function memoryInvoices(
-  masters?: MemoryMasters,
-): InvoiceStore & {
+export function memoryInvoices(masters?: MemoryMasters): InvoiceStore & {
   movements: { invoiceId: string; itemId: string; qtyChange: number }[];
 } {
   const rows: (InvoiceRecord & { businessId: string; key: string })[] = [];
@@ -233,43 +183,26 @@ export function memoryInvoices(
     invoiceId: string;
     itemId: string;
     qtyChange: number;
-    reason: "sale" | "cancel";
+    reason: 'sale' | 'cancel';
   }[] = [];
   let next = 1;
-  const newId = () => `f${(next++).toString(16).padStart(23, "0")}`;
-  const strip = ({
-    businessId,
-    key,
-    ...rest
-  }: (typeof rows)[number]): InvoiceRecord => structuredClone(rest);
-  const find = (businessId: string, id: string) =>
-    rows.find((r) => r.businessId === businessId && r.id === id);
+  const newId = () => `f${(next++).toString(16).padStart(23, '0')}`;
+  const strip = ({ businessId, key, ...rest }: (typeof rows)[number]): InvoiceRecord => structuredClone(rest);
+  const find = (businessId: string, id: string) => rows.find((r) => r.businessId === businessId && r.id === id);
   return {
     movements,
     async list(businessId, query) {
       const q = query.q?.toLowerCase();
       const found = rows
+        .filter((r) => r.businessId === businessId && (!query.status || r.status === query.status))
         .filter(
-          (r) =>
-            r.businessId === businessId &&
-            (!query.status || r.status === query.status),
-        )
-        .filter(
-          (r) =>
-            !q ||
-            (r.number ?? "").toLowerCase().includes(q) ||
-            (r.customer?.name ?? "").toLowerCase().includes(q),
+          (r) => !q || (r.number ?? '').toLowerCase().includes(q) || (r.customer?.name ?? '').toLowerCase().includes(q),
         )
         .reverse();
-      const data = found
-        .slice(query.offset, query.offset + query.limit)
-        .map(strip);
+      const data = found.slice(query.offset, query.offset + query.limit).map(strip);
       return {
         data,
-        nextOffset:
-          found.length > query.offset + query.limit
-            ? query.offset + query.limit
-            : null,
+        nextOffset: found.length > query.offset + query.limit ? query.offset + query.limit : null,
       };
     },
     async get(businessId, id) {
@@ -277,16 +210,14 @@ export function memoryInvoices(
       return found ? strip(found) : null;
     },
     async createDraft(businessId, key, fields) {
-      const first = rows.find(
-        (r) => r.businessId === businessId && r.key === key,
-      );
+      const first = rows.find((r) => r.businessId === businessId && r.key === key);
       if (first) return { invoice: strip(first), created: false };
       const row = {
         ...structuredClone(fields),
         id: newId(),
         businessId,
         key,
-        status: "draft" as const,
+        status: 'draft' as const,
         number: null,
         financialYear: null,
         invoiceDate: null,
@@ -301,33 +232,30 @@ export function memoryInvoices(
     },
     async saveDraft(businessId, id, fields) {
       const found = find(businessId, id);
-      if (!found || found.status !== "draft") return null;
+      if (!found || found.status !== 'draft') return null;
       Object.assign(found, structuredClone(fields));
       return strip(found);
     },
     async issue(businessId, id, fields, now) {
       const found = find(businessId, id);
-      if (!found || found.status !== "draft") return null;
+      if (!found || found.status !== 'draft') return null;
       const counterKey = `${businessId}/${fields.financialYear}`;
       const seq = (counters.get(counterKey) ?? 0) + 1;
       counters.set(counterKey, seq);
       const { prefix, ...rest } = fields;
       Object.assign(found, structuredClone(rest), {
-        status: "issued",
+        status: 'issued',
         number: invoiceNumber(prefix, fields.financialYear, seq),
         issuedAt: now,
       });
       for (const line of found.lines) {
-        if (
-          line.itemId &&
-          masters?.changeStock(businessId, line.itemId, -line.qty, true)
-        ) {
+        if (line.itemId && masters?.changeStock(businessId, line.itemId, -line.qty, true)) {
           movements.push({
             businessId,
             invoiceId: id,
             itemId: line.itemId,
             qtyChange: -line.qty,
-            reason: "sale",
+            reason: 'sale',
           });
         }
       }
@@ -335,23 +263,20 @@ export function memoryInvoices(
     },
     async cancel(businessId, id, reason, now) {
       const found = find(businessId, id);
-      if (!found || found.status !== "issued") return null;
+      if (!found || found.status !== 'issued') return null;
       Object.assign(found, {
-        status: "cancelled",
+        status: 'cancelled',
         cancelledAt: now,
         cancelReason: reason,
       });
       for (const sale of movements.filter(
-        (m) =>
-          m.businessId === businessId &&
-          m.invoiceId === id &&
-          m.reason === "sale",
+        (m) => m.businessId === businessId && m.invoiceId === id && m.reason === 'sale',
       )) {
         masters?.changeStock(businessId, sale.itemId, -sale.qtyChange, false);
         movements.push({
           ...sale,
           qtyChange: -sale.qtyChange,
-          reason: "cancel",
+          reason: 'cancel',
         });
       }
       return strip(found);
