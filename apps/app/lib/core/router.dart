@@ -7,6 +7,8 @@ import '../features/common/coming_soon_screen.dart';
 import '../features/common/more_screen.dart';
 import '../features/common/not_found_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/masters/customers_screen.dart';
+import '../features/masters/items_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/setup_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -56,6 +58,8 @@ GoRouter createRouter({
 }) {
   Widget screenFor(Destination d) => switch (d.screenId) {
         'dashboard' => const DashboardScreen(),
+        'customers.list' => const CustomersScreen(),
+        'items.list' => const ItemsScreen(),
         'settings' => const SettingsScreen(),
         'more' => const MoreScreen(),
         _ => Builder(

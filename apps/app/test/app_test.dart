@@ -16,6 +16,7 @@ Future<SharedPreferences> pumpApp(
   Map<String, Object> saved = const {},
   FakeAuth? auth,
   FakeAccountApi? api,
+  FakeMasterApi? masters,
 }) async {
   loadGoogleFonts = false;
   SharedPreferences.setMockInitialValues(saved);
@@ -29,6 +30,7 @@ Future<SharedPreferences> pumpApp(
       // Signed in with a business set up, unless a test passes its own fakes.
       authServiceProvider.overrideWithValue(auth ?? FakeAuth(signedIn: FakeAuth.owner)),
       accountApiProvider.overrideWithValue(api ?? FakeAccountApi()),
+      masterApiProvider.overrideWithValue(masters ?? FakeMasterApi()),
     ],
     child: InvoicePalApp(initialLocation: location),
   ));

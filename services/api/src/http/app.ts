@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../logger.js';
+import type { MasterStore } from '../data/masters.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
 import { sendError } from './errors.js';
+import { masterRoutes } from './masters.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
 
@@ -13,6 +15,8 @@ export type AppDeps = {
   checks: ReadinessCheck[];
   /** Sign-in and business setup. */
   accounts: AccountDeps;
+  /** Customers and items (F3). */
+  masters: MasterStore;
   /** Browser origins allowed to call the API (the Flutter web app). */
   corsOrigins?: string[];
   /** Called for unexpected errors, e.g. to report them to Sentry. */
@@ -65,7 +69,7 @@ export function createApp(deps: AppDeps): Express {
       res.setHeader('vary', 'Origin');
       res.setHeader('access-control-expose-headers', 'x-request-id, retry-after');
       if (req.method === 'OPTIONS') {
-        res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE');
+        res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
         res.setHeader('access-control-allow-headers', 'authorization, content-type, x-request-id');
         res.setHeader('access-control-max-age', '600');
         res.status(204).end();
@@ -100,6 +104,7 @@ export function createApp(deps: AppDeps): Express {
   });
 
   v1.use(accountRoutes(deps.accounts));
+  v1.use(masterRoutes({ ...deps.accounts, masters: deps.masters }));
 
   app.use('/v1', v1);
 

@@ -16,6 +16,7 @@ export function createLogger(level: string, service: 'api' | 'worker'): Logger {
         '*.idToken',
         '*.phone',
         '*.ownerPhone',
+        '*.whatsapp',
       ],
       censor: '[redacted]',
     },

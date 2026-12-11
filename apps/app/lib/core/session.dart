@@ -11,6 +11,9 @@ final authServiceProvider = Provider<AuthService>((ref) => throw UnimplementedEr
 
 final accountApiProvider = Provider<AccountApi>((ref) => GeneratedAccountApi(ref.watch(authServiceProvider)));
 
+/// Customers and items. Widget tests replace it with a fake.
+final masterApiProvider = Provider<MasterApi>((ref) => GeneratedMasterApi(ref.watch(authServiceProvider)));
+
 sealed class SessionState {
   const SessionState();
 }

@@ -1,6 +1,7 @@
 import { createFirebaseVerifier } from '../auth/verifier.js';
 import { loadEnv } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
+import { createMongoMasterStore } from '../data/masters.js';
 import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
@@ -30,6 +31,7 @@ try {
       store: createMongoAccountStore(),
       rateLimit: createRedisRateLimiter(redis),
     },
+    masters: createMongoMasterStore(),
     corsOrigins: env.CORS_ORIGINS,
     ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),
   });
