@@ -21,13 +21,33 @@ _Last updated: 2026-12-12_
 - Run in a browser on 2026-12-12 against the dev API and database: list, send, log, the bill's own days and back,
   Settings, and the bill at 360 px in Telugu. WhatsApp itself was not opened, only its link checked.
 
+### Done in Phase 4 (branch `phase-4/notifications`, FR-4.2, D26)
+- Contract first: `POST /v1/devices` saves the browser the owner asked to be notified on.
+- Worker: `reminders.sweep` at 9 am in India, then one `reminders.notify` job per business with a device, both on the
+  `system` queue (`src/worker/processors/reminders.ts`, `src/worker/push.ts`). At most one notification a day, only when
+  a reminder became due that day; it gives the number waiting and names nobody.
+- `src/data/devices.ts`: the `devices` collection, and the second recorded read across businesses (D26).
+- App: "Notify me on this device" in Settings under Payment reminders, shown only where it can work. It asks the browser
+  only after that tap; signing out turns it off. `web/firebase-messaging-sw.js` shows the notification.
+- The privacy page (three languages) says that Firebase delivers notifications.
+- New library: `firebase_messaging` (app). The server uses `firebase-admin`, which was already there.
+- Checks: lint, typecheck, 328 API unit tests, 113 app tests, the agent eval, e2e 5 of 5. In real Chrome, with a push
+  made by the test tool: the notification appears, a new one takes the old one's place, and a tap opens the reminders
+  page. The device store and the queue were also run once against Atlas and the real Redis, in a database and queue
+  prefix of their own that were removed after.
+- **Not tested: a notification sent by Firebase itself.** It needs the real project (below); Firebase has no emulator
+  for it. The switch was checked only in app tests, as it is hidden with the sign-in emulator.
+- The integration tests for devices and the daily job need Docker and run in CI.
+
 ### Next
-- Second Phase 4 pull request: tell the owner that reminders are waiting, with Firebase Cloud Messaging (FR-4.2). Needs
-  a web push key pair (VAPID) from the Firebase console.
+- To turn notifications on (by the developer): a real Firebase project, its web settings and `FIREBASE_VAPID_KEY` in the
+  app's build (`apps/app/README.md`), and `FIREBASE_SERVICE_ACCOUNT_FILE` for the worker (`.env.example`). Then send one
+  for real.
 - After Phase 4 and before real shops use the app: test capture with real bills, voice notes and photos (D24).
 - Not decided: a report of what the AI read against what the owner corrected.
 
 ### Known issues (Phase 4)
+- On an iPhone notifications work only when the site is added to the home screen; Android and iOS apps come later (D26).
 - A reminder counts as sent when WhatsApp opens; InvoicePal cannot see whether the owner pressed send there (D25).
 - A shop without Phase 4's setting uses the usual days: 1 day before, on the day, 3 and 7 days after.
 - The new Hindi and Telugu strings and messages need the native-speaker review.

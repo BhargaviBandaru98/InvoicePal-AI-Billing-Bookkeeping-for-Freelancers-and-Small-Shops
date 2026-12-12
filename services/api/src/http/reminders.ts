@@ -1,19 +1,22 @@
 import { Router, type Response } from 'express';
 import type { Language } from '../data/accounts.js';
+import type { DeviceStore } from '../data/devices.js';
 import type { InvoiceStore } from '../data/invoices.js';
 import type { ReminderBill, ReminderStore } from '../data/reminders.js';
 import { indiaDate } from '../domain/invoice.js';
-import { isReminderTime, planReminders, type ReminderPlan } from '../domain/reminders.js';
+import { dueReminder, isReminderTime, planReminders, type ReminderPlan } from '../domain/reminders.js';
 import { indianDate, rupees } from '../render/format.js';
 import { t } from '../render/strings.js';
 import { requireUser, type AccountDeps } from './accounts.js';
 import { sendError } from './errors.js';
 import { invalid, recordId, requireBusiness, type WithBusiness } from './masters.js';
-import { reminderActionSchema, reminderChangeSchema } from './reminder-validation.js';
+import { deviceSchema, reminderActionSchema, reminderChangeSchema } from './reminder-validation.js';
 
 export type ReminderDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
   invoices: InvoiceStore;
   reminders: ReminderStore;
+  /** Where the owner is notified (D26). */
+  devices: DeviceStore;
   /** Address customer links start with, without a trailing slash (D14). */
   publicBaseUrl: string;
   now?: () => Date;
@@ -24,12 +27,12 @@ type Res = Response<unknown, WithBusiness>;
 /** The list holds at most this many; more come up as these are sent or skipped. */
 const LIST_MAX = 100;
 
-/** Payment reminders (F4, D25): what to send now, and each bill's schedule and log. */
+/** Payment reminders (F4, D25): what to send now, each bill's schedule and log, and devices to notify (D26). */
 export function reminderRoutes(deps: ReminderDeps): Router {
   const router = Router();
   const now = deps.now ?? (() => new Date());
   // Only these paths: the invoice router serves the rest of /invoices.
-  router.use(['/reminders', '/invoices/:id/reminders'], requireUser(deps), requireBusiness(deps));
+  router.use(['/reminders', '/devices', '/invoices/:id/reminders'], requireUser(deps), requireBusiness(deps));
   const businessId = (res: Res) => res.locals.business.id;
   const plan = (res: Res, bill: ReminderBill) =>
     planReminders(bill, res.locals.business.reminderDefaults, indiaDate(now()));
@@ -53,7 +56,7 @@ export function reminderRoutes(deps: ReminderDeps): Router {
   router.get('/reminders', async (_req, res: Res) => {
     const bills = await deps.reminders.unpaidBills(businessId(res));
     const due = bills.flatMap((bill) => {
-      const reminder = plan(res, bill).reminders.find((r) => r.status === 'due');
+      const reminder = dueReminder(bill, res.locals.business.reminderDefaults, indiaDate(now()));
       return reminder && bill.customer ? [{ bill, customer: bill.customer, daysFromDue: reminder.daysFromDue }] : [];
     });
     const data = await Promise.all(
@@ -74,6 +77,13 @@ export function reminderRoutes(deps: ReminderDeps): Router {
       }),
     );
     res.json({ total: due.length, data });
+  });
+
+  router.post('/devices', async (req, res: Res) => {
+    const input = deviceSchema.safeParse(req.body);
+    if (!input.success) return invalid(req, res, input.error);
+    await deps.devices.save(businessId(res), input.data);
+    res.status(204).end();
   });
 
   router.get('/invoices/:id/reminders', async (req, res: Res) => {

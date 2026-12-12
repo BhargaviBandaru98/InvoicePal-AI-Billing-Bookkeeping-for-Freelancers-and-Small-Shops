@@ -31,6 +31,7 @@ flutter run -d chrome --web-port 8090 --dart-define=AUTH_EMULATOR=localhost:9099
 | `API_BASE_URL` | `http://localhost:8080/v1` | The API |
 | `AUTH_EMULATOR` | empty | `localhost:9099` for local development |
 | `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_AUTH_DOMAIN` | empty | The real Firebase web app (staging, production) |
+| `FIREBASE_VAPID_KEY` | empty | The public key for web notifications (D26). Empty, or with the emulator: no notifications |
 | `SITE_URL` | same site | Where the terms and privacy pages are |
 
 ## Checks

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoicepal_app/app.dart';
+import 'package:invoicepal_app/core/push.dart';
 import 'package:invoicepal_app/core/session.dart';
 import 'package:invoicepal_app/core/settings.dart';
 import 'package:invoicepal_app/features/capture/devices.dart';
@@ -22,6 +23,7 @@ Future<SharedPreferences> pumpApp(
   FakeInvoiceApi? invoices,
   FakePaymentApi? payments,
   FakeReminderApi? reminders,
+  FakePush? push,
   DateTime? now,
   Future<bool> Function(Uri)? openLink,
   FakeCaptureApi? captures,
@@ -47,6 +49,7 @@ Future<SharedPreferences> pumpApp(
       invoiceApiProvider.overrideWithValue(invoiceFake),
       paymentApiProvider.overrideWithValue(payments ?? FakePaymentApi(bills: invoiceFake, masters: masterFake)),
       reminderApiProvider.overrideWithValue(reminders ?? FakeReminderApi()),
+      pushServiceProvider.overrideWithValue(push),
       // 11 am in India, so reminders can be sent.
       nowProvider.overrideWithValue(() => now ?? DateTime.utc(2026, 12, 18, 5, 30)),
       openLinkProvider.overrideWithValue(openLink ?? (_) async => true),

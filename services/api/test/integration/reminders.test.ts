@@ -4,6 +4,7 @@ import { MongoDBContainer, type StartedMongoDBContainer } from '@testcontainers/
 import mongoose, { Types } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMongoAccountStore } from '../../src/data/accounts.js';
+import { createMongoDeviceStore } from '../../src/data/devices.js';
 import { createMongoInvoiceStore, type DraftFields } from '../../src/data/invoices.js';
 import { createMongoMasterStore } from '../../src/data/masters.js';
 import { connectMongo, disconnectMongo } from '../../src/data/mongo.js';
@@ -78,6 +79,27 @@ async function bill(customerId: string | null, dueDate: string) {
   if (!issued) throw new Error('not issued');
   return issued.id;
 }
+
+describe('MongoDB device store (D26)', () => {
+  it('keeps each device once, with the last shop that asked', async () => {
+    const devices = createMongoDeviceStore();
+    const one = { installationId: 'device-one-0001', language: 'en' as const };
+    const two = { installationId: 'device-two-0002', language: 'hi' as const };
+    await devices.save(shopA, one);
+    await devices.save(shopA, { ...one, language: 'te' });
+    await devices.save(shopA, two);
+    expect(await devices.ofBusiness(shopA)).toEqual([two, { ...one, language: 'te' }]);
+    expect(await devices.businessIds()).toEqual([shopA]);
+
+    await devices.save(shopB, one);
+    expect(await devices.ofBusiness(shopA)).toEqual([two]);
+    expect((await devices.businessIds()).toSorted()).toEqual([shopA, shopB].toSorted());
+
+    await devices.remove(shopA, [one.installationId, two.installationId]);
+    expect(await devices.ofBusiness(shopA)).toEqual([]);
+    expect(await devices.ofBusiness(shopB)).toEqual([one]);
+  });
+});
 
 describe('MongoDB reminder store', () => {
   it('reads unpaid bills that have a customer, earliest due first, with what was sent', async () => {

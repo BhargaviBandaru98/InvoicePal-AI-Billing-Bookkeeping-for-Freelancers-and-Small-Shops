@@ -91,6 +91,9 @@ abstract class ReminderApi {
 
   /// Records the reminder that is due. A repeat keeps the first answer.
   Future<InvoiceReminders> record(String invoiceId, int daysFromDue, ReminderRecord status);
+
+  /// Notify the owner on this device each morning that reminders are waiting (D26).
+  Future<void> registerDevice(String installationId, Language language);
 }
 
 /// AI capture (F1, D18 to D21): a voice note, photo or typed note becomes a draft bill. Tests replace it with a fake.
@@ -256,6 +259,17 @@ class GeneratedReminderApi implements ReminderApi {
         (b) => b
           ..daysFromDue = daysFromDue
           ..status = status,
+      ),
+    ),
+  );
+
+  @override
+  Future<void> registerDevice(String installationId, Language language) => _call(
+    () => _api.registerDevice(
+      device: Device(
+        (b) => b
+          ..installationId = installationId
+          ..language = language,
       ),
     ),
   );

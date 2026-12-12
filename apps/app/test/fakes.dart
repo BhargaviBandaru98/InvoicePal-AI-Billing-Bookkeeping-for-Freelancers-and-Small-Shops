@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:invoicepal_app/core/api.dart';
 import 'package:invoicepal_app/core/auth.dart';
+import 'package:invoicepal_app/core/push.dart';
 import 'package:invoicepal_app/domain/invoice_maths.dart' as maths;
 import 'package:invoicepal_app/domain/numbers.dart' show formatRupees;
 import 'package:invoicepal_app/features/capture/devices.dart';
@@ -727,6 +728,34 @@ class FakeReminderApi implements ReminderApi {
     waiting.removeWhere((r) => r.invoiceId == invoiceId);
     return log;
   }
+
+  final devices = <(String, Language)>[];
+
+  @override
+  Future<void> registerDevice(String installationId, Language language) async {
+    if (failWith case final error?) throw error;
+    devices.add((installationId, language));
+  }
+}
+
+/// Notifications without a browser (D26).
+class FakePush implements PushService {
+  FakePush({this.allow = true});
+  bool allow;
+  int turnOns = 0;
+  int turnOffs = 0;
+
+  @override
+  Future<bool> allowed() async => allow;
+
+  @override
+  Future<String?> turnOn() async {
+    turnOns++;
+    return allow ? 'device-0123456789' : null;
+  }
+
+  @override
+  Future<void> turnOff() async => turnOffs++;
 }
 
 /// AI capture without the API: get() answers from [answers] in turn, the last one again and again.

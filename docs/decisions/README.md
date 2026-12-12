@@ -30,3 +30,4 @@ changes only by editing both, with the new reason and the date.
 | [D23](D23-staff-agent-runs.md) | Who is staff, and the Agent runs page | Decided 2026-12-12 |
 | [D24](D24-agent-eval.md) | The agent eval and its accuracy bars | Decided 2026-12-12 |
 | [D25](D25-payment-reminders.md) | Payment reminders: worked out, not stored; one tap to send | Decided 2026-12-12 |
+| [D26](D26-owner-notifications.md) | Telling the owner that reminders are waiting | Decided 2026-12-12 |

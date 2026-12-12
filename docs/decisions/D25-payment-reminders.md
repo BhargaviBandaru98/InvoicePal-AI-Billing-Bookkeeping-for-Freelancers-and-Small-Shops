@@ -21,7 +21,7 @@
 - **The message** is a fixed text in English, Hindi and Telugu, in the customer's language, with the shop, the amount
   still to pay, the bill number and the link. It differs before the due date, on it and after it. No AI writes it.
 
-**Notifications** (telling the owner that reminders are waiting, FR-4.2) are the next pull request.
+**Notifications** (telling the owner that reminders are waiting, FR-4.2) are decided in D26.
 
 **Why:** the plan was a `reminder.plan` job that stores every reminder at Issue and a `reminder.send` job at its time.
 Both would have to be kept right on every payment, void, cancel and settings change, and a missed one sends a customer

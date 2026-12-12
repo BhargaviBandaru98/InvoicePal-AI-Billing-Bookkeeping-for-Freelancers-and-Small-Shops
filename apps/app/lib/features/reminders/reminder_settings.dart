@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/push.dart';
 import '../../core/session.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../invoices/invoice_common.dart' show currentBusiness;
+import 'owner_notifications.dart';
 import 'reminder_days.dart';
 
 /// Settings: the shop's reminder schedule (FR-4.1). Every change is saved at once, like the other settings.
@@ -38,6 +40,25 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
     }
   }
 
+  Future<void> _notify(bool on) async {
+    final l = AppLocalizations.of(context);
+    final notifications = ref.read(ownerNotificationsProvider.notifier);
+    setState(() => _saving = true);
+    try {
+      if (!on) {
+        await notifications.turnOff();
+      } else if (!await notifications.turnOn()) {
+        if (mounted) showToast(context, l.notifyNotAllowed);
+        return;
+      }
+      if (mounted) showToast(context, l.settingsSaved);
+    } catch (_) {
+      if (mounted) showToast(context, l.saveFailed);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -61,6 +82,16 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
               days: schedule.daysFromDue.toList(),
               onChanged: _saving ? null : (days) => _save(schedule.rebuild((b) => b.daysFromDue.replace(days))),
             ),
+            if (ref.watch(pushServiceProvider) != null) ...[
+              const SizedBox(height: Space.sm),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: ref.watch(ownerNotificationsProvider).value ?? false,
+                onChanged: _saving ? null : _notify,
+                title: Text(l.notifyLabel),
+                subtitle: Text(l.notifyHelp),
+              ),
+            ],
           ],
         ],
       ),

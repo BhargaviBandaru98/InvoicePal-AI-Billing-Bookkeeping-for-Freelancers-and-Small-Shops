@@ -52,4 +52,19 @@ class SettingsController extends Notifier<AppSettings> {
   }
 }
 
+/// Whether the owner turned notifications on for this device (D26). Signing out turns them off.
+class NotificationsOn extends Notifier<bool> {
+  static const _key = 'settings.notifications';
+
+  @override
+  bool build() => ref.read(sharedPreferencesProvider).getBool(_key) ?? false;
+
+  Future<void> set(bool on) async {
+    state = on;
+    await ref.read(sharedPreferencesProvider).setBool(_key, on);
+  }
+}
+
+final notificationsOnProvider = NotifierProvider<NotificationsOn, bool>(NotificationsOn.new);
+
 final settingsProvider = NotifierProvider<SettingsController, AppSettings>(SettingsController.new);

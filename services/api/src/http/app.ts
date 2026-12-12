@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler, type Express } from 'express';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../logger.js';
 import type { CaptureStore } from '../data/captures.js';
+import type { DeviceStore } from '../data/devices.js';
 import type { InvoiceStore } from '../data/invoices.js';
 import type { LedgerStore } from '../data/ledger.js';
 import { MAX_CAPTURE_FILE_BYTES } from '../files/capture-files.js';
@@ -37,6 +38,8 @@ export type AppDeps = {
   ledger: LedgerStore;
   /** Payment reminders (F4, D25). */
   reminders: ReminderStore;
+  /** The owner's devices to notify (D26). */
+  devices: DeviceStore;
   /** Invoice PDFs: the queue that makes them and where they are kept (D14). */
   pdfQueue: PdfQueue;
   files: FileStore;
@@ -166,6 +169,7 @@ export function createApp(deps: AppDeps): Express {
       ...deps.accounts,
       invoices: deps.invoices,
       reminders: deps.reminders,
+      devices: deps.devices,
       publicBaseUrl: deps.publicBaseUrl,
       ...(deps.now ? { now: deps.now } : {}),
     }),

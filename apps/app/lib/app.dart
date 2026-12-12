@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/router.dart';
 import 'core/session.dart';
 import 'core/settings.dart';
+import 'features/reminders/owner_notifications.dart';
 import 'l10n/app_localizations.dart';
 import 'ui/theme.dart';
 
@@ -35,6 +36,8 @@ class _InvoicePalAppState extends ConsumerState<InvoicePalApp> {
         ref.read(settingsProvider.notifier).setLocale(Locale(next.session.user.appLanguage.name));
       }
     });
+    // Kept alive, so the device is saved again whenever the app opens (D26).
+    ref.listenManual(ownerNotificationsProvider, (_, _) {});
   }
   final _light = buildTheme(Brightness.light);
   final _dark = buildTheme(Brightness.dark);

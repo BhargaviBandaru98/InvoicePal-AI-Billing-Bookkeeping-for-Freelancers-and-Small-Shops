@@ -90,6 +90,17 @@ const STRINGS = {
     hi: '{shop}: बिल {number} के {amount} {date} तक देने थे और अभी बाकी हैं। कृपया जल्द भुगतान करें। भुगतान कर दिया हो तो इस संदेश को अनदेखा करें। बिल देखें: {url}',
     te: '{shop}: బిల్ {number} మొత్తం {amount}, {date} లోపు చెల్లించాలి, ఇంకా బాకీ ఉంది. దయచేసి త్వరగా చెల్లించండి. ఇప్పటికే చెల్లించి ఉంటే ఈ సందేశాన్ని పట్టించుకోకండి. బిల్ చూడండి: {url}',
   },
+  // What the owner is told each morning (D26). It names nobody: it shows on a locked screen.
+  notifyTitle: {
+    en: 'Reminders to send: {count}',
+    hi: 'भेजने के लिए रिमाइंडर: {count}',
+    te: 'పంపాల్సిన రిమైండర్లు: {count}',
+  },
+  notifyBody: {
+    en: 'Tap to ask for payment on WhatsApp.',
+    hi: 'WhatsApp पर भुगतान माँगने के लिए टैप करें।',
+    te: 'WhatsAppలో చెల్లింపు అడగడానికి ట్యాప్ చేయండి.',
+  },
   statementMore: { en: 'and {count} more', hi: 'और {count} बिल', te: 'మరో {count} బిల్లులు' },
 } as const satisfies Record<string, Record<Lang, string>>;
 

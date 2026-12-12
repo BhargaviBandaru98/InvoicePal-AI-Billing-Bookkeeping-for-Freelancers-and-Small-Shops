@@ -9,7 +9,7 @@ import {
   type ReminderInput,
 } from '../../src/domain/reminders.js';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryStores, pdfDeps, validSetup } from '../fakes.js';
+import { fakeAccounts, memoryDevices, memoryStores, pdfDeps, validSetup } from '../fakes.js';
 
 const shop = { enabled: true, daysFromDue: [...DEFAULT_REMINDER_DAYS] };
 const at = new Date('2026-12-18T05:00:00Z');
@@ -91,18 +91,21 @@ describe('isReminderTime (FR-4.3)', () => {
 describe('reminder routes', () => {
   const as = (uid: string) => ({ Authorization: `Bearer valid:${uid}` });
   let app: Express;
+  let devices: ReturnType<typeof memoryDevices>;
   let now: Date;
   let keys = 0;
   let customerId: string;
 
   beforeEach(async () => {
     now = new Date('2026-12-11T05:00:00Z');
+    devices = memoryDevices();
     app = createApp({
       logger: pino({ level: 'silent' }),
       version: 'test',
       checks: [],
       accounts: fakeAccounts(),
       ...memoryStores(() => now),
+      devices,
       ...pdfDeps(),
       now: () => now,
     });
@@ -268,6 +271,23 @@ describe('reminder routes', () => {
       expect((await change(id, { enabled: true, daysFromDue })).status).toBe(400);
     }
     expect((await change(id, undefined)).status).toBe(400);
+  });
+
+  it('saves a device to notify, once, for the last shop that asked (D26)', async () => {
+    const installationId = 'fQ1x-device_0123456789';
+    const save = (uid: string, body: object) => request(app).post('/v1/devices').set(as(uid)).send(body);
+    expect((await save('a', { installationId, language: 'te' })).status).toBe(204);
+    expect((await save('a', { installationId, language: 'hi' })).status).toBe(204);
+    expect(devices.rows).toEqual([{ businessId: expect.any(String), installationId, language: 'hi' }]);
+    const shop = devices.rows[0]?.businessId;
+    await save('b', { installationId, language: 'en' });
+    expect(devices.rows).toHaveLength(1);
+    expect(devices.rows[0]?.businessId).not.toBe(shop);
+
+    expect((await save('a', { installationId: 'no spaces here', language: 'en' })).status).toBe(400);
+    expect((await save('a', { installationId, language: 'fr' })).status).toBe(400);
+    expect((await save('new', { installationId, language: 'en' })).body.error.code).toBe('setup_required');
+    expect((await request(app).post('/v1/devices').send({ installationId, language: 'en' })).status).toBe(401);
   });
 
   it("never shows or changes another shop's bill", async () => {
