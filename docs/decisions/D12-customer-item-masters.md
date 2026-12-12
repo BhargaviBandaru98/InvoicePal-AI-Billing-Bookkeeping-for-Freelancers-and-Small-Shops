@@ -28,5 +28,4 @@
 or whether a price includes GST.
 
 **Open:** the CA confirms the UQC for services and the 0.25% and 3% special rates.
-**Known gap:** `PATCH /business` has the same null problem; it is not used by the app yet and moves to
-`PUT` when business settings are built.
+**Gap closed (D28):** `PATCH /business` had the same null problem and is now `PUT` with the whole record.

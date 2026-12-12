@@ -47,7 +47,7 @@ test('signs in with Google and sets up the business', async () => {
   await page.getByRole('button', { name: 'Next' }).click();
 
   await expect(page.getByText('Step 2 of 3')).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: 'Regular' })).toBeChecked();
+  await page.getByRole('radio', { name: /Yes, I charge GST/ }).click();
   await type(page, 'GSTIN', '36AAAAA1111A1ZX');
   await page.getByRole('button', { name: 'Next' }).click();
 

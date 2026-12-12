@@ -54,6 +54,8 @@ async function issuedBill(invoices: ReturnType<typeof memoryInvoices>) {
         stateCode: '36',
         gstType: 'unregistered',
         gstin: null,
+        phone: null,
+        line: null,
       },
       prefix: 'INV',
       language: 'hi',

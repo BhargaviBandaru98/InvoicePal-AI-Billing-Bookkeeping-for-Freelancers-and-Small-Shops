@@ -316,6 +316,8 @@ describe('issue (FR-2.3, FR-3.4, FR-9.1)', () => {
         stateCode: '36',
         gstType: 'regular',
         gstin: testGstin('36'),
+        phone: '9876543210',
+        line: 'FSSAI 12345678901234',
         address: { city: 'Hyderabad' },
       },
     });

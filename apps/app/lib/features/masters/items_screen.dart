@@ -10,6 +10,7 @@ import '../../domain/units.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
+import '../invoices/invoice_common.dart' show chargesGst, currentBusiness;
 import 'master_list.dart';
 
 /// Screen ID `items.list` (FR-3.2, FR-3.3).
@@ -20,13 +21,14 @@ class ItemsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final api = ref.watch(masterApiProvider);
+    final taxed = chargesGst(currentBusiness(ref));
     return MasterList<Item>(
       title: l.navItems,
       addLabel: l.addItem,
       searchHint: l.searchItems,
       emptyIcon: Icons.inventory_2_outlined,
       emptyTitle: l.noItemsTitle,
-      emptyBody: l.noItemsBody,
+      emptyBody: taxed ? l.noItemsBody : l.noItemsBodyNoGst,
       load: ({query, required includeArchived, required filter, required offset}) async {
         final page = await api.listItems(query: query, includeArchived: includeArchived, offset: offset);
         return (rows: page.data.toList(), nextOffset: page.nextOffset);
@@ -37,7 +39,7 @@ class ItemsScreen extends ConsumerWidget {
         final unit = unitName(l, item.unit);
         final details = [
           l.pricePerUnit(formatRupees(item.ratePaise), unit),
-          'GST ${formatGstRate(item.gstRate)}',
+          if (taxed) 'GST ${formatGstRate(item.gstRate)}',
           if (item.trackStock) l.inStock('${formatQuantity(item.stockQty)} $unit'),
         ].join(' · ');
         final low = item.trackStock && item.lowStockAt != null && item.stockQty <= item.lowStockAt!;
@@ -118,7 +120,12 @@ class _ItemFormState extends ConsumerState<ItemForm> {
     ];
   }
 
-  int? get _gstRate => _other ? parseGstRate(_otherRate.text) : _rate;
+  /// A shop that does not charge GST is not asked (D28): a new item has rate 0, and an old one keeps its rate.
+  bool get _taxed => chargesGst(currentBusiness(ref));
+
+  int? get _gstRate => _other
+      ? parseGstRate(_otherRate.text)
+      : _rate ?? (_taxed ? null : 0);
 
   /// Empty → null; otherwise the quantity in thousandths (or -1 when it cannot be read).
   int? _quantity(TextEditingController c) => c.text.trim().isEmpty ? null : (parseQuantity(c.text) ?? -1);
@@ -178,6 +185,8 @@ class _ItemFormState extends ConsumerState<ItemForm> {
     final l = AppLocalizations.of(context);
     final t = Theme.of(context).textTheme;
     final existing = _item;
+    final taxed = _taxed;
+    final registered = currentBusiness(ref)?.gstType != GstType.unregistered;
     final quantityInput = [
       FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
       LengthLimitingTextInputFormatter(17),
@@ -212,16 +221,18 @@ class _ItemFormState extends ConsumerState<ItemForm> {
                   return list.length > 10 || list.any((a) => a.length > 60) ? l.errCheckField : _server('aliases');
                 },
               ),
-              _field(
-                l.hsnSacOptional,
-                _hsnSac,
-                path: 'hsnSac',
-                keyboard: TextInputType.number,
-                formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
-                validator: (v) => (v ?? '').isEmpty || RegExp(r'^([0-9]{4}|[0-9]{6}|[0-9]{8})$').hasMatch(v!)
-                    ? _server('hsnSac')
-                    : l.errHsnSac,
-              ),
+              // A bill of supply (composition) has HSN codes too; a plain bill needs none.
+              if (registered)
+                _field(
+                  l.hsnSacOptional,
+                  _hsnSac,
+                  path: 'hsnSac',
+                  keyboard: TextInputType.number,
+                  formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
+                  validator: (v) => (v ?? '').isEmpty || RegExp(r'^([0-9]{4}|[0-9]{6}|[0-9]{8})$').hasMatch(v!)
+                      ? _server('hsnSac')
+                      : l.errHsnSac,
+                ),
               DropdownButtonFormField<Unit>(
                 initialValue: _unit,
                 isExpanded: true,
@@ -245,54 +256,56 @@ class _ItemFormState extends ConsumerState<ItemForm> {
                   return paise == null || paise > 1000000000 ? l.errAmount : _server('ratePaise');
                 },
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _includesTax,
-                onChanged: (v) => setState(() => _includesTax = v),
-                title: Text(l.rateIncludesTax),
-                subtitle: Text(l.rateIncludesTaxHelp),
-              ),
-              const SizedBox(height: Space.md),
-              FormField<int>(
-                validator: (_) => _other || _rate != null ? _server('gstRate') : l.errRequired,
-                builder: (field) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(l.gstRateLabel, style: t.bodySmall),
-                    const SizedBox(height: Space.sm),
-                    ChoiceChips<int>(
-                      options: {for (final r in _commonRates) r: formatGstRate(r), -1: l.gstRateOther},
-                      selected: _other ? -1 : _rate,
-                      onSelected: (v) {
-                        _clearServer('gstRate');
-                        setState(() {
-                          _other = v == -1;
-                          _rate = v == -1 ? null : v;
-                        });
-                        field.didChange(v);
-                      },
-                    ),
-                    if (field.errorText case final error?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: Space.xs),
-                        child: Text(error, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+              if (taxed) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _includesTax,
+                  onChanged: (v) => setState(() => _includesTax = v),
+                  title: Text(l.rateIncludesTax),
+                  subtitle: Text(l.rateIncludesTaxHelp),
+                ),
+                const SizedBox(height: Space.md),
+                FormField<int>(
+                  validator: (_) => _other || _rate != null ? _server('gstRate') : l.errRequired,
+                  builder: (field) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(l.gstRateLabel, style: t.bodySmall),
+                      const SizedBox(height: Space.sm),
+                      ChoiceChips<int>(
+                        options: {for (final r in _commonRates) r: formatGstRate(r), -1: l.gstRateOther},
+                        selected: _other ? -1 : _rate,
+                        onSelected: (v) {
+                          _clearServer('gstRate');
+                          setState(() {
+                            _other = v == -1;
+                            _rate = v == -1 ? null : v;
+                          });
+                          field.didChange(v);
+                        },
                       ),
-                  ],
+                      if (field.errorText case final error?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: Space.xs),
+                          child: Text(error, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: Space.lg),
-              if (_other)
-                _field(
-                  l.gstRatePercent,
-                  _otherRate,
-                  path: 'gstRate',
-                  keyboard: const TextInputType.numberWithOptions(decimal: true),
-                  formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')), LengthLimitingTextInputFormatter(6)],
-                  validator: (v) {
-                    final rate = parseGstRate(v ?? '');
-                    return rate == null || rate > 10000 ? l.errGstRate : _server('gstRate');
-                  },
-                ),
+                const SizedBox(height: Space.lg),
+                if (_other)
+                  _field(
+                    l.gstRatePercent,
+                    _otherRate,
+                    path: 'gstRate',
+                    keyboard: const TextInputType.numberWithOptions(decimal: true),
+                    formatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')), LengthLimitingTextInputFormatter(6)],
+                    validator: (v) {
+                      final rate = parseGstRate(v ?? '');
+                      return rate == null || rate > 10000 ? l.errGstRate : _server('gstRate');
+                    },
+                  ),
+              ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: _trackStock,

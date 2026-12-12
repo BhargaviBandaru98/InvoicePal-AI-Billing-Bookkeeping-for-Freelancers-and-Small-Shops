@@ -172,7 +172,7 @@ void main() {
   group('items (FR-3.2)', () {
     testWidgets('price, GST rate and stock are sent as whole numbers', (tester) async {
       final api = FakeMasterApi();
-      await pumpApp(tester, size: desktop, saved: en, location: '/app/items', masters: api);
+      await pumpApp(tester, size: desktop, saved: en, location: '/app/items', masters: api, api: FakeAccountApi(gstType: GstType.regular));
       expect(find.text('No items yet'), findsOneWidget);
       await tapText(tester, 'Add item');
 
@@ -212,7 +212,7 @@ void main() {
 
     testWidgets('another GST rate can be typed; bad numbers are caught', (tester) async {
       final api = FakeMasterApi();
-      await pumpApp(tester, size: desktop, saved: en, location: '/app/items', masters: api);
+      await pumpApp(tester, size: desktop, saved: en, location: '/app/items', masters: api, api: FakeAccountApi(gstType: GstType.regular));
       await tapText(tester, 'Add item');
       await enter(tester, 'Item name', 'Gold ring');
       await tester.tap(find.text('Unit'));
@@ -240,7 +240,7 @@ void main() {
 
     testWidgets('editing never sends stock; it only shows it', (tester) async {
       final api = FakeMasterApi()..items.add(rice());
-      await pumpApp(tester, size: desktop, saved: en, location: '/app/items', masters: api);
+      await pumpApp(tester, size: desktop, saved: en, location: '/app/items', masters: api, api: FakeAccountApi(gstType: GstType.regular));
       await tapText(tester, 'Rice');
       expect(find.text('Stock now: 2.5 kg'), findsOneWidget);
       expect(find.widgetWithText(TextFormField, 'Price (₹)'), findsOneWidget);
@@ -256,10 +256,33 @@ void main() {
     });
   });
 
+  testWidgets('a shop that does not charge GST is never asked about it (D28)', (tester) async {
+    final api = FakeMasterApi()..items.add(rice());
+    await pumpApp(tester, size: phone, saved: en, location: '/app/items', masters: api);
+    expect(find.text('₹60.50 / kg · 2.5 kg in stock'), findsOneWidget);
+    await tapText(tester, 'Add item');
+    expect(find.textContaining('GST'), findsNothing);
+    expect(find.textContaining('HSN'), findsNothing);
+    await enter(tester, 'Item name', 'Salt');
+    await tester.tap(find.text('Unit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kg').last);
+    await tester.pumpAndSettle();
+    await enter(tester, 'Price (₹)', '20');
+    await tapText(tester, 'Save');
+    expect(api.lastItemCreate!.gstRate, 0);
+
+    // An item that already has a rate keeps it, for the day the shop charges GST.
+    await tapText(tester, 'Rice');
+    await tapText(tester, 'Save');
+    expect(api.lastItemUpdate!.gstRate, 500);
+    expect(api.lastItemUpdate!.hsnSac, '1006');
+  });
+
   testWidgets('the item form fits a 360 px phone in Telugu', (tester) async {
     // Any overflow is reported as a test failure, so opening the forms is the check.
     final api = FakeMasterApi()..items.add(rice());
-    await pumpApp(tester, size: phone, saved: {'settings.locale': 'te'}, location: '/app/items', masters: api);
+    await pumpApp(tester, size: phone, saved: {'settings.locale': 'te'}, location: '/app/items', masters: api, api: FakeAccountApi(gstType: GstType.regular));
     expect(find.text('వస్తువును చేర్చండి'), findsOneWidget);
     await tapText(tester, 'Rice');
     expect(find.text('వస్తువు వివరాలు మార్చండి'), findsOneWidget);

@@ -8,8 +8,9 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../reminders/reminder_settings.dart';
+import 'shop_details.dart';
 
-/// Account (sign out), payment reminders, theme and language.
+/// Account (sign out), shop details, payment reminders, theme and language.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -48,6 +49,19 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: Space.lg),
+              if (session.business case final business?) ...[
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.storefront_outlined),
+                    title: Text(l.shopDetails),
+                    subtitle: Text(l.shopDetailsHint),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showAppSheet<void>(context, builder: (_) => ShopDetailsForm(business: business)),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+              ],
               const ReminderSettings(),
               const SizedBox(height: Space.lg),
               if (session.staff) ...[

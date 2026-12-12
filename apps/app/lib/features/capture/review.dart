@@ -1,17 +1,19 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../ui/tokens.dart';
+import '../invoices/invoice_common.dart' show chargesGst, currentBusiness;
 
 /// What the owner must check on a drafted bill (FR-1.4, D21), in their language.
-String flagText(AppLocalizations l, CaptureFlag flag) {
+String flagText(AppLocalizations l, CaptureFlag flag, {required bool taxed}) {
   final said = flag.said ?? '';
   return switch (flag.code) {
     CaptureFlagCodeEnum.customerNotMatched => l.flagCustomerNotMatched(said),
     CaptureFlagCodeEnum.customerMatchLow => l.flagCustomerLow(said),
     CaptureFlagCodeEnum.customerMatchedByAi => l.flagCustomerAi(said),
-    CaptureFlagCodeEnum.itemNotMatched => l.flagItemNotMatched(said),
+    CaptureFlagCodeEnum.itemNotMatched => taxed ? l.flagItemNotMatched(said) : l.flagItemNotMatchedNoGst(said),
     CaptureFlagCodeEnum.itemMatchLow => l.flagItemLow(said),
     CaptureFlagCodeEnum.itemMatchedByAi => l.flagItemAi(said),
     CaptureFlagCodeEnum.unitDiffers => l.flagUnit(said),
@@ -71,13 +73,14 @@ ShapeBorder flaggedShape(BuildContext context) => RoundedRectangleBorder(
 );
 
 /// The messages under a flagged customer or line.
-class FlagNotes extends StatelessWidget {
+class FlagNotes extends ConsumerWidget {
   const FlagNotes(this.flags, {super.key});
   final List<CaptureFlag> flags;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final taxed = chargesGst(currentBusiness(ref));
     final t = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -90,7 +93,7 @@ class FlagNotes extends StatelessWidget {
               children: [
                 Icon(Icons.error_outline, size: 18, color: AppColors.of(context).due),
                 const SizedBox(width: Space.xs + 2),
-                Expanded(child: Text(flagText(l, f), style: t.bodyMedium)),
+                Expanded(child: Text(flagText(l, f, taxed: taxed), style: t.bodyMedium)),
               ],
             ),
           ),

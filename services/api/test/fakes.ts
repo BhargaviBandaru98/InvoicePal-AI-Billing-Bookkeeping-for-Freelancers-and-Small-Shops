@@ -104,6 +104,8 @@ export const validSetup = () => ({
   stateCode: '36',
   gstType: 'regular',
   gstin: testGstin('36'),
+  billPhone: '9876543210' as string | null,
+  billLine: 'FSSAI 12345678901234' as string | null,
   invoicePrefix: 'INV',
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
@@ -111,6 +113,12 @@ export const validSetup = () => ({
   appLanguage: 'te',
   acceptTerms: true,
 });
+
+/** The whole business record, as `PUT /business` takes it, with these fields changed. */
+export const businessRecord = (fields: object = {}) => {
+  const { ownerPhone, appLanguage, acceptTerms, ...record } = validSetup();
+  return { ...record, ...fields };
+};
 
 /** In-memory customers and items, kept per business like the real store. */
 /** Stock can be changed by the invoice fake, as Issue and Cancel do in MongoDB. */

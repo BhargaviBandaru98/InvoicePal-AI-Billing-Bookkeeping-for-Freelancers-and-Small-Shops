@@ -35,6 +35,9 @@ export type PartySeller = {
   stateCode: StateCode;
   gstType: GstType;
   gstin: string | null;
+  /** The shop's billPhone and billLine (D28); null on bills issued before them. */
+  phone: string | null;
+  line: string | null;
 };
 
 /** What a draft save writes. Amounts are worked out by the route from the domain maths. */
@@ -246,6 +249,8 @@ const invoiceSchema = new Schema<InvoiceDoc>(
           stateCode: { type: String, enum: STATE_CODES, required: true },
           gstType: { type: String, enum: GST_TYPES, required: true },
           gstin: { type: String, default: null },
+          phone: { type: String, default: null },
+          line: { type: String, default: null },
         },
         { _id: false },
       ),
@@ -372,6 +377,8 @@ const toInvoice = (doc: InvoiceDoc & { _id: Types.ObjectId; createdAt?: Date }):
         stateCode: doc.seller.stateCode,
         gstType: doc.seller.gstType,
         gstin: doc.seller.gstin,
+        phone: doc.seller.phone ?? null,
+        line: doc.seller.line ?? null,
       }
     : null,
   placeOfSupply: doc.placeOfSupply,

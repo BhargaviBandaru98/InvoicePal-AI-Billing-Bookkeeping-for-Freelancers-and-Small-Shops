@@ -176,7 +176,7 @@ void main() {
       expect(find.text('CGST'), findsNothing);
     });
 
-    testWidgets('a composition or unregistered shop makes a bill of supply with no GST', (tester) async {
+    testWidgets('a shop with no GST number makes a plain bill and sees no GST on it (D28)', (tester) async {
       final masters = FakeMasterApi()..items.add(rice());
       await pumpApp(
         tester,
@@ -186,12 +186,12 @@ void main() {
         masters: masters,
         invoices: FakeInvoiceApi(masters: masters),
       );
-      expect(find.text('Bill of supply'), findsOneWidget);
+      expect(find.text('Bill'), findsOneWidget);
       await tapText(tester, 'Add item');
       await tapText(tester, 'Rice');
       await tester.pump();
-      expectRow('Taxable value', '₹60.50');
-      expectRow('CGST', '₹0.00');
+      expect(find.textContaining('GST'), findsNothing);
+      expect(find.text('Taxable value'), findsNothing);
       expectRow('Total', '₹61.00');
     });
   });

@@ -64,6 +64,8 @@ const issueFields = (d: DraftFields, financialYear = '2026-27'): IssueFields => 
     stateCode: '36',
     gstType: 'regular',
     gstin: null,
+    phone: '9876543210',
+    line: 'FSSAI 12345678901234',
   },
   prefix: 'INV',
   language: 'te',

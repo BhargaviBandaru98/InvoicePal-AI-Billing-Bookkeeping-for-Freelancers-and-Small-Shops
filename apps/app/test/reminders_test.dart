@@ -230,17 +230,17 @@ void main() {
     final account = FakeAccountApi();
     await pumpApp(tester, size: phone, saved: en, location: '/app/settings', api: account);
     await tapText(tester, '7 days after');
-    expect(account.lastUpdate!.reminderDefaults!.daysFromDue, [-1, 0, 3]);
+    expect(account.lastUpdate!.reminderDefaults.daysFromDue, [-1, 0, 3]);
     await tapText(tester, '1 day before');
     await tapText(tester, 'On the due date');
-    expect(account.lastUpdate!.reminderDefaults!.daysFromDue, [3]);
+    expect(account.lastUpdate!.reminderDefaults.daysFromDue, [3]);
     await tapText(tester, '3 days after');
     expect(find.text('Choose at least one day'), findsOneWidget);
-    expect(account.lastUpdate!.reminderDefaults!.daysFromDue, [3]);
+    expect(account.lastUpdate!.reminderDefaults.daysFromDue, [3]);
 
     await tapText(tester, 'Payment reminders');
-    expect(account.lastUpdate!.reminderDefaults!.enabled, isFalse);
-    expect(account.lastUpdate!.reminderDefaults!.daysFromDue, [3]);
+    expect(account.lastUpdate!.reminderDefaults.enabled, isFalse);
+    expect(account.lastUpdate!.reminderDefaults.daysFromDue, [3]);
     expect(find.text('3 days after'), findsNothing);
   });
 

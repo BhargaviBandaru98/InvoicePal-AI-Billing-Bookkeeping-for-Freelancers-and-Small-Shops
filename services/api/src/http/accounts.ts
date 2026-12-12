@@ -3,7 +3,7 @@ import type { TokenVerifier } from '../auth/verifier.js';
 import type { AccountStore, BusinessRecord, UserRecord } from '../data/accounts.js';
 import { sendError } from './errors.js';
 import type { RateLimiter } from './rate-limit.js';
-import { businessSchema, setupSchema, toDetails, updateSchema } from './validation.js';
+import { setupSchema, toDetails, updateSchema } from './validation.js';
 
 export type AccountDeps = {
   verifier: TokenVerifier;
@@ -39,6 +39,8 @@ const businessJson = (b: BusinessRecord) => ({
   stateCode: b.stateCode,
   gstType: b.gstType,
   gstin: b.gstin,
+  billPhone: b.billPhone,
+  billLine: b.billLine,
   invoicePrefix: b.invoicePrefix,
   language: b.language,
   reminderDefaults: b.reminderDefaults,
@@ -118,25 +120,13 @@ export function accountRoutes(deps: AccountDeps): Router {
     res.status(201).json(sessionJson(result.user, result.business, isStaff(deps, res.locals)));
   });
 
-  router.patch('/business', auth, async (req, res: Response<unknown, Authed>) => {
-    const patch = updateSchema.safeParse(req.body);
-    if (!patch.success) {
-      sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(patch.error));
+  router.put('/business', auth, async (req, res: Response<unknown, Authed>) => {
+    const parsed = updateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(parsed.error));
       return;
     }
-    const current = await deps.store.findBusiness(res.locals.user.id);
-    if (!current) {
-      sendError(res, 404, 'setup_required', 'Business setup is not done yet', req.id);
-      return;
-    }
-    // Check the merged result, so GST type, GSTIN and state always agree.
-    const { id, ...currentFields } = current;
-    const merged = businessSchema.safeParse({ ...currentFields, ...patch.data });
-    if (!merged.success) {
-      sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(merged.error));
-      return;
-    }
-    const updated = await deps.store.updateBusiness(res.locals.user.id, merged.data);
+    const updated = await deps.store.updateBusiness(res.locals.user.id, parsed.data);
     if (!updated) {
       sendError(res, 404, 'setup_required', 'Business setup is not done yet', req.id);
       return;

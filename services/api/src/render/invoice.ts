@@ -37,17 +37,19 @@ const addressLines = (a: Address): string[] =>
 
 const stateText = (lang: Lang, code: keyof typeof STATE_NAMES): string => `${esc(STATE_NAMES[code][lang])} (${code})`;
 
-function lineRow(lang: Lang, line: InvoiceLine, i: number, taxed: boolean): string {
+/** Columns only some bills need (D28): a kirana bill rarely has codes or discounts, and without GST the value is the amount. */
+type Columns = { taxed: boolean; codes: boolean; discounts: boolean };
+
+function lineRow(lang: Lang, line: InvoiceLine, i: number, { taxed, codes, discounts }: Columns): string {
   const discount = line.discountPaise > 0 ? rupees(line.discountPaise) : '';
-  const gst = taxed ? `<td class="num">${percent(line.gstRate)}</td>` : '';
   return `<tr>
 <td>${i + 1}</td>
-<td>${esc(line.name)}</td>
-<td>${esc(line.hsnSac ?? '')}</td>
+<td>${esc(line.name)}</td>${codes ? `
+<td>${esc(line.hsnSac ?? '')}</td>` : ''}
 <td class="num">${quantity(line.qty)} ${esc(UNIT_NAMES[line.unit][lang])}</td>
-<td class="num">${rupees(line.ratePaise)}</td>
-<td class="num">${discount}</td>
-<td class="num">${rupees(line.taxablePaise)}</td>${gst}
+<td class="num">${rupees(line.ratePaise)}</td>${discounts ? `\n<td class="num">${discount}</td>` : ''}${
+    taxed ? `\n<td class="num">${rupees(line.taxablePaise)}</td><td class="num">${percent(line.gstRate)}</td>` : ''
+  }
 <td class="num">${rupees(line.totalPaise)}</td>
 </tr>`;
 }
@@ -87,7 +89,12 @@ export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: Rende
   const taxed = invoice.docType === 'tax_invoice';
   const { seller, customer, totals } = invoice;
   const cancelled = invoice.status === 'cancelled';
-  const title = taxed ? t(lang, 'taxInvoice') : t(lang, 'billOfSupply');
+  const title = t(lang, taxed ? 'taxInvoice' : seller.gstType === 'composition' ? 'billOfSupply' : 'bill');
+  const columns: Columns = {
+    taxed,
+    codes: invoice.lines.some((l) => l.hsnSac !== null),
+    discounts: invoice.lines.some((l) => l.discountPaise > 0),
+  };
   const paid = cancelled ? 0 : invoice.paidPaise;
   const amountDue = cancelled ? 0 : totals.totalPaise - paid;
 
@@ -95,7 +102,9 @@ export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: Rende
     `<h1>${esc(seller.name)}</h1>`,
     ...addressLines(seller.address).map((l) => `<div>${l}</div>`),
     `<div>${t(lang, 'state')}: ${stateText(lang, seller.stateCode)}</div>`,
+    seller.phone ? `<div>${esc(t(lang, 'phone'))}: ${esc(seller.phone)}</div>` : '',
     seller.gstin ? `<div>GSTIN: ${esc(seller.gstin)}</div>` : '',
+    seller.line ? `<div>${esc(seller.line)}</div>` : '',
     seller.gstType === 'composition' ? `<div class="muted">${esc(t(lang, 'composition'))}</div>` : '',
   ].join('\n');
 
@@ -153,15 +162,14 @@ ${taxed ? `<div>${esc(t(lang, 'reverseCharge'))}</div>` : ''}
 <div class="lines">
 <table>
 <thead><tr>
-<th>#</th><th>${esc(t(lang, 'colItem'))}</th><th>${esc(t(lang, 'colHsn'))}</th>
+<th>#</th><th>${esc(t(lang, 'colItem'))}</th>${columns.codes ? `<th>${esc(t(lang, 'colHsn'))}</th>` : ''}
 <th class="num">${esc(t(lang, 'colQty'))}</th><th class="num">${esc(t(lang, 'colRate'))}</th>
-<th class="num">${esc(t(lang, 'colDiscount'))}</th>
-<th class="num">${esc(taxed ? t(lang, 'colTaxable') : t(lang, 'colValue'))}</th>
-${taxed ? `<th class="num">${esc(t(lang, 'colGst'))}</th>` : ''}
+${columns.discounts ? `<th class="num">${esc(t(lang, 'colDiscount'))}</th>` : ''}
+${taxed ? `<th class="num">${esc(t(lang, 'colTaxable'))}</th><th class="num">${esc(t(lang, 'colGst'))}</th>` : ''}
 <th class="num">${esc(t(lang, 'colAmount'))}</th>
 </tr></thead>
 <tbody>
-${invoice.lines.map((l, i) => lineRow(lang, l, i, taxed)).join('\n')}
+${invoice.lines.map((l, i) => lineRow(lang, l, i, columns)).join('\n')}
 </tbody>
 </table>
 </div>

@@ -173,6 +173,8 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
           stateCode: business.stateCode,
           gstType: business.gstType,
           gstin: business.gstin,
+          phone: business.billPhone,
+          line: business.billLine,
         },
         prefix: business.invoicePrefix,
         // The customer's language, or the shop's bill language for a walk-in sale (FR-8.2).

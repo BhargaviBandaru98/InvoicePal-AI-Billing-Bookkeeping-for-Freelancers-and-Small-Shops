@@ -58,7 +58,7 @@ Business testBusiness({GstType gstType = GstType.unregistered}) => Business((b) 
   ..address.pincode = '500001'
   ..stateCode = StateCode.n36
   ..gstType = gstType
-  ..gstin = gstType == GstType.unregistered ? null : '36AABCU9603R1ZM'
+  ..gstin = gstType == GstType.unregistered ? null : '36AAAAA1111A1ZX'
   ..invoicePrefix = 'INV'
   ..language = Language.te
   ..reminderDefaults.enabled = true
@@ -96,7 +96,17 @@ class FakeAccountApi implements AccountApi {
   @override
   Future<Business> updateBusiness(BusinessUpdate change) => _answer(() {
         lastUpdate = change;
-        return testBusiness(gstType: gstType).rebuild((b) => b.reminderDefaults.replace(change.reminderDefaults!));
+        return testBusiness(gstType: gstType).rebuild((b) => b
+          ..name = change.name
+          ..address.replace(change.address)
+          ..stateCode = change.stateCode
+          ..gstType = change.gstType
+          ..gstin = change.gstin
+          ..billPhone = change.billPhone
+          ..billLine = change.billLine
+          ..invoicePrefix = change.invoicePrefix
+          ..language = change.language
+          ..reminderDefaults.replace(change.reminderDefaults));
       });
 }
 

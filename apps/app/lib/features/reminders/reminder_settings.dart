@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../invoices/invoice_common.dart' show currentBusiness;
+import '../setup/shop_fields.dart' show wholeBusiness;
 import 'owner_notifications.dart';
 import 'reminder_days.dart';
 
@@ -22,14 +23,14 @@ class ReminderSettings extends ConsumerStatefulWidget {
 class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
   bool _saving = false;
 
-  Future<void> _save(ReminderSchedule schedule) async {
+  Future<void> _save(Business business, ReminderSchedule schedule) async {
     final l = AppLocalizations.of(context);
     if (schedule.daysFromDue.isEmpty) return showToast(context, l.reminderPickDay);
     final session = ref.read(sessionProvider.notifier);
     final reminders = ref.read(remindersChangedProvider.notifier);
     setState(() => _saving = true);
     try {
-      final change = BusinessUpdate((b) => b.reminderDefaults.replace(schedule));
+      final change = wholeBusiness(business).rebuild((b) => b.reminderDefaults.replace(schedule));
       session.businessChanged(await ref.read(accountApiProvider).updateBusiness(change));
       reminders.changed();
       if (mounted) showToast(context, l.settingsSaved);
@@ -63,8 +64,9 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final t = Theme.of(context).textTheme;
-    final schedule = currentBusiness(ref)?.reminderDefaults;
-    if (schedule == null) return const SizedBox.shrink();
+    final business = currentBusiness(ref);
+    if (business == null) return const SizedBox.shrink();
+    final schedule = business.reminderDefaults;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,7 +74,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: schedule.enabled,
-            onChanged: _saving ? null : (v) => _save(schedule.rebuild((b) => b.enabled = v)),
+            onChanged: _saving ? null : (v) => _save(business, schedule.rebuild((b) => b.enabled = v)),
             title: Text(l.remindersLabel, style: t.titleLarge),
             subtitle: Text(l.remindersSettingsHelp),
           ),
@@ -80,7 +82,7 @@ class _ReminderSettingsState extends ConsumerState<ReminderSettings> {
             const SizedBox(height: Space.sm),
             ReminderDays(
               days: schedule.daysFromDue.toList(),
-              onChanged: _saving ? null : (days) => _save(schedule.rebuild((b) => b.daysFromDue.replace(days))),
+              onChanged: _saving ? null : (days) => _save(business, schedule.rebuild((b) => b.daysFromDue.replace(days))),
             ),
             if (ref.watch(pushServiceProvider) != null) ...[
               const SizedBox(height: Space.sm),

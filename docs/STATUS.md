@@ -17,6 +17,15 @@ _Last updated: 2026-12-12_
 - The e2e test has a new expense step. It and the sign-in step passed three runs in a row, against an API started
   without Redis. **The full e2e suite was not run here** (see known issues); CI runs it.
 
+### Done in Phase 5 (branch `phase-5/shop-details`, FR-2.1, asked for by the owner, D28)
+- Contract first: `PUT /v1/business` (whole record) replaces `PATCH`; `billPhone` and `billLine` on the business and on
+  the seller copied to a bill at Issue.
+- Setup and Settings → Shop details ask "Does your shop have a GST number?" in plain words. A shop that does not charge
+  GST sees no GST on items, bills and totals; its bill is titled "Bill", with phone and licence line under the address.
+- Checks: lint, typecheck, API unit tests, 127 app tests. In Chrome against an API started without Redis: setup, shop
+  details, an item, a bill and the customer's page for a shop with no GST number; and the e2e steps for setup, masters
+  and expenses with a GST shop. **Not run here:** the integration tests and the full e2e suite (CI runs both).
+
 ### Next
 - The capture part of F6 (D27): an expense by photo, voice or a typed line, the AI's category for a vendor never seen
   before, and keeping the bill's photo.
@@ -437,7 +446,6 @@ _Last updated: 2026-12-12_
 - Merge PRs #1 to #8 in order (the owner merges).
 
 ### Known issues (Phase 2)
-- `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.
 - CA to confirm the UQC for services and the 0.25% and 3% rates.
 - New Hindi and Telugu strings need the native-speaker review.
 - Integration tests for the masters and bills run only in CI (no Docker here).

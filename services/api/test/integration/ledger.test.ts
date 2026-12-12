@@ -72,6 +72,8 @@ async function bill(customerId: string | null) {
         stateCode: '36',
         gstType: 'regular',
         gstin: null,
+        phone: null,
+        line: null,
       },
       prefix: 'INV',
       language: 'te',

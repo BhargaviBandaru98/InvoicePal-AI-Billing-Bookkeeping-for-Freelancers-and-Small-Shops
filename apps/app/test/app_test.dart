@@ -102,6 +102,7 @@ void main() {
 
   testWidgets('switching to Hindi and Telugu translates the app and is saved', (tester) async {
     final prefs = await pumpApp(tester, size: const Size(1280, 900), location: '/app/settings', saved: {'settings.locale': 'en'});
+    await tester.ensureVisible(find.text('हिन्दी').last);
     await tester.tap(find.text('हिन्दी').last);
     await tester.pumpAndSettle();
     expect(find.text('डैशबोर्ड'), findsOneWidget);

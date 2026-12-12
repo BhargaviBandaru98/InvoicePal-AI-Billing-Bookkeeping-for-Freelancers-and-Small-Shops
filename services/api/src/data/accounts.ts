@@ -26,6 +26,9 @@ export type BusinessFields = {
   stateCode: StateCode;
   gstType: GstType;
   gstin: string | null;
+  /** Printed on bills (D28): a phone number, and one more line such as an FSSAI or drug licence number. */
+  billPhone: string | null;
+  billLine: string | null;
   invoicePrefix: string;
   language: Language;
   /** When payment reminders go out (D25). */
@@ -87,6 +90,8 @@ const businessSchema = new Schema<BusinessDoc>(
     stateCode: { type: String, enum: STATE_CODES, required: true },
     gstType: { type: String, enum: GST_TYPES, required: true },
     gstin: { type: String, default: null },
+    billPhone: { type: String, default: null },
+    billLine: { type: String, default: null },
     invoicePrefix: { type: String, required: true },
     language: { type: String, enum: LANGUAGES, required: true },
     reminderDefaults: { enabled: { type: Boolean, required: true }, daysFromDue: { type: [Number] } },
@@ -118,6 +123,9 @@ const toBusiness = (doc: BusinessDoc & { _id: Types.ObjectId }): BusinessRecord 
   stateCode: doc.stateCode,
   gstType: doc.gstType,
   gstin: doc.gstin,
+  // Shops set up before D28 have neither.
+  billPhone: doc.billPhone ?? null,
+  billLine: doc.billLine ?? null,
   invoicePrefix: doc.invoicePrefix,
   language: doc.language,
   reminderDefaults: {
