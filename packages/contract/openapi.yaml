@@ -2195,7 +2195,7 @@ components:
     Invoice:
       type: object
       required: [id, status, docType, number, financialYear, invoiceDate, dueDate, customerId, customer,
-        seller, placeOfSupply, interState, lines, totals, paidPaise, notes, language, createdAt, issuedAt,
+        seller, placeOfSupply, interState, lines, totals, paidPaise, notes, language, captureId, createdAt, issuedAt,
         cancelledAt, cancelReason]
       properties:
         id:
@@ -2248,6 +2248,11 @@ components:
             Part-paid while it is less than the total and Paid when it reaches it.
         notes:
           type: ['string', 'null']
+        captureId:
+          type: ['string', 'null']
+          description: >-
+            The capture this draft was made from by the Ledger agent (D21), kept for audit with its file and reading
+            (FR-1.6); null for a bill made by hand.
         language:
           description: >-
             Language of the customer's page and PDF, copied on Issue: the customer's preferred language, or the
@@ -2291,6 +2296,28 @@ components:
         The step running now, shown on the progress screen: transcribing (voice), extracting (reading items
         and prices), matching (to the owner's lists), checking_gst.
       enum: [transcribing, extracting, matching, checking_gst]
+    CaptureFlag:
+      type: object
+      required: [code, line, said]
+      description: >-
+        customer_not_matched / item_not_matched: not in the owner's lists (an unmatched item has GST rate 0 and no HSN
+        until the owner picks an item or sets them); customer_match_low / item_match_low: matched, but not surely;
+        customer_matched_by_ai / item_matched_by_ai: matched by a model, to be confirmed; unit_differs: said in another
+        unit than the item's; no_rate: no price said and none in the list; low_confidence: the reading was unsure;
+        total_differs: the total said differs from the bill's by more than one rupee; discount_dropped: the discount
+        said was more than the line.
+      properties:
+        code:
+          type: string
+          enum: [customer_not_matched, customer_match_low, customer_matched_by_ai, item_not_matched, item_match_low,
+            item_matched_by_ai, unit_differs, no_rate, low_confidence, total_differs, discount_dropped]
+        line:
+          type: ['integer', 'null']
+          minimum: 0
+          description: The draft line it is about, from 0; null for the customer or the total.
+        said:
+          type: ['string', 'null']
+          description: What was said or written, e.g. the name or the total, for the owner to compare.
     CaptureError:
       type: string
       description: >-
@@ -2419,7 +2446,8 @@ components:
           type: ['string', 'null']
     Capture:
       type: object
-      required: [id, kind, intent, status, step, text, fileKey, transcript, extraction, sure, aiBusyUntil, error, createdAt, updatedAt]
+      required: [id, kind, intent, status, step, text, fileKey, transcript, extraction, sure, aiBusyUntil, invoiceId, flags, error,
+        createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -2461,6 +2489,16 @@ components:
           description: >-
             Set while every AI provider is out of quota: the capture waits until about then and the owner may
             finish the bill by hand meanwhile (D19). Null otherwise.
+        invoiceId:
+          type: ['string', 'null']
+          description: >-
+            The draft invoice the Ledger agent made from a sale's reading (D21): matched customer and items, HSN,
+            GST rate and split. Null until then, for an expense (Phase 5) and when there is no reading to draft.
+        flags:
+          type: array
+          description: What the owner must check on the draft before issuing it (FR-1.4); empty when nothing.
+          items:
+            $ref: '#/components/schemas/CaptureFlag'
         error:
           description: Why the capture failed; null unless failed.
           oneOf:

@@ -1,26 +1,11 @@
 import { Router, type Request, type Response } from 'express';
-import type { BusinessRecord } from '../data/accounts.js';
-import {
-  pdfStateName,
-  type DraftFields,
-  type InvoiceRecord,
-  type InvoiceStore,
-  type PartyCustomer,
-} from '../data/invoices.js';
+import { pdfStateName, type InvoiceRecord, type InvoiceStore } from '../data/invoices.js';
 import type { PdfQueue } from '../queue/queues.js';
 import { indianDate, rupees } from '../render/format.js';
 import { t } from '../render/strings.js';
 import type { CustomerRecord, MasterStore } from '../data/masters.js';
-import {
-  docTypeFor,
-  financialYear,
-  indiaDate,
-  invoiceTotals,
-  InvoiceMathsError,
-  lineAmounts,
-  missingBuyerAddress,
-  supplyFor,
-} from '../domain/invoice.js';
+import { buildDraft } from '../domain/draft.js';
+import { financialYear, indiaDate, missingBuyerAddress } from '../domain/invoice.js';
 import { requireUser, type AccountDeps } from './accounts.js';
 import { sendError, type ErrorDetail } from './errors.js';
 import {
@@ -44,58 +29,6 @@ export type InvoiceDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
 };
 
 type Res = Response<unknown, WithBusiness>;
-
-const snapshot = (c: CustomerRecord): PartyCustomer => ({
-  name: c.name,
-  gstin: c.gstin,
-  stateCode: c.stateCode,
-  address: c.address,
-});
-
-/**
- * Works out every line and the totals with the business's current GST type and the place of supply
- * (the customer's state, or the shop's own for a walk-in sale). Tax is never taken from the client.
- */
-function buildDraft(
-  business: BusinessRecord,
-  input: DraftInput,
-  customer: CustomerRecord | null,
-): DraftFields | ErrorDetail[] {
-  const placeOfSupply = customer?.stateCode ?? business.stateCode;
-  const supply = supplyFor(business.gstType, business.stateCode, placeOfSupply);
-  const errors: ErrorDetail[] = [];
-  const lines = input.lines.flatMap((line, i) => {
-    try {
-      return [{ ...line, ...lineAmounts(line, supply) }];
-    } catch (err) {
-      if (!(err instanceof InvoiceMathsError)) throw err;
-      errors.push(
-        err.code === 'discount_too_large'
-          ? {
-              path: `lines.${i}.discount`,
-              message: 'The discount is more than the line',
-            }
-          : {
-              path: `lines.${i}.qty`,
-              message: 'This line comes to more than Rs 100 crore',
-            },
-      );
-      return [];
-    }
-  });
-  if (errors.length > 0) return errors;
-  return {
-    docType: docTypeFor(business.gstType),
-    dueDate: input.dueDate,
-    customerId: customer?.id ?? null,
-    customer: customer ? snapshot(customer) : null,
-    placeOfSupply,
-    interState: supply.interState,
-    lines,
-    totals: invoiceTotals(lines),
-    notes: input.notes,
-  };
-}
 
 export function invoiceRoutes(deps: InvoiceDeps): Router {
   const router = Router();

@@ -4,6 +4,7 @@ import { createRedisAiUsage, createRedisProviderQuota } from '../ai/quota.js';
 import { createAiRouter } from '../ai/router.js';
 import { createSpeechRouter } from '../ai/speech.js';
 import { loadEnv, s3Config } from '../config/env.js';
+import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoAgentRunStore } from '../data/agent-runs.js';
 import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
@@ -37,6 +38,7 @@ try {
   const speechProviders = speechProvidersFromEnv(env);
   const quota = createRedisProviderQuota(redis);
   const files = createFileStore(s3Config(env), env.FILES_DIR);
+  const invoices = createMongoInvoiceStore();
   const ai = {
     router: createAiRouter({ providers, quota }),
     speech: createSpeechRouter({ providers: speechProviders, quota }),
@@ -49,7 +51,7 @@ try {
     new Worker<PdfJobData>(
       QUEUE.pdf,
       pdfProcessor({
-        invoices: createMongoInvoiceStore(),
+        invoices,
         files,
         maker,
       }),
@@ -63,6 +65,8 @@ try {
         masters: createMongoMasterStore(),
         runs: createMongoAgentRunStore(),
         files,
+        accounts: createMongoAccountStore(),
+        invoices,
         ai,
       }),
       { ...base, concurrency: 5 },

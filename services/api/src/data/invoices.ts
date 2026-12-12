@@ -71,6 +71,8 @@ export type InvoiceRecord = Omit<DraftFields, 'docType'> & {
   language: Language | null;
   /** Paid so far, kept by the ledger (D15). */
   paidPaise: number;
+  /** The capture the Ledger agent drafted it from (D21); null for a bill made by hand. */
+  captureId: string | null;
   createdAt: Date;
   issuedAt: Date | null;
   cancelledAt: Date | null;
@@ -118,6 +120,7 @@ export interface InvoiceStore {
     businessId: string,
     idempotencyKey: string,
     fields: DraftFields,
+    captureId?: string,
   ): Promise<{ invoice: InvoiceRecord; created: boolean }>;
   saveDraft(businessId: string, id: string, fields: DraftFields): Promise<InvoiceRecord | null>;
   /** Numbers the draft, saves it as issued and lowers stock of tracked items, in one transaction. */
@@ -136,8 +139,9 @@ export interface InvoiceStore {
 }
 
 type LineDoc = Omit<InvoiceLine, 'itemId'> & { itemId: Types.ObjectId | null };
-type InvoiceDoc = Omit<InvoiceRecord, 'id' | 'customerId' | 'lines' | 'paidPaise'> & {
+type InvoiceDoc = Omit<InvoiceRecord, 'id' | 'customerId' | 'lines' | 'paidPaise' | 'captureId'> & {
   paidPaise?: number;
+  captureId?: Types.ObjectId | null;
   businessId: Types.ObjectId;
   customerId: Types.ObjectId | null;
   lines: LineDoc[];
@@ -260,6 +264,7 @@ const invoiceSchema = new Schema<InvoiceDoc>(
     notes: { type: String, default: null },
     language: { type: String, enum: LANGUAGES, default: null },
     idempotencyKey: { type: String, required: true },
+    captureId: { type: Schema.Types.ObjectId, default: null },
     shareToken: { type: String, default: null },
     pdfs: {
       en: { type: String, default: null },
@@ -391,6 +396,7 @@ const toInvoice = (doc: InvoiceDoc & { _id: Types.ObjectId; createdAt?: Date }):
   notes: doc.notes,
   language: doc.language ?? null,
   paidPaise: doc.paidPaise ?? 0,
+  captureId: doc.captureId ? doc.captureId.toString() : null,
   createdAt: doc.createdAt ?? new Date(0),
   issuedAt: doc.issuedAt,
   cancelledAt: doc.cancelledAt,
@@ -460,11 +466,12 @@ export function createMongoInvoiceStore(): InvoiceStore {
       return doc ? toInvoice(doc) : null;
     },
 
-    async createDraft(businessId, idempotencyKey, fields) {
+    async createDraft(businessId, idempotencyKey, fields, captureId) {
       try {
         const doc = await Invoices.create({
           ...toDoc(fields),
           businessId: new Types.ObjectId(businessId),
+          captureId: captureId ? new Types.ObjectId(captureId) : null,
           status: 'draft',
           number: null,
           financialYear: null,

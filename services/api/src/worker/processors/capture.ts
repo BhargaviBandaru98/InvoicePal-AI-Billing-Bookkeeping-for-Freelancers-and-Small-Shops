@@ -1,12 +1,17 @@
 import { DelayedError, type Job } from 'bullmq';
+import type { Extraction } from '../../agents/extraction.js';
 import { createExtractor } from '../../agents/extractor/agent.js';
+import { createLedger } from '../../agents/ledger/agent.js';
+import { leftovers } from '../../agents/ledger/draft.js';
 import { runStep } from '../../agents/runtime.js';
 import type { AiUsage } from '../../ai/quota.js';
 import type { AiRouter } from '../../ai/router.js';
 import type { SpeechRouter } from '../../ai/speech.js';
+import type { AccountStore } from '../../data/accounts.js';
 import type { AgentRunStore } from '../../data/agent-runs.js';
 import type { CaptureStore } from '../../data/captures.js';
 import type { MasterStore } from '../../data/masters.js';
+import type { InvoiceStore } from '../../data/invoices.js';
 import type { FileStore } from '../../files/store.js';
 import { CAPTURE_JOB_ATTEMPTS, type CaptureJobData } from '../../queue/queues.js';
 
@@ -18,6 +23,9 @@ export type CaptureDeps = {
   masters: MasterStore;
   runs: AgentRunStore;
   files: FileStore;
+  /** For the Ledger agent's draft invoice (D21). */
+  accounts: Pick<AccountStore, 'getBusiness'>;
+  invoices: Pick<InvoiceStore, 'createDraft'>;
   ai: AiSettings;
   clock?: () => number;
 };
@@ -64,10 +72,40 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     return { status: 'waiting', until };
   };
 
+  /**
+   * The Ledger agent (D21) on a sale's final reading: match by code, by a model only for names code could not match,
+   * then the draft invoice. Expenses wait for the expense log (Phase 5). A step that fails leaves the capture ready
+   * with its reading, for the owner to bill by hand. False when the capture was finished elsewhere meanwhile.
+   */
+  const draftSale = async (extraction: Extraction | null): Promise<boolean> => {
+    if (capture.intent !== 'sale' || extraction === null || capture.invoiceId !== null) return true;
+    const ledger = createLedger({ router: deps.ai.router, accounts: deps.accounts, masters: deps.masters, invoices: deps.invoices, clock });
+    if (!(await startStep(ledger.steps.match))) return false;
+    const { customers, items } = await lists();
+    const matched = await runStep(ledger, ledger.steps.match, { extraction, customers, items }, target, deps.runs, clock);
+    if (!matched.ok) return true;
+    let matching = matched.output;
+    const left = leftovers(extraction, matching);
+    if (
+      (left.customer !== null || left.items.length > 0) &&
+      (await mayUseAi(deps.ai, deps.ai.router.hasPrivate, businessId, captureId, clock()))
+    ) {
+      const step = ledger.steps.matchWithAi;
+      const byAi = await runStep(ledger, step, { extraction, customers, items, matching }, target, deps.runs, clock);
+      // Busy or failed: the draft is made with what code matched, never waiting.
+      if (byAi.ok && byAi.output.kind === 'matched') matching = byAi.output.matching;
+    }
+    if (!(await startStep(ledger.steps.draft))) return false;
+    const drafted = await runStep(ledger, ledger.steps.draft, { businessId, captureId, extraction, matching }, target, deps.runs, clock);
+    if (drafted.ok) await deps.captures.saveDraft(businessId, captureId, drafted.output.invoiceId, drafted.output.flags);
+    return true;
+  };
+
   // A photo (D20): a model that reads images, on a provider that does not use our data; otherwise the owner enters
   // the bill from the photo.
   if (capture.kind === 'image') {
     let sure = capture.sure === true;
+    let extraction = capture.extraction;
     if (capture.extractedBy === null && (await mayUseAi(deps.ai, deps.ai.router.readsPhotos, businessId, captureId, clock()))) {
       const step = extractor.steps.readPhoto;
       if (!(await startStep(step))) return { skipped: 'done' };
@@ -77,8 +115,10 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
         if (read.kind === 'busy') return wait(read.until);
         await deps.captures.saveExtraction(businessId, captureId, read.extraction, read.sure, 'ai');
         sure = read.sure;
+        extraction = read.extraction;
       }
     }
+    if (!(await draftSale(extraction))) return { skipped: 'done' };
     await deps.captures.finish(businessId, captureId);
     return { status: 'ready', sure };
   }
@@ -105,6 +145,7 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
 
   let sure = capture.extraction === null ? null : capture.sure;
   let by = capture.extractedBy;
+  let extraction = capture.extraction;
   if (sure === null) {
     const step = extractor.steps.extract;
     if (!(await startStep(step))) return { skipped: 'done' };
@@ -116,6 +157,7 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     await deps.captures.saveExtraction(businessId, captureId, outcome.output.extraction, outcome.output.sure, 'parser');
     sure = outcome.output.sure;
     by = 'parser';
+    extraction = outcome.output.extraction;
   }
 
   if (!sure && by === 'parser' && (await mayUseAi(deps.ai, deps.ai.router.available, businessId, captureId, clock()))) {
@@ -128,9 +170,11 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
       if (read.kind === 'busy') return wait(read.until);
       await deps.captures.saveExtraction(businessId, captureId, read.extraction, read.sure, 'ai');
       sure = read.sure;
+      extraction = read.extraction;
     }
   }
 
+  if (!(await draftSale(extraction))) return { skipped: 'done' };
   await deps.captures.finish(businessId, captureId);
   return { status: 'ready', sure: sure === true };
 }

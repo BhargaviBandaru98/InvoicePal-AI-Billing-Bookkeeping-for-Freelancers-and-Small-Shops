@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import { pino } from 'pino';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Extraction } from '../../src/agents/extraction.js';
 import { ProviderLimited, type ModelCall } from '../../src/ai/model.js';
 import type { Provider } from '../../src/ai/providers.js';
 import { createAiRouter } from '../../src/ai/router.js';
@@ -29,6 +30,7 @@ let app: Express;
 let stores: ReturnType<typeof memoryStores>;
 let runs: ReturnType<typeof memoryRuns>;
 let files: ReturnType<typeof memoryFiles>;
+let accounts: ReturnType<typeof fakeAccounts>;
 let businessId: string;
 let keys = 0;
 const key = () => `capture-key-${String(++keys).padStart(8, '0')}`;
@@ -37,7 +39,8 @@ beforeEach(async () => {
   stores = memoryStores();
   runs = memoryRuns();
   files = memoryFiles();
-  app = createApp({ logger, version: 'test', checks: [], accounts: fakeAccounts(), ...stores, ...pdfDeps(), files });
+  accounts = fakeAccounts();
+  app = createApp({ logger, version: 'test', checks: [], accounts, ...stores, ...pdfDeps(), files });
   const setup = await request(app).post('/v1/business').set(as('a')).send(validSetup());
   businessId = setup.body.business.id;
   await request(app).post('/v1/customers').set(as('a')).send({ name: 'Ravi Kumar', stateCode: '36' });
@@ -50,8 +53,18 @@ beforeEach(async () => {
 const capture = (text: string, k = key(), uid = 'a', over: object = {}) =>
   request(app).post('/v1/captures').set(as(uid)).set('Idempotency-Key', k).send({ kind: 'text', intent: 'sale', text, ...over });
 
-const deps = () => ({ captures: stores.captures, masters: stores.masters, runs, files, ai: noAi() });
+const deps = () => ({
+  captures: stores.captures,
+  masters: stores.masters,
+  runs,
+  files,
+  accounts: accounts.store,
+  invoices: stores.invoices,
+  ai: noAi(),
+});
 const process = (captureId: string) => processCapture(deps(), { businessId, captureId, jobId: captureId });
+/** The Extractor's runs only; the Ledger agent's are checked in its own tests. */
+const extractorRuns = () => runs.runs.filter((r) => r.agent === 'extractor');
 
 describe('POST /v1/captures (D18)', () => {
   it('saves a typed bill as queued and asks the worker to read it', async () => {
@@ -69,6 +82,8 @@ describe('POST /v1/captures (D18)', () => {
       extraction: null,
       sure: null,
       aiBusyUntil: null,
+      invoiceId: null,
+      flags: [],
       error: null,
       createdAt: '2026-12-12T05:00:00.000Z',
       updatedAt: '2026-12-12T05:00:00.000Z',
@@ -131,7 +146,7 @@ describe('the capture job (D18)', () => {
         items: [{ name: 'chawal', quantity: 2, unit: 'KGS', rate: 60 }],
       },
     });
-    expect(runs.runs).toEqual([
+    expect(extractorRuns()).toEqual([
       expect.objectContaining({
         businessId,
         agent: 'extractor',
@@ -166,7 +181,7 @@ describe('the capture job (D18)', () => {
       },
     };
     await processCapture({ ...deps(), masters: watching }, { businessId, captureId: body.id, jobId: null });
-    expect(steps).toEqual(['extracting']);
+    expect(steps).toEqual(['extracting', 'matching']);
   });
 
   it('resumes after a crash without reading the bill again, and leaves a finished capture alone', async () => {
@@ -174,9 +189,10 @@ describe('the capture job (D18)', () => {
     // A crash after the extraction was saved, before the capture was marked ready.
     const crashing = { ...stores.captures, finish: async () => Promise.reject(new Error('worker killed')) };
     await expect(processCapture({ ...deps(), captures: crashing }, { businessId, captureId: body.id, jobId: null })).rejects.toThrow();
-    expect(runs.runs).toHaveLength(1);
+    // The reading and the draft were saved before the crash: neither is made again.
+    expect(runs.runs.map((r) => r.step)).toEqual(['extract', 'match', 'draft']);
     expect(await process(body.id)).toEqual({ status: 'ready', sure: true });
-    expect(runs.runs).toHaveLength(1);
+    expect(runs.runs).toHaveLength(3);
     expect(await process(body.id)).toEqual({ skipped: 'done' });
     expect(await processCapture(deps(), { businessId: 'other', captureId: body.id, jobId: null })).toEqual({ skipped: 'not_found' });
   });
@@ -209,7 +225,7 @@ describe('the capture job (D18)', () => {
 });
 
 const NOW = Date.parse('2026-12-12T05:00:00Z');
-const aiReading = {
+const aiReading: Extraction = {
   intent: 'sale',
   language: 'en',
   party: { name: 'Ravi Kumar', confidence: 0.9 },
@@ -256,7 +272,7 @@ describe('reading a capture with the AI router (D19)', () => {
       extractedBy: 'ai',
       extraction: { party: { name: 'Ravi Kumar' }, items: [{ name: 'Sona Masoori Rice', rate: 50 }] },
     });
-    expect(runs.runs.map((r) => [r.step, r.model, r.promptVersion, r.tokens, r.error])).toEqual([
+    expect(extractorRuns().map((r) => [r.step, r.model, r.promptVersion, r.tokens, r.error])).toEqual([
       ['extract', null, null, null, null],
       ['readWithAi', 'groq:groq-model', 'extract-2', 42, null],
     ]);
@@ -280,7 +296,7 @@ describe('reading a capture with the AI router (D19)', () => {
     const limited = withAi(async () => JSON.stringify(aiReading), { dailyLimit: 0 });
     expect(await limited.run(unsure[1]!.body.id)).toEqual({ status: 'ready', sure: false });
     expect([first.calls, off.calls, limited.calls].map((c) => c.length)).toEqual([0, 0, 0]);
-    expect(runs.runs.every((r) => r.step === 'extract')).toBe(true);
+    expect(runs.runs.filter((r) => r.model !== null)).toEqual([]);
   });
 
   it('waits while every provider is busy, shows it, then reads the bill', async () => {
@@ -326,7 +342,7 @@ describe('reading a capture with the AI router (D19)', () => {
     expect(await run(body.id)).toEqual({ status: 'ready', sure: false });
     expect(await stores.captures.get(businessId, body.id)).toMatchObject({ status: 'ready', extractedBy: 'parser' });
     // Each failed provider call and each failed try is on record.
-    expect(runs.runs.slice(1).map((r) => [r.model, r.error])).toEqual([
+    expect(extractorRuns().slice(1).map((r) => [r.model, r.error])).toEqual([
       ['groq:groq-model', 'groq: reply not valid: not JSON'],
       [null, 'groq: reply not valid: not JSON'],
       ['groq:groq-model', 'groq: reply not valid: not JSON'],
@@ -484,6 +500,8 @@ describe('reading a voice note (D4, D20)', () => {
     expect(runs.runs.map((r) => [r.step, r.model])).toEqual([
       ['transcribe', 'groq:whisper-test'],
       ['extract', null],
+      ['match', null],
+      ['draft', null],
     ]);
   });
 
@@ -550,7 +568,11 @@ describe('reading a photo (D20)', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ model: 'vision-model', image: { contentType: 'image/jpeg', bytes: new Uint8Array([9, 9]) } });
     expect(await stores.captures.get(businessId, body.id)).toMatchObject({ extractedBy: 'ai', extraction: { party: { name: 'Ravi Kumar' } } });
-    expect(runs.runs.map((r) => [r.step, r.model])).toEqual([['readPhoto', 'groq:vision-model']]);
+    expect(runs.runs.map((r) => [r.step, r.model])).toEqual([
+      ['readPhoto', 'groq:vision-model'],
+      ['match', null],
+      ['draft', null],
+    ]);
   });
 
   it('leaves the photo for the owner to enter when no provider may read it', async () => {
@@ -565,5 +587,142 @@ describe('reading a photo (D20)', () => {
       expect(ai.calls).toHaveLength(0);
       expect(await stores.captures.get(businessId, body.id)).toMatchObject({ status: 'ready', extraction: null });
     }
+  });
+});
+
+describe('drafting a sale with the Ledger agent (D21)', () => {
+  const riceId = async () => (await stores.masters.namesForMatching(businessId)).items[0]!.id;
+  const invoiceOf = async (captureId: string) => {
+    const c = (await request(app).get(`/v1/captures/${captureId}`).set(as('a'))).body;
+    const invoice = c.invoiceId ? (await request(app).get(`/v1/invoices/${c.invoiceId}`).set(as('a'))).body : null;
+    return { capture: c, invoice };
+  };
+  const isMatchCall = (call: ModelCall) => call.instructions.includes('did not match');
+
+  it('makes a draft invoice with the matched customer and item, GST worked out in code', async () => {
+    const { body } = await capture('Ravi Kumar, 2 kg chawal 60');
+    expect(await process(body.id)).toEqual({ status: 'ready', sure: true });
+    const { capture: done, invoice } = await invoiceOf(body.id);
+    expect(done).toMatchObject({ status: 'ready', invoiceId: expect.any(String), flags: [] });
+    expect(invoice).toMatchObject({
+      status: 'draft',
+      captureId: body.id,
+      customer: { name: 'Ravi Kumar', stateCode: '36' },
+      interState: false,
+      dueDate: '2026-12-19',
+      lines: [{ itemId: await riceId(), name: 'Sona Masoori Rice', unit: 'KGS', qty: 2000, ratePaise: 6000, gstRate: 500 }],
+      // 120 rupees including 5% GST: 114.29 taxable, 2.86 CGST and 2.86 SGST.
+      totals: { taxablePaise: 11429, cgstPaise: 286, sgstPaise: 286, totalPaise: 12000 },
+    });
+    expect(runs.runs.map((r) => [r.agent, r.version, r.step])).toEqual([
+      ['extractor', '3', 'extract'],
+      ['ledger', '1', 'match'],
+      ['ledger', '1', 'draft'],
+    ]);
+  });
+
+  it('makes one draft however often the job runs', async () => {
+    const { body } = await capture('Ravi Kumar, 2 kg chawal 60');
+    const crashing = { ...stores.captures, finish: async () => Promise.reject(new Error('worker killed')) };
+    const target = { businessId, captureId: body.id, jobId: null };
+    await expect(processCapture({ ...deps(), captures: crashing }, target)).rejects.toThrow();
+    // The draft was saved but not yet linked when this crash happened.
+    const unlinked = { ...stores.captures, saveDraft: async () => Promise.reject(new Error('worker killed')) };
+    const again = await capture('Ravi Kumar, 2 kg chawal 60');
+    await expect(processCapture({ ...deps(), captures: unlinked }, { ...target, captureId: again.body.id })).rejects.toThrow();
+    expect(await process(body.id)).toEqual({ status: 'ready', sure: true });
+    expect(await process(again.body.id)).toEqual({ status: 'ready', sure: true });
+    const list = (await request(app).get('/v1/invoices').set(as('a'))).body.data;
+    expect(list).toHaveLength(2);
+  });
+
+  it('drafts nothing for an expense, which waits for the expense log', async () => {
+    const { body } = await capture('2 kg chawal 60', key(), 'a', { intent: 'expense' });
+    expect(await process(body.id)).toMatchObject({ status: 'ready' });
+    expect((await invoiceOf(body.id)).capture).toMatchObject({ invoiceId: null, flags: [] });
+    expect(runs.runs.map((r) => r.agent)).toEqual(['extractor']);
+  });
+
+  it('highlights an item not in the list and keeps it on the draft at GST 0', async () => {
+    const { body } = await capture('2 kg mangoes 100');
+    await process(body.id);
+    const { capture: done, invoice } = await invoiceOf(body.id);
+    expect(done.flags).toContainEqual({ code: 'item_not_matched', line: 0, said: 'mangoes' });
+    expect(invoice).toMatchObject({ customerId: null, lines: [{ itemId: null, name: 'mangoes', gstRate: 0, hsnSac: null }] });
+  });
+
+  it('asks a model, on a provider that does not use our data, only for names code could not match', async () => {
+    const { body } = await capture('Ravi Kumar 2 kg basmati 100');
+    const { calls, run } = withAi(async (call) =>
+      JSON.stringify(
+        isMatchCall(call)
+          ? { customer: null, items: [{ line: 0, item: 1 }] }
+          : { ...aiReading, items: [{ ...aiReading.items[0], name: 'basmati', rate: 50 }] },
+      ),
+    );
+    expect(await run(body.id)).toMatchObject({ status: 'ready' });
+    expect(calls.map(isMatchCall)).toEqual([false, true]);
+    // Only the leftover name and the lists go to the model; the matched customer does not.
+    expect(calls[1]!.input).toContain('line 0: basmati');
+    expect(calls[1]!.input).toContain('Customer said: (none)');
+    expect(calls[1]!.input).toContain('1. Sona Masoori Rice (chawal)');
+    const { capture: done, invoice } = await invoiceOf(body.id);
+    expect(done.flags).toEqual([{ code: 'item_matched_by_ai', line: 0, said: 'basmati' }]);
+    expect(invoice.lines[0]).toMatchObject({ itemId: await riceId(), name: 'Sona Masoori Rice', gstRate: 500, ratePaise: 5000 });
+    expect(runs.runs.find((r) => r.step === 'matchWithAi')).toMatchObject({ agent: 'ledger', model: 'groq:groq-model', promptVersion: 'match-1' });
+  });
+
+  it('refuses a model match outside the lists and drafts without it, never waiting for a busy provider', async () => {
+    for (const reply of [
+      async (call: ModelCall) => (isMatchCall(call) ? JSON.stringify({ customer: null, items: [{ line: 0, item: 9 }] }) : JSON.stringify({ ...aiReading, items: [{ ...aiReading.items[0], name: 'basmati' }] })),
+      async (call: ModelCall) => {
+        if (isMatchCall(call)) throw new ProviderLimited(60_000);
+        return JSON.stringify({ ...aiReading, items: [{ ...aiReading.items[0], name: 'basmati' }] });
+      },
+    ]) {
+      const { body } = await capture('Ravi Kumar 2 kg basmati 100');
+      const { run } = withAi(reply);
+      expect(await run(body.id)).toMatchObject({ status: 'ready' });
+      const { capture: done, invoice } = await invoiceOf(body.id);
+      expect(done.flags).toEqual([{ code: 'item_not_matched', line: 0, said: 'basmati' }]);
+      expect(invoice.lines[0]).toMatchObject({ itemId: null, name: 'basmati' });
+    }
+  });
+
+  it('never sends names to a provider that uses our data', async () => {
+    const calls: ModelCall[] = [];
+    const gemini: Provider = {
+      name: 'gemini',
+      model: 'gemini-model',
+      perMinute: 5,
+      perDay: 20,
+      trainsOnData: true,
+      visionModel: null,
+      adapter: { call: async (call) => (calls.push(call), { text: JSON.stringify({ ...aiReading, items: [{ ...aiReading.items[0], name: 'basmati' }] }), tokens: 1 }) },
+    };
+    const ai: AiSettings = { ...noAi(), router: createAiRouter({ providers: [gemini], quota: memoryProviderQuota(), clock: () => NOW }) };
+    const { body } = await capture('Ravi Kumar 2 kg basmati 100');
+    expect(await processCapture({ ...deps(), ai, clock: () => NOW }, { businessId, captureId: body.id, jobId: null })).toMatchObject({ status: 'ready' });
+    expect(calls.map(isMatchCall)).toEqual([false]);
+    expect((await invoiceOf(body.id)).capture.flags).toEqual([{ code: 'item_not_matched', line: 0, said: 'basmati' }]);
+  });
+
+  it('flags a total said that differs, and drops a discount larger than its line', async () => {
+    const { body } = await capture('Ravi Kumar 2 kg chawal 60');
+    const { run } = withAi(async () => '', {});
+    await stores.captures.saveExtraction(
+      businessId,
+      body.id,
+      { ...aiReading, items: [{ ...aiReading.items[0]!, name: 'chawal', rate: 60, discount: 500 }], statedTotal: 150 },
+      true,
+      'ai',
+    );
+    expect(await run(body.id)).toMatchObject({ status: 'ready' });
+    const { capture: done, invoice } = await invoiceOf(body.id);
+    expect(done.flags).toEqual([
+      { code: 'discount_dropped', line: 0, said: null },
+      { code: 'total_differs', line: null, said: '150' },
+    ]);
+    expect(invoice).toMatchObject({ lines: [{ discount: null }], totals: { totalPaise: 12000 } });
   });
 });

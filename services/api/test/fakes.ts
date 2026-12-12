@@ -50,6 +50,9 @@ export function memoryStore(): AccountStore {
     async findBusiness(ownerId) {
       return businesses.get(ownerId) ?? null;
     },
+    async getBusiness(businessId) {
+      return [...businesses.values()].find((b) => b.id === businessId) ?? null;
+    },
     async setUpBusiness(ownerId, input: SetupInput) {
       if (businesses.has(ownerId)) return null;
       const { ownerPhone, appLanguage, ...fields } = input;
@@ -245,11 +248,12 @@ export function memoryInvoices(masters?: MemoryMasters): MemoryInvoices {
       const found = find(businessId, id);
       return found ? strip(found) : null;
     },
-    async createDraft(businessId, key, fields) {
+    async createDraft(businessId, key, fields, captureId) {
       const first = rows.find((r) => r.businessId === businessId && r.key === key);
       if (first) return { invoice: strip(first), created: false };
       const row = {
         ...structuredClone(fields),
+        captureId: captureId ?? null,
         id: newId(),
         businessId,
         key,
@@ -402,6 +406,8 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
         sure: null,
         extractedBy: null,
         aiBusyUntil: null,
+        invoiceId: null,
+        flags: [],
         error: null,
         createdAt: at,
         updatedAt: at,
@@ -418,6 +424,7 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
       change(businessId, id, { extraction: structuredClone(extraction), sure, extractedBy: by, aiBusyUntil: null }),
     saveTranscript: (businessId, id, transcript) => change(businessId, id, { transcript, aiBusyUntil: null }),
     waitForAi: (businessId, id, until) => change(businessId, id, { aiBusyUntil: until }),
+    saveDraft: (businessId, id, invoiceId, flags) => change(businessId, id, { invoiceId, flags: structuredClone(flags) }),
     finish: (businessId, id) => change(businessId, id, { status: 'ready', step: null, aiBusyUntil: null }),
     fail: (businessId, id, error) => change(businessId, id, { status: 'failed', step: null, aiBusyUntil: null, error }),
   };

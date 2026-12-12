@@ -100,12 +100,33 @@ _Last updated: 2026-12-12_
   reading; a bill with only "Ravi", and a Telugu one, were read right but left unsure for the owner. Each AI
   capture counted once in `GET /ai/usage`.
 
+### Done in Phase 3 (branch `phase-3/ledger-agent`, D21)
+- Contract first: a capture shows `invoiceId` and `flags` (new `CaptureFlag` schema: code, line, said); an invoice
+  shows `captureId`. Dart client regenerated.
+- Ledger agent v1 (`agents/ledger/`): `match` (code, D17), `matchWithAi` (only names code could not match, numbered
+  lists, prompt `match-1`, only providers that do not use our data, never waits) and `draft` (HSN, GST rate and
+  price from the item, unit words, GST split and totals by the shared `domain/draft.ts`). Runs in the capture job
+  for a sale with a reading; an expense waits for Phase 5.
+- Data: `getBusiness` by ID for the worker; invoices keep `captureId`; captures keep `invoiceId` and `flags`
+  (`saveDraft`); the draft's key is `capture-<id>`, so a job that runs again makes no second draft. The AI router
+  has a `privateOnly` option.
+- Tests: the planning code (`ledger-agent.test.ts`) and the job end to end (draft, one draft per capture, expense,
+  item not in the list, a model's match, a bad or busy reply, no names to a provider that uses our data, a total
+  that differs, a discount dropped). Checks: lint, typecheck, API 275 tests pass; Dart client builds, `dart
+  analyze --no-fatal-warnings` and `flutter analyze` pass. Integration tests updated (CI only). E2E not run (no
+  screen changed).
+- Run on 2026-12-12 against the dev API and worker with the real keys ("Ledger Test shop", regular GST,
+  Telangana): a Hinglish rice bill drafted with CGST and SGST; a bill for a Karnataka customer drafted with IGST and
+  its total said (₹300 against ₹259) flagged; a Telugu bill matched "రవి" to Ravi Kumar, highlighted; "kandi
+  pappu" matched to Toor Dal by Groq (1.2 s), highlighted, and "biscuits" kept at GST 0 as not in the list; an
+  expense made no draft.
+
 ### Next in Phase 3 (one branch each, in this order)
-1. Ledger agent: draft invoice with GST from the extraction.
-2. App capture and review screens (FR-1.1 to FR-1.6): record (two minutes at most) and photo upload, "AI is busy"
-   from `aiBusyUntil`, the AI captures left today, the transcript, and a time-out message for a stuck capture.
-3. Agent runs page for the owner's staff view (D10).
-4. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
+1. App capture and review screens (FR-1.1 to FR-1.6): record (two minutes at most) and photo upload, "AI is busy"
+   from `aiBusyUntil`, the AI captures left today, the transcript, a time-out message for a stuck capture, and the
+   draft from the capture with its flags highlighted.
+2. Agent runs page for the owner's staff view (D10).
+3. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
 
 ### Known issues (Phase 3)
 - The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
@@ -117,8 +138,12 @@ _Last updated: 2026-12-12_
   from the 2026-12-12 runs.
 - OpenRouter's shared free pool often answers 429 ("rate-limited upstream"); the router cools it down for 60 s and
   moves on, so in practice Groq and Gemini carry most readings. Free model lists change; re-run `npm run ai:check`.
-- A first name only ("Ravi") or a name in another script ("రవి" for "Ravi Kumar") is not matched, so such bills
-  stay unsure for the owner; transliterated matching is for the eval to weigh.
+- A first name only ("Ravi") or a name in another script ("రవి" for "Ravi Kumar") leaves the reading unsure; the
+  Ledger agent then matches it with low confidence and highlights it on the draft (D21). The eval should weigh it.
+- The Ledger agent does not yet suggest an HSN for an item not in the list (GST 0 until the owner sets it) or save a
+  confirmed name as an alias; both need the review screen (D21).
+- An item not in the list gets a price that includes tax and GST 0; if the owner then sets a GST rate on the draft,
+  the price is split, so they should check the price too.
 - Provider free limits come from third-party reports and change often; re-check them on each dashboard.
 - Daily provider counts use the UTC day; Gemini resets at midnight Pacific time, and a 429 covers the gap.
 - A capture can wait up to a day for AI quota; the owner can finish it by hand meanwhile (review screen).
@@ -127,7 +152,8 @@ _Last updated: 2026-12-12_
   made with the Windows voice in English; Hindi and Telugu voice notes wait for real samples.
 - Upload links that never become captures leave files in the bucket; a B2 lifecycle rule comes with staging (D20).
 - B2 does not enforce the signed Content-Type on a PUT; the capture check refuses a file of another type (D20).
-- The dev database also holds "Uploads Test shop" and "AI Keys Test shop" users from the 2026-12-12 runs.
+- The dev database also holds "Uploads Test shop", "AI Keys Test shop" and "Ledger Test shop" users from the
+  2026-12-12 runs.
 - The CORS rule names only `http://localhost:8090`; add the staging and production origins to `CORS_ORIGINS` and run
   `npm run storage:cors -- --apply` for each bucket.
 

@@ -16,6 +16,11 @@ export type RouteCall = {
   mask: Omit<MaskOptions, 'names'>;
   /** A photo of the bill (D20): only providers that do not use our data and have a vision model get it. */
   image?: CallImage;
+  /**
+   * Only providers that do not use our data (D21): for a task that must see customer names, such as matching them
+   * to the business's lists, where masking would hide what is asked.
+   */
+  privateOnly?: boolean;
   /** The step's own deadline; when it fires the whole route stops. */
   signal: AbortSignal;
 };
@@ -37,6 +42,8 @@ export interface AiRouter {
   readonly available: boolean;
   /** Whether any provider may read a photo: one that does not use our data, with a vision model (D20). */
   readonly readsPhotos: boolean;
+  /** Whether any provider does not use our data, for privateOnly calls (D21). */
+  readonly hasPrivate: boolean;
   route<T>(schema: z.ZodType<T>, call: RouteCall, onFailedCall: (call: FailedCall) => Promise<void>): Promise<RouteResult<T>>;
 }
 
@@ -135,14 +142,17 @@ export function createAiRouter(options: {
     callTimeoutMs: options.callTimeoutMs ?? CALL_TIMEOUT_MS,
   };
   // An image cannot be masked, so photos go only to providers that do not use our data (requirements section 7).
-  const photoReaders = providers.filter((p) => !p.trainsOnData && p.visionModel !== null);
+  const privateProviders = providers.filter((p) => !p.trainsOnData);
+  const photoReaders = privateProviders.filter((p) => p.visionModel !== null);
 
   return {
     available: providers.length > 0,
     readsPhotos: photoReaders.length > 0,
+    hasPrivate: privateProviders.length > 0,
 
     async route(schema, call, onFailedCall) {
-      const attempts = (call.image ? photoReaders : providers).map((p) => ({
+      const pool = call.image ? photoReaders : call.privateOnly ? privateProviders : providers;
+      const attempts = pool.map((p) => ({
         provider: p.name,
         model: call.image ? (p.visionModel ?? p.model) : p.model,
         quota: p,

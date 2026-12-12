@@ -90,6 +90,7 @@ function bill(
     id: 'x',
     status: 'issued',
     paidPaise: 0,
+    captureId: null,
     docType: gstType === 'regular' ? 'tax_invoice' : 'bill_of_supply',
     number: 'INV/2026-27/0001',
     financialYear: '2026-27',
