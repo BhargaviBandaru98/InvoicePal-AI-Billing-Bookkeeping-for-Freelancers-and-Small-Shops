@@ -262,6 +262,7 @@ describe('drafts (FR-1.5, FR-2.4, FR-2.6)', () => {
       stateCode: '36',
       address: null,
       language: 'te',
+      remindersOff: false,
       archived: true,
     });
     const archived = await create(draft({ customerId: old.id }));
@@ -298,6 +299,7 @@ describe('issue (FR-2.3, FR-3.4, FR-9.1)', () => {
       stateCode: '36',
       address: null,
       language: 'te',
+      remindersOff: false,
       archived: false,
     });
     const res = await issue(second.body.id);
@@ -326,6 +328,7 @@ describe('issue (FR-2.3, FR-3.4, FR-9.1)', () => {
       stateCode: '36',
       address: null,
       language: 'te',
+      remindersOff: false,
       archived: false,
     });
     expect((await request(app).get(`/v1/invoices/${second.body.id}`).set(as('a'))).body.customer.name).toBe(

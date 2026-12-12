@@ -13,6 +13,8 @@ export type CustomerFields = {
   stateCode: StateCode;
   address: Address | null;
   language: Language;
+  /** The customer asked for no payment reminders (FR-4.5). */
+  remindersOff: boolean;
 };
 export type CustomerSave = CustomerFields & { archived: boolean };
 /** The ledger figures are written only by the ledger (D15), never by a customer save. */
@@ -86,6 +88,7 @@ const customerSchema = new Schema<CustomerDoc>(
     stateCode: { type: String, enum: STATE_CODES, required: true },
     address: { type: addressSchema, default: null },
     language: { type: String, enum: LANGUAGES, required: true },
+    remindersOff: { type: Boolean, default: false },
     archived: { type: Boolean, required: true, default: false },
     // Kept by the ledger (D15); ledgerVersion is written first in every ledger change to lock the customer.
     balancePaise: { type: Number, default: 0 },
@@ -129,6 +132,7 @@ const toCustomer = (doc: CustomerDoc & { _id: Types.ObjectId }): CustomerRecord 
   stateCode: doc.stateCode,
   address: toAddress(doc.address),
   language: doc.language,
+  remindersOff: doc.remindersOff ?? false,
   archived: doc.archived,
   balancePaise: doc.balancePaise ?? 0,
   oldestUnpaidDate: doc.oldestUnpaidDate ?? null,

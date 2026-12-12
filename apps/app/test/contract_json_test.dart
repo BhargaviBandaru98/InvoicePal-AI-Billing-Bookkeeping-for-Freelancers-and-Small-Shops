@@ -15,6 +15,7 @@ void main() {
       ..invoicePrefix = 'INV'
       ..language = Language.te
       ..reminderDefaults.enabled = true
+      ..reminderDefaults.daysFromDue.replace([-1, 0])
       ..ownerPhone = '9876543210'
       ..appLanguage = Language.en
       ..acceptTerms = true);
@@ -26,7 +27,27 @@ void main() {
     expect(json['stateCode'], '36');
     expect(json['gstType'], 'unregistered');
     expect(json['language'], 'te');
-    expect((json['reminderDefaults'] as Map)['enabled'], true);
+    expect(json['reminderDefaults'], {
+      'enabled': true,
+      'daysFromDue': [-1, 0],
+    });
+  });
+
+  test('reminder changes send null for the shop\'s schedule, and only the reminders of the business (D25)', () {
+    final shop = InvoiceReminderChange((b) => b.own = null);
+    expect(standardSerializers.serializeWith(InvoiceReminderChange.serializer, shop), {'own': null});
+
+    final settings = BusinessUpdate(
+      (b) => b
+        ..reminderDefaults.enabled = false
+        ..reminderDefaults.daysFromDue.replace([3]),
+    );
+    expect(standardSerializers.serializeWith(BusinessUpdate.serializer, settings), {
+      'reminderDefaults': {
+        'enabled': false,
+        'daysFromDue': [3],
+      },
+    });
   });
 
   test('saving a customer or item sends null for a cleared field (why edits use PUT, D12)', () {
@@ -37,6 +58,7 @@ void main() {
       ..stateCode = StateCode.n36
       ..address = null
       ..language = Language.te
+      ..remindersOff = false
       ..archived = true);
     final json = standardSerializers.serializeWith(CustomerUpdate.serializer, customer) as Map<String, Object?>;
     for (final key in ['whatsapp', 'gstin', 'address']) {
@@ -44,6 +66,7 @@ void main() {
       expect(json[key], isNull, reason: key);
     }
     expect(json['archived'], true);
+    expect(json['remindersOff'], false);
 
     final item = ItemUpdate((b) => b
       ..name = 'Rice'

@@ -102,6 +102,7 @@ async function customer() {
     stateCode: '36',
     address: null,
     language: 'te',
+    remindersOff: false,
   });
 }
 

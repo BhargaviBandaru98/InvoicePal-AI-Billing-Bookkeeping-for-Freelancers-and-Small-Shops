@@ -97,6 +97,7 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
   late final _pincode = TextEditingController(text: widget.customer?.address?.pincode);
   late String _stateCode;
   late String _language;
+  late bool _remindersOff = widget.customer?.remindersOff ?? false;
   bool _saving = false;
   Map<String, String> _serverErrors = {};
 
@@ -158,7 +159,8 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
           ..gstin = gstin.isEmpty ? null : gstin
           ..stateCode = StateCode.valueOf('n$_stateCode')
           ..address = address?.toBuilder()
-          ..language = Language.valueOf(_language)));
+          ..language = Language.valueOf(_language)
+          ..remindersOff = _remindersOff));
       } else {
         await api.saveCustomer(
           existing.id,
@@ -169,10 +171,13 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
             ..stateCode = StateCode.valueOf('n$_stateCode')
             ..address = address?.toBuilder()
             ..language = Language.valueOf(_language)
+            ..remindersOff = _remindersOff
             ..archived = archived ?? existing.archived),
         );
       }
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      ref.read(remindersChangedProvider.notifier).changed();
+      Navigator.of(context).pop(true);
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.code == 'validation_failed' && e.fields.isNotEmpty) {
@@ -275,6 +280,14 @@ class _CustomerFormState extends ConsumerState<CustomerForm> {
                 options: {for (final locale in supportedAppLocales) locale.languageCode: languageName(locale)},
                 selected: _language,
                 onSelected: (v) => setState(() => _language = v),
+              ),
+              const SizedBox(height: Space.sm),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: !_remindersOff,
+                onChanged: (v) => setState(() => _remindersOff = !v),
+                title: Text(l.remindersLabel),
+                subtitle: Text(l.customerRemindersHelp),
               ),
               const SizedBox(height: Space.xl),
               Wrap(

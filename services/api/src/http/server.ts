@@ -7,6 +7,7 @@ import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoLedgerStore } from '../data/ledger.js';
 import { createMongoMasterStore } from '../data/masters.js';
+import { createMongoReminderStore } from '../data/reminders.js';
 import { createMongoStaffStore } from '../data/staff.js';
 import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
@@ -46,6 +47,7 @@ try {
     masters: createMongoMasterStore(),
     invoices: createMongoInvoiceStore(),
     ledger: createMongoLedgerStore(),
+    reminders: createMongoReminderStore(),
     pdfQueue,
     // Without S3 (development), upload links point at the API's own /dev-uploads route.
     files: createFileStore(s3Config(env), env.FILES_DIR, { baseUrl: publicBaseUrl(env) }),

@@ -2,7 +2,37 @@
 
 _Last updated: 2026-12-12_
 
-## Current phase: Phase 3 — AI capture (in progress)
+## Current phase: Phase 4 — Payment reminders (in progress)
+
+### Done in Phase 4 (branch `phase-4/reminders`, FR-4.1 to FR-4.5 except the notification, D25)
+- Contract first: `GET /v1/reminders` (due now), `GET`, `PUT` and `POST /v1/invoices/:id/reminders` (the bill's
+  reminders, its own schedule, sent or skipped), `remindersOff` on customers, error `quiet_hours`.
+- `services/api/src/domain/reminders.ts`: works out a bill's reminders from its due date and schedule (pure code).
+  `src/data/reminders.ts` stores only sent and skipped ones, one row per bill and day. No job and no AI.
+- Messages before, on and after the due date in three languages (`src/render/strings.ts`).
+- App: "Reminders to send" card on the dashboard and its list (Send on WhatsApp, Skip, Open bill); the bill's reminder
+  log and its own days; the shop's days in Settings; a reminders switch on the customer form.
+- Checks: lint, typecheck, 318 API unit tests, 107 app tests, the agent eval. The e2e test now also checks that an
+  issued bill shows its planned reminders and a paid one none: 5 of 5 passed, three runs in a row, against Atlas. An
+  earlier run, made while the other checks were running, failed: four requests (one of them the payments list, which is
+  not new) got no answer within 15 seconds. The cause was not found; it did not come back.
+- Integration tests (`test/integration/reminders.test.ts` is new) need Docker and were not run on this machine; CI runs
+  them.
+- Run in a browser on 2026-12-12 against the dev API and database: list, send, log, the bill's own days and back,
+  Settings, and the bill at 360 px in Telugu. WhatsApp itself was not opened, only its link checked.
+
+### Next
+- Second Phase 4 pull request: tell the owner that reminders are waiting, with Firebase Cloud Messaging (FR-4.2). Needs
+  a web push key pair (VAPID) from the Firebase console.
+- After Phase 4 and before real shops use the app: test capture with real bills, voice notes and photos (D24).
+- Not decided: a report of what the AI read against what the owner corrected.
+
+### Known issues (Phase 4)
+- A reminder counts as sent when WhatsApp opens; InvoicePal cannot see whether the owner pressed send there (D25).
+- A shop without Phase 4's setting uses the usual days: 1 day before, on the day, 3 and 7 days after.
+- The new Hindi and Telugu strings and messages need the native-speaker review.
+
+## Phase 3 — AI capture (built; PRs open)
 
 ### Done in Phase 3 (branch `phase-3/bill-parser`, FR-1.2, FR-1.3, D17)
 - `services/api/src/agents/extraction.ts`: the `Extraction` schema from the requirements (section 7), checked by

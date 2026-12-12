@@ -60,7 +60,8 @@ Business testBusiness({GstType gstType = GstType.unregistered}) => Business((b) 
   ..gstin = gstType == GstType.unregistered ? null : '36AABCU9603R1ZM'
   ..invoicePrefix = 'INV'
   ..language = Language.te
-  ..reminderDefaults.enabled = true);
+  ..reminderDefaults.enabled = true
+  ..reminderDefaults.daysFromDue.replace([-1, 0, 3, 7]));
 
 /// The API without a server. Set [failWith] to make the next call fail.
 class FakeAccountApi implements AccountApi {
@@ -70,6 +71,7 @@ class FakeAccountApi implements AccountApi {
   final GstType gstType;
   ApiError? failWith;
   BusinessSetup? lastSetup;
+  BusinessUpdate? lastUpdate;
 
   Future<T> _answer<T>(T Function() value) async {
     final error = failWith;
@@ -88,6 +90,12 @@ class FakeAccountApi implements AccountApi {
         lastSetup = setup;
         hasBusiness = true;
         return sessionFor(gstType: gstType, staff: staff);
+      });
+
+  @override
+  Future<Business> updateBusiness(BusinessUpdate change) => _answer(() {
+        lastUpdate = change;
+        return testBusiness(gstType: gstType).rebuild((b) => b.reminderDefaults.replace(change.reminderDefaults!));
       });
 }
 
@@ -143,6 +151,7 @@ class FakeMasterApi implements MasterApi {
           ..stateCode = c.stateCode
           ..address = c.address?.toBuilder()
           ..language = c.language ?? Language.te
+          ..remindersOff = c.remindersOff ?? false
           ..archived = false
           ..balancePaise = 0
           ..oldestUnpaidDate = null);
@@ -169,6 +178,7 @@ class FakeMasterApi implements MasterApi {
           ..stateCode = c.stateCode
           ..address = c.address?.toBuilder()
           ..language = c.language
+          ..remindersOff = c.remindersOff
           ..archived = c.archived
           // Only the ledger changes these (D15).
           ..balancePaise = customers[index].balancePaise
@@ -667,6 +677,56 @@ class FakePaymentApi implements PaymentApi {
           ..overduePaise = overdue.fold(0, (s, i) => s! + left(i))
           ..overdueBillCount = overdue.length);
       });
+}
+
+/// A bill of Ravi's, due on 18 December, whose reminder is waiting.
+DueReminder dueReminder({String invoiceId = 'bill1', int daysFromDue = 0, bool hasWhatsapp = true}) => DueReminder(
+  (b) => b
+    ..invoiceId = invoiceId
+    ..invoiceNumber = 'INV/2026-27/0001'
+    ..customerName = 'Ravi'
+    ..dueDate = '2026-12-18'
+    ..daysFromDue = daysFromDue
+    ..amountPaise = 4100
+    ..hasWhatsapp = hasWhatsapp
+    ..message = 'Please pay'
+    ..whatsappUrl = 'https://wa.me/919123456789?text=Please%20pay',
+);
+
+/// Reminders without a server: [waiting] is the list to send, [log] what every bill answers.
+class FakeReminderApi implements ReminderApi {
+  FakeReminderApi({List<DueReminder> waiting = const [], InvoiceReminders? log})
+    : waiting = [...waiting],
+      log = log ?? InvoiceReminders((b) => b.offReason = ReminderOff.noCustomer);
+  final List<DueReminder> waiting;
+  InvoiceReminders log;
+  final recorded = <(String, int, ReminderRecord)>[];
+  final changes = <ReminderSchedule?>[];
+  ApiError? failWith;
+
+  @override
+  Future<DueReminders> due() async => DueReminders(
+    (b) => b
+      ..total = waiting.length
+      ..data.replace(waiting),
+  );
+
+  @override
+  Future<InvoiceReminders> ofInvoice(String invoiceId) async => log;
+
+  @override
+  Future<InvoiceReminders> change(String invoiceId, ReminderSchedule? own) async {
+    changes.add(own);
+    return log = log.rebuild((b) => b.own = own?.toBuilder());
+  }
+
+  @override
+  Future<InvoiceReminders> record(String invoiceId, int daysFromDue, ReminderRecord status) async {
+    if (failWith case final error?) throw error;
+    recorded.add((invoiceId, daysFromDue, status));
+    waiting.removeWhere((r) => r.invoiceId == invoiceId);
+    return log;
+  }
 }
 
 /// AI capture without the API: get() answers from [answers] in turn, the last one again and again.

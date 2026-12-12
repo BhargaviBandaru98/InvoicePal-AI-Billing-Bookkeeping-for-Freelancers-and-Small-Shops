@@ -42,9 +42,9 @@ describe('MongoDB master store', () => {
 
   it('keeps customers per business and sorts names without regard to case', async () => {
     for (const name of ['suresh', 'Anil', 'Ravi']) {
-      await store.createCustomer(shopA, { name, whatsapp: null, gstin: null, stateCode: '36', address: null, language: 'te' });
+      await store.createCustomer(shopA, { name, whatsapp: null, gstin: null, stateCode: '36', address: null, language: 'te', remindersOff: false });
     }
-    await store.createCustomer(shopB, { name: 'Other', whatsapp: null, gstin: null, stateCode: '27', address: null, language: 'en' });
+    await store.createCustomer(shopB, { name: 'Other', whatsapp: null, gstin: null, stateCode: '27', address: null, language: 'en', remindersOff: false });
 
     const listA = await store.listCustomers(shopA, all);
     expect(listA.data.map((c) => c.name)).toEqual(['Anil', 'Ravi', 'suresh']);
@@ -61,6 +61,7 @@ describe('MongoDB master store', () => {
       stateCode: '36',
       address: { line1: '1 Lane', city: 'Hyderabad', pincode: '500001' },
       language: 'te',
+      remindersOff: false,
     });
     const saved = await store.saveCustomer(shopA, created.id, {
       ...created,

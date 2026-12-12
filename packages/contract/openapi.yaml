@@ -36,6 +36,10 @@ tags:
     description: >-
       Payments, adjustments and the udhaar ledger (F5, D15). A general payment pays the oldest unpaid bills
       and udhaar first; mistakes are voided with a reason, never deleted. Also the dashboard figures.
+  - name: reminders
+    description: >-
+      Payment reminders (F4, D25). They are worked out from the due date and the schedule; only sent and skipped
+      ones are stored. The owner sends each one from their own WhatsApp.
   - name: captures
     description: >-
       A bill the owner types (and later speaks or snaps) for the agents to read (F1, D18). The capture is saved
@@ -753,6 +757,124 @@ paths:
           $ref: '#/components/responses/NotFound'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /invoices/{id}/reminders:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [reminders]
+      operationId: getInvoiceReminders
+      summary: The bill's reminders, planned, sent and skipped (FR-4.5)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The reminders, earliest first.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceReminders'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [reminders]
+      operationId: setInvoiceReminders
+      summary: Give the bill its own schedule, or the shop's again (FR-4.1)
+      description: Only for an unpaid bill with a customer.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceReminderChange'
+      responses:
+        '200':
+          description: The bill's reminders after the change.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceReminders'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [reminders]
+      operationId: recordReminder
+      summary: Record the reminder that is due as sent or skipped (FR-4.5)
+      description: >-
+        Only the one reminder that is due now. Sent is refused outside 9 am to 8 pm in India with `quiet_hours`
+        (FR-4.3). A reminder already sent or skipped keeps its first answer, so a repeat never counts twice.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderAction'
+      responses:
+        '200':
+          description: The bill's reminders after the change.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceReminders'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /reminders:
+    get:
+      tags: [reminders]
+      operationId: listDueReminders
+      summary: The reminders to send now, with the WhatsApp message ready (FR-4.2)
+      description: >-
+        At most one per unpaid bill, the longest overdue first, at most 100; `total` counts them all.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The reminders.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueReminders'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /payments:
     post:
       tags: [payments]
@@ -1465,6 +1587,7 @@ components:
                 - invalid_state
                 - has_payments
                 - nothing_due
+                - quiet_hours
             message:
               type: string
               description: English text for logs and developers, not shown to users.
@@ -1531,14 +1654,127 @@ components:
         pincode:
           type: string
           pattern: '^[1-9][0-9]{5}$'
-    ReminderDefaults:
+    ReminderSchedule:
       type: object
-      required: [enabled]
+      required: [enabled, daysFromDue]
       additionalProperties: false
-      description: Phase 1 keeps only on or off; the schedule is added in Phase 4.
+      description: When payment reminders go out (FR-4.1, D25).
       properties:
         enabled:
           type: boolean
+        daysFromDue:
+          type: array
+          description: >-
+            Days from the due date, each once: -1 is the day before, 0 the due date, 3 three days after. Kept
+            while reminders are off.
+          minItems: 1
+          maxItems: 10
+          items:
+            type: integer
+            minimum: -30
+            maximum: 60
+    ReminderStatus:
+      type: string
+      enum: [scheduled, due, sent, skipped, missed]
+      description: >-
+        due: the owner can send or skip it now. missed: its day passed and a later one took its place.
+    ReminderOff:
+      type: string
+      enum: [draft, cancelled, paid, no_customer, customer_off, bill_off, shop_off]
+      description: Why no more reminders are planned for the bill.
+    InvoiceReminder:
+      type: object
+      required: [daysFromDue, date, status, recordedAt]
+      properties:
+        daysFromDue:
+          type: integer
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        status:
+          $ref: '#/components/schemas/ReminderStatus'
+        recordedAt:
+          type: ['string', 'null']
+          format: date-time
+          description: When it was sent or skipped.
+    InvoiceReminders:
+      type: object
+      required: [offReason, own, reminders]
+      properties:
+        offReason:
+          oneOf:
+            - $ref: '#/components/schemas/ReminderOff'
+            - type: 'null'
+          description: Null while reminders are planned.
+        own:
+          oneOf:
+            - $ref: '#/components/schemas/ReminderSchedule'
+            - type: 'null'
+          description: The bill's own schedule; null when it uses the shop's.
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceReminder'
+    InvoiceReminderChange:
+      type: object
+      required: [own]
+      additionalProperties: false
+      properties:
+        own:
+          oneOf:
+            - $ref: '#/components/schemas/ReminderSchedule'
+            - type: 'null'
+          description: The bill's own schedule, or null for the shop's.
+    ReminderRecord:
+      type: string
+      enum: [sent, skipped]
+    ReminderAction:
+      type: object
+      required: [daysFromDue, status]
+      additionalProperties: false
+      properties:
+        daysFromDue:
+          type: integer
+          description: Which of the bill's reminders, as listed.
+        status:
+          $ref: '#/components/schemas/ReminderRecord'
+    DueReminder:
+      type: object
+      required: [invoiceId, invoiceNumber, customerName, dueDate, daysFromDue, amountPaise, hasWhatsapp, message, whatsappUrl]
+      properties:
+        invoiceId:
+          type: string
+        invoiceNumber:
+          type: string
+        customerName:
+          type: string
+        dueDate:
+          $ref: '#/components/schemas/IndiaDate'
+        daysFromDue:
+          type: integer
+        amountPaise:
+          type: integer
+          description: What is still to pay on the bill (FR-4.4).
+        hasWhatsapp:
+          type: boolean
+          description: False when the customer has no WhatsApp number; WhatsApp then asks for the contact.
+        message:
+          type: string
+          description: The text, in the customer's language, ending with the bill's link.
+        whatsappUrl:
+          type: string
+          format: uri
+          description: A wa.me link with the message.
+    DueReminders:
+      type: object
+      required: [total, data]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueReminder'
     User:
       type: object
       required: [id, name, email, phone, appLanguage, termsAcceptedAt]
@@ -1584,7 +1820,7 @@ components:
         language:
           $ref: '#/components/schemas/Language'
         reminderDefaults:
-          $ref: '#/components/schemas/ReminderDefaults'
+          $ref: '#/components/schemas/ReminderSchedule'
     Session:
       type: object
       required: [user, business, staff]
@@ -1621,7 +1857,7 @@ components:
         language:
           $ref: '#/components/schemas/Language'
         reminderDefaults:
-          $ref: '#/components/schemas/ReminderDefaults'
+          $ref: '#/components/schemas/ReminderSchedule'
         ownerPhone:
           $ref: '#/components/schemas/IndianMobile'
         appLanguage:
@@ -1656,7 +1892,7 @@ components:
         language:
           $ref: '#/components/schemas/Language'
         reminderDefaults:
-          $ref: '#/components/schemas/ReminderDefaults'
+          $ref: '#/components/schemas/ReminderSchedule'
     Unit:
       type: string
       description: >-
@@ -1691,7 +1927,7 @@ components:
       maxLength: 60
     Customer:
       type: object
-      required: [id, name, whatsapp, gstin, stateCode, address, language, archived, balancePaise, oldestUnpaidDate]
+      required: [id, name, whatsapp, gstin, stateCode, address, language, remindersOff, archived, balancePaise, oldestUnpaidDate]
       properties:
         id:
           type: string
@@ -1713,6 +1949,9 @@ components:
             - type: 'null'
         language:
           $ref: '#/components/schemas/Language'
+        remindersOff:
+          type: boolean
+          description: The customer gets no payment reminders (FR-4.5).
         archived:
           type: boolean
         balancePaise:
@@ -1745,9 +1984,12 @@ components:
           $ref: '#/components/schemas/Address'
         language:
           $ref: '#/components/schemas/Language'
+        remindersOff:
+          type: boolean
+          default: false
     CustomerUpdate:
       type: object
-      required: [name, whatsapp, gstin, stateCode, address, language, archived]
+      required: [name, whatsapp, gstin, stateCode, address, language, remindersOff, archived]
       additionalProperties: false
       description: The whole customer; null clears an optional field.
       properties:
@@ -1771,6 +2013,8 @@ components:
             - type: 'null'
         language:
           $ref: '#/components/schemas/Language'
+        remindersOff:
+          type: boolean
         archived:
           type: boolean
     CustomerPage:

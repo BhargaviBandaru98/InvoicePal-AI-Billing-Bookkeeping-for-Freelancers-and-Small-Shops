@@ -94,6 +94,10 @@ test('makes, issues and shares a bill', async () => {
   await alert(page).getByRole('button', { name: 'Confirm and issue' }).click();
   await expect(page.getByText('INV/2026-27/0001').first()).toBeVisible();
   await expect(page.getByText('Due', { exact: true })).toBeVisible();
+  // Its reminders are planned (D25); the first is the day before it is due, so nothing is waiting to be sent.
+  await expect(page.getByText('1 day before')).toBeVisible();
+  await expect(page.getByText('7 days after')).toBeVisible();
+  await expect(page.getByText('Send or skip')).toBeHidden();
 
   const shared = page.waitForResponse((r) => r.url().endsWith('/share') && r.request().method() === 'POST');
   await page.getByRole('button', { name: 'Share' }).click();
@@ -149,6 +153,8 @@ test('records a part payment, then the rest', async () => {
   await alert(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Paid', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Record payment' })).toBeHidden();
+  // A paid bill has no reminders left (FR-4.4).
+  await expect(page.getByText('1 day before')).toBeHidden();
 });
 
 test('keeps the udhaar ledger and the dashboard right', async () => {

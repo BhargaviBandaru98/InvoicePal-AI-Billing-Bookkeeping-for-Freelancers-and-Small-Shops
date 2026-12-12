@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import mongoose, { Schema, Types } from 'mongoose';
 import { GST_TYPES, STATE_CODES, type GstType, type StateCode } from '../domain/gst.js';
 import { invoiceNumber, type DocType, type Discount, type LineAmounts, type Totals } from '../domain/invoice.js';
+import type { ReminderSchedule } from '../domain/reminders.js';
 import { LANGUAGES, type Address, type Language } from './accounts.js';
 import { applyAgain } from './ledger.js';
 import { escapeRegex, UNITS, type Page, type Unit } from './masters.js';
@@ -149,6 +150,7 @@ type InvoiceDoc = Omit<InvoiceRecord, 'id' | 'customerId' | 'lines' | 'paidPaise
   shareToken: string | null;
   pdfs: PdfKeys;
   ledgerVersion?: number;
+  reminders?: ReminderSchedule | null;
 };
 type CounterDoc = {
   businessId: Types.ObjectId;
@@ -274,6 +276,14 @@ const invoiceSchema = new Schema<InvoiceDoc>(
     // Kept by the ledger (D15); ledgerVersion locks a walk-in bill while its payments change.
     paidPaise: { type: Number, default: 0 },
     ledgerVersion: { type: Number, default: 0 },
+    // The bill's own reminder schedule (D25), read and written by data/reminders.ts; null uses the shop's.
+    reminders: {
+      type: new Schema<ReminderSchedule>(
+        { enabled: { type: Boolean, required: true }, daysFromDue: { type: [Number], required: true } },
+        { _id: false },
+      ),
+      default: null,
+    },
     issuedAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
     cancelReason: { type: String, default: null },

@@ -47,6 +47,7 @@ void main() {
 
   testWidgets('staff open it from Settings and see each try with its time, model or error', (tester) async {
     await pump(tester, location: '/app/settings');
+    await tester.ensureVisible(find.text('Agent runs'));
     await tester.tap(find.text('Agent runs'));
     await tester.pumpAndSettle();
     expect(find.text('Lakshmi Kirana · extractor · readWithAi'), findsNWidgets(2));

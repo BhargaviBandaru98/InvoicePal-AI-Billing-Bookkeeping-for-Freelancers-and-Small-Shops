@@ -1547,5 +1547,152 @@
   "runNoBusiness": "Deleted business",
   "@runNoBusiness": {
     "description": "The business of a run no longer exists"
+  },
+  "remindersTitle": "Reminders to send",
+  "@remindersTitle": {
+    "description": "Title of the list of payment reminders due now"
+  },
+  "remindersHint": "One tap opens WhatsApp with the message ready.",
+  "@remindersHint": {
+    "description": "Line above the list of reminders"
+  },
+  "reminderHours": "Reminders can be sent from 9 am to 8 pm.",
+  "@reminderHours": {
+    "description": "Shown outside the sending hours"
+  },
+  "noRemindersTitle": "Nothing to send now",
+  "@noRemindersTitle": {
+    "description": "Empty list of reminders"
+  },
+  "noRemindersBody": "Reminders show here when a bill is due.",
+  "@noRemindersBody": {
+    "description": "Empty list of reminders, second line"
+  },
+  "reminderSend": "Send on WhatsApp",
+  "@reminderSend": {
+    "description": "Button: opens WhatsApp with the reminder"
+  },
+  "reminderSkip": "Skip",
+  "@reminderSkip": {
+    "description": "Button: do not send this reminder"
+  },
+  "openBill": "Open bill",
+  "@openBill": {
+    "description": "Button: opens the bill"
+  },
+  "reminderNoNumber": "No WhatsApp number: choose the contact in WhatsApp",
+  "@reminderNoNumber": {
+    "description": "Customer without a WhatsApp number"
+  },
+  "whatsappNotOpened": "WhatsApp did not open. The reminder is not marked as sent.",
+  "@whatsappNotOpened": {
+    "description": "WhatsApp could not be opened"
+  },
+  "reminderSentToast": "Marked as sent",
+  "@reminderSentToast": {
+    "description": "After a reminder was opened in WhatsApp"
+  },
+  "reminderSkippedToast": "Reminder skipped",
+  "@reminderSkippedToast": {
+    "description": "After a reminder was skipped"
+  },
+  "dashReminders": "Reminders to send: {count}",
+  "@dashReminders": {
+    "description": "Home card: how many reminders are due",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dashRemindersHint": "Ask for payment on WhatsApp",
+  "@dashRemindersHint": {
+    "description": "Home card, second line"
+  },
+  "reminderBefore": "{count, plural, =1{1 day before} other{{count} days before}}",
+  "@reminderBefore": {
+    "description": "Reminder day before the due date",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderOnDue": "On the due date",
+  "@reminderOnDue": {
+    "description": "Reminder on the due date"
+  },
+  "reminderAfter": "{count, plural, =1{1 day after} other{{count} days after}}",
+  "@reminderAfter": {
+    "description": "Reminder day after the due date",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSent": "Sent",
+  "@reminderSent": {
+    "description": "Reminder status"
+  },
+  "reminderSkipped": "Skipped",
+  "@reminderSkipped": {
+    "description": "Reminder status"
+  },
+  "reminderMissed": "Not sent",
+  "@reminderMissed": {
+    "description": "Reminder status: its day passed and a later one took its place"
+  },
+  "reminderPlanned": "Planned",
+  "@reminderPlanned": {
+    "description": "Reminder status: its day has not come"
+  },
+  "reminderOpenList": "Send or skip",
+  "@reminderOpenList": {
+    "description": "Button on a due reminder: opens the list of reminders"
+  },
+  "remindersChange": "Change",
+  "@remindersChange": {
+    "description": "Button: change the bill's reminder schedule"
+  },
+  "remindersForBill": "Reminders for this bill",
+  "@remindersForBill": {
+    "description": "Title of the bill's schedule dialog"
+  },
+  "remindersAsShop": "As in Settings",
+  "@remindersAsShop": {
+    "description": "The bill uses the shop's reminder days"
+  },
+  "remindersOwnDays": "Other days",
+  "@remindersOwnDays": {
+    "description": "The bill has its own reminder days"
+  },
+  "remindersNone": "No reminders",
+  "@remindersNone": {
+    "description": "The bill gets no reminders"
+  },
+  "reminderPickDay": "Choose at least one day",
+  "@reminderPickDay": {
+    "description": "No reminder day is chosen"
+  },
+  "remindersOffCustomer": "This customer gets no reminders. Change it in the customer's details.",
+  "@remindersOffCustomer": {
+    "description": "Why a bill has no reminders"
+  },
+  "remindersOffBill": "Reminders are off for this bill.",
+  "@remindersOffBill": {
+    "description": "Why a bill has no reminders"
+  },
+  "remindersOffShop": "Reminders are off in Settings.",
+  "@remindersOffShop": {
+    "description": "Why a bill has no reminders"
+  },
+  "remindersSettingsHelp": "Choose the days to remind customers about unpaid bills. You send each reminder yourself.",
+  "@remindersSettingsHelp": {
+    "description": "Settings: help under the reminders switch"
+  },
+  "customerRemindersHelp": "Turn off if the customer asks not to be reminded.",
+  "@customerRemindersHelp": {
+    "description": "Customer form: help under the reminders switch"
   }
 }

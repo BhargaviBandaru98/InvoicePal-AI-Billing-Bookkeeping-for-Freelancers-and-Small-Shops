@@ -1,6 +1,7 @@
 import mongoose, { Schema, Types } from 'mongoose';
 import type { Identity } from '../auth/verifier.js';
 import { GST_TYPES, STATE_CODES, type GstType, type StateCode } from '../domain/gst.js';
+import { DEFAULT_REMINDER_DAYS, type ReminderSchedule } from '../domain/reminders.js';
 
 export const LANGUAGES = ['en', 'hi', 'te'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -27,7 +28,8 @@ export type BusinessFields = {
   gstin: string | null;
   invoicePrefix: string;
   language: Language;
-  reminderDefaults: { enabled: boolean };
+  /** When payment reminders go out (D25). */
+  reminderDefaults: ReminderSchedule;
 };
 
 export type BusinessRecord = BusinessFields & { id: string };
@@ -87,7 +89,7 @@ const businessSchema = new Schema<BusinessDoc>(
     gstin: { type: String, default: null },
     invoicePrefix: { type: String, required: true },
     language: { type: String, enum: LANGUAGES, required: true },
-    reminderDefaults: { enabled: { type: Boolean, required: true } },
+    reminderDefaults: { enabled: { type: Boolean, required: true }, daysFromDue: { type: [Number] } },
   },
   { timestamps: true },
 );
@@ -118,7 +120,13 @@ const toBusiness = (doc: BusinessDoc & { _id: Types.ObjectId }): BusinessRecord 
   gstin: doc.gstin,
   invoicePrefix: doc.invoicePrefix,
   language: doc.language,
-  reminderDefaults: { enabled: doc.reminderDefaults.enabled },
+  reminderDefaults: {
+    enabled: doc.reminderDefaults.enabled,
+    // Shops set up before Phase 4 have no days saved.
+    daysFromDue: doc.reminderDefaults.daysFromDue?.length
+      ? [...doc.reminderDefaults.daysFromDue]
+      : [...DEFAULT_REMINDER_DAYS],
+  },
 });
 
 const DUPLICATE_KEY = 11000;

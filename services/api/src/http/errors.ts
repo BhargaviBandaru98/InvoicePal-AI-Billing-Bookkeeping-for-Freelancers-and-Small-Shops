@@ -14,7 +14,8 @@ export type ErrorCode =
   | 'rate_limited'
   | 'invalid_state'
   | 'has_payments'
-  | 'nothing_due';
+  | 'nothing_due'
+  | 'quiet_hours';
 
 export type ErrorDetail = { path: string; message: string };
 

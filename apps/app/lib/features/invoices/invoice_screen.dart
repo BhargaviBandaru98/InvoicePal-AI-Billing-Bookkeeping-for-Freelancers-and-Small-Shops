@@ -17,6 +17,7 @@ import '../../ui/tokens.dart';
 import '../capture/review.dart';
 import '../masters/master_list.dart' show TagLabel;
 import '../payments/payment_dialogs.dart';
+import '../reminders/reminder_log.dart';
 import 'invoice_common.dart';
 
 /// Screen IDs `invoices.new` (no [id]) and `invoices.detail`. A draft opens in the editor
@@ -828,6 +829,7 @@ class _DetailState extends ConsumerState<_Detail> {
             ],
           ),
         ],
+        if (invoice.status != InvoiceStatus.draft) ReminderLog(invoiceId: invoice.id),
         if (_payments case final payments? when payments.isNotEmpty) ...[
           const SizedBox(height: Space.lg),
           Text(l.paymentsHeading, style: t.titleMedium),

@@ -4,6 +4,7 @@ import 'package:invoicepal_app/app.dart';
 import 'package:invoicepal_app/core/session.dart';
 import 'package:invoicepal_app/core/settings.dart';
 import 'package:invoicepal_app/features/capture/devices.dart';
+import 'package:invoicepal_app/features/reminders/reminders_screen.dart';
 import 'package:invoicepal_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,6 +21,9 @@ Future<SharedPreferences> pumpApp(
   FakeMasterApi? masters,
   FakeInvoiceApi? invoices,
   FakePaymentApi? payments,
+  FakeReminderApi? reminders,
+  DateTime? now,
+  Future<bool> Function(Uri)? openLink,
   FakeCaptureApi? captures,
   FakeAgentRunsApi? agentRuns,
   VoiceRecorder Function()? recorder,
@@ -42,6 +46,10 @@ Future<SharedPreferences> pumpApp(
       masterApiProvider.overrideWithValue(masterFake),
       invoiceApiProvider.overrideWithValue(invoiceFake),
       paymentApiProvider.overrideWithValue(payments ?? FakePaymentApi(bills: invoiceFake, masters: masterFake)),
+      reminderApiProvider.overrideWithValue(reminders ?? FakeReminderApi()),
+      // 11 am in India, so reminders can be sent.
+      nowProvider.overrideWithValue(() => now ?? DateTime.utc(2026, 12, 18, 5, 30)),
+      openLinkProvider.overrideWithValue(openLink ?? (_) async => true),
       captureApiProvider.overrideWithValue(captures ?? FakeCaptureApi()),
       agentRunsApiProvider.overrideWithValue(agentRuns ?? FakeAgentRunsApi()),
       voiceRecorderProvider.overrideWithValue(recorder ?? FakeRecorder.new),

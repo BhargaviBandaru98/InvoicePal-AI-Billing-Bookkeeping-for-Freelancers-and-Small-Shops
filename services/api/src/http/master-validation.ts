@@ -39,6 +39,7 @@ export const customerCreateSchema = z
     stateCode: z.enum(STATE_CODES),
     address: addressSchema.optional(),
     language: z.enum(LANGUAGES).optional(),
+    remindersOff: z.boolean().default(false),
   })
   .transform((v) => ({
     name: v.name,
@@ -47,6 +48,7 @@ export const customerCreateSchema = z
     stateCode: v.stateCode,
     address: v.address ?? null,
     language: v.language,
+    remindersOff: v.remindersOff,
   }))
   .superRefine(checkCustomerGstin);
 
@@ -58,6 +60,7 @@ export const customerUpdateSchema = z
     stateCode: z.enum(STATE_CODES),
     address: addressSchema.nullable(),
     language: z.enum(LANGUAGES),
+    remindersOff: z.boolean(),
     archived: z.boolean(),
   })
   .superRefine(checkCustomerGstin);

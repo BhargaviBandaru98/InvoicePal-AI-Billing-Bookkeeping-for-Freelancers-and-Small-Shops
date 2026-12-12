@@ -34,7 +34,7 @@ beforeAll(async () => {
       gstin: null,
       invoicePrefix: 'INV',
       language: 'en',
-      reminderDefaults: { enabled: true },
+      reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
     });
     shops[key] = shop._id.toString();
     const { capture } = await captures.create(shops[key], `staff-capture-${key}`, { kind: 'text', intent: 'sale', text: `bill of ${key}` });

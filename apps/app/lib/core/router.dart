@@ -13,6 +13,7 @@ import '../features/invoices/invoices_screen.dart';
 import '../features/masters/customers_screen.dart';
 import '../features/masters/items_screen.dart';
 import '../features/payments/ledger_screen.dart';
+import '../features/reminders/reminders_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/setup_screen.dart';
 import '../features/staff/agent_runs_screen.dart';
@@ -111,6 +112,8 @@ GoRouter createRouter({
                               null => const NotFoundScreen(),
                             },
                           ),
+                          // Payment reminders to send now (F4).
+                          GoRoute(path: 'reminders', name: 'reminders.list', builder: (_, _) => const RemindersScreen()),
                           GoRoute(
                             path: ':id',
                             name: 'invoices.detail',
