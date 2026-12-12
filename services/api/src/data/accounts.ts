@@ -39,6 +39,8 @@ export interface AccountStore {
   /** Finds the user for this Firebase account, creating it on first sign-in. */
   ensureUser(identity: Identity): Promise<UserRecord>;
   findBusiness(ownerId: string): Promise<BusinessRecord | null>;
+  /** The business by its own ID, for the worker, which has no signed-in owner (D21). */
+  getBusiness(businessId: string): Promise<BusinessRecord | null>;
   /** Creates the business and saves the owner's phone, language and consent together. Null if one exists. */
   setUpBusiness(ownerId: string, input: SetupInput): Promise<{ user: UserRecord; business: BusinessRecord } | null>;
   updateBusiness(ownerId: string, fields: BusinessFields): Promise<BusinessRecord | null>;
@@ -141,6 +143,11 @@ export function createMongoAccountStore(): AccountStore {
 
     async findBusiness(ownerId) {
       const doc = await Businesses.findOne({ ownerId: new Types.ObjectId(ownerId) }).lean();
+      return doc ? toBusiness(doc) : null;
+    },
+
+    async getBusiness(businessId) {
+      const doc = await Businesses.findById(new Types.ObjectId(businessId)).lean();
       return doc ? toBusiness(doc) : null;
     },
 

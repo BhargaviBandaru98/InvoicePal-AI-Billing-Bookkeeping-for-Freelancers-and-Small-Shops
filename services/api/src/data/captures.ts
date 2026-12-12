@@ -14,6 +14,24 @@ export type CaptureError = (typeof CAPTURE_ERRORS)[number];
 export const EXTRACTED_BY = ['parser', 'ai'] as const;
 export type ExtractedBy = (typeof EXTRACTED_BY)[number];
 
+/** What the owner must check on a drafted capture (D21); the contract's CaptureFlag. */
+export const FLAG_CODES = [
+  'customer_not_matched',
+  'customer_match_low',
+  'customer_matched_by_ai',
+  'item_not_matched',
+  'item_match_low',
+  'item_matched_by_ai',
+  'unit_differs',
+  'no_rate',
+  'low_confidence',
+  'total_differs',
+  'discount_dropped',
+] as const;
+export type FlagCode = (typeof FLAG_CODES)[number];
+/** line: the draft line it is about, or null for the customer or the total; said: what was said, to compare. */
+export type CaptureFlag = { code: FlagCode; line: number | null; said: string | null };
+
 export const CAPTURE_KINDS = ['text', 'audio', 'image'] as const;
 export type CaptureKind = (typeof CAPTURE_KINDS)[number];
 
@@ -40,6 +58,10 @@ export type CaptureRecord = {
   extractedBy: ExtractedBy | null;
   /** Set while every AI provider is out of quota: the capture waits until then (D19). */
   aiBusyUntil: Date | null;
+  /** The draft invoice the Ledger agent made (D21); null until then. */
+  invoiceId: string | null;
+  /** What the owner must check on the draft (FR-1.4, D21). */
+  flags: CaptureFlag[];
   error: CaptureError | null;
   createdAt: Date;
   updatedAt: Date;
@@ -61,6 +83,8 @@ export interface CaptureStore {
   saveExtraction(businessId: string, id: string, extraction: Extraction, sure: boolean, by: ExtractedBy): Promise<boolean>;
   /** Every AI provider is out of quota: the job waits until then; false if already ready or failed. */
   waitForAi(businessId: string, id: string, until: Date): Promise<boolean>;
+  /** Links the draft invoice the Ledger agent made and what the owner must check on it (D21). */
+  saveDraft(businessId: string, id: string, invoiceId: string, flags: CaptureFlag[]): Promise<boolean>;
   /** Ready for the owner's review; false if already ready or failed. */
   finish(businessId: string, id: string): Promise<boolean>;
   /** Failed with a reason; false if already ready or failed. */
@@ -81,6 +105,8 @@ type CaptureDoc = {
   sure: boolean | null;
   extractedBy: ExtractedBy | null;
   aiBusyUntil: Date | null;
+  invoiceId: Types.ObjectId | null;
+  flags: CaptureFlag[];
   error: CaptureError | null;
   createdAt: Date;
   updatedAt: Date;
@@ -102,6 +128,18 @@ const captureSchema = new Schema<CaptureDoc>(
     sure: { type: Boolean, default: null },
     extractedBy: { type: String, enum: [...EXTRACTED_BY, null], default: null },
     aiBusyUntil: { type: Date, default: null },
+    invoiceId: { type: Schema.Types.ObjectId, default: null },
+    flags: {
+      type: [
+        {
+          _id: false,
+          code: { type: String, enum: FLAG_CODES, required: true },
+          line: { type: Number, default: null },
+          said: { type: String, default: null },
+        },
+      ],
+      default: [],
+    },
     error: { type: String, enum: [...CAPTURE_ERRORS, null], default: null },
   },
   { timestamps: true },
@@ -125,6 +163,9 @@ const toCapture = (doc: CaptureDoc & { _id: Types.ObjectId }): CaptureRecord => 
   // Captures saved before D19 have neither field.
   extractedBy: doc.extractedBy ?? null,
   aiBusyUntil: doc.aiBusyUntil ?? null,
+  // Captures saved before D21 have neither field.
+  invoiceId: doc.invoiceId ? doc.invoiceId.toString() : null,
+  flags: (doc.flags ?? []).map((f) => ({ code: f.code, line: f.line ?? null, said: f.said ?? null })),
   error: doc.error,
   createdAt: doc.createdAt,
   updatedAt: doc.updatedAt,
@@ -163,6 +204,8 @@ export function createMongoCaptureStore(): CaptureStore {
           sure: null,
           extractedBy: null,
           aiBusyUntil: null,
+          invoiceId: null,
+          flags: [],
           error: null,
         });
         return { capture: toCapture(doc.toObject()), created: true };
@@ -190,6 +233,9 @@ export function createMongoCaptureStore(): CaptureStore {
       changed(businessId, id, { extraction: Extraction.parse(extraction), sure, extractedBy: by, aiBusyUntil: null }),
 
     waitForAi: (businessId, id, until) => changed(businessId, id, { aiBusyUntil: until }),
+
+    saveDraft: (businessId, id, invoiceId, flags) =>
+      changed(businessId, id, { invoiceId: new Types.ObjectId(invoiceId), flags }),
 
     finish: (businessId, id) => changed(businessId, id, { status: 'ready', step: null, aiBusyUntil: null }),
 

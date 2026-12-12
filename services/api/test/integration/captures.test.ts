@@ -12,11 +12,13 @@ import { createAiRouter } from '../../src/ai/router.js';
 import { createSpeechRouter } from '../../src/ai/speech.js';
 import { createMongoAgentRunStore } from '../../src/data/agent-runs.js';
 import { createMongoCaptureStore } from '../../src/data/captures.js';
+import { createMongoInvoiceStore } from '../../src/data/invoices.js';
 import { createMongoMasterStore } from '../../src/data/masters.js';
 import { connectMongo, disconnectMongo } from '../../src/data/mongo.js';
 import { createCaptureQueue, QUEUE, queueBase, type CaptureJobData } from '../../src/queue/queues.js';
 import { createRedis } from '../../src/queue/redis.js';
 import { captureProcessor, type AiSettings } from '../../src/worker/processors/capture.js';
+import type { BusinessRecord } from '../../src/data/accounts.js';
 import { memoryFiles } from '../fakes.js';
 
 let mongo: StartedMongoDBContainer;
@@ -41,6 +43,20 @@ const shopB = new Types.ObjectId().toString();
 const captures = createMongoCaptureStore();
 const masters = createMongoMasterStore();
 const runs = createMongoAgentRunStore();
+const invoices = createMongoInvoiceStore();
+// The Ledger agent reads the business by its ID (D21); the account store has its own integration test.
+const shop: BusinessRecord = {
+  id: shopA,
+  name: 'Lakshmi Stores',
+  address: { line1: '1 Main Road', city: 'Hyderabad', pincode: '500001' },
+  stateCode: '36',
+  gstType: 'regular',
+  gstin: null,
+  invoicePrefix: 'INV',
+  language: 'en',
+  reminderDefaults: { enabled: true },
+};
+const accounts = { getBusiness: async (id: string) => (id === shopA ? shop : null) };
 let keys = 0;
 const key = () => `capture-key-${String(++keys).padStart(8, '0')}`;
 const text = (t: string) => ({ kind: 'text' as const, intent: 'sale' as const, text: t });
@@ -177,7 +193,7 @@ describe('the capture job on a real worker', () => {
     const queue = createCaptureQueue(base);
     const reader = new Queue<CaptureJobData>(QUEUE.capture, base);
     const events = new QueueEvents(QUEUE.capture, base);
-    const deps = { captures, masters, runs, files: memoryFiles(), ai: noProviders() };
+    const deps = { captures, masters, runs, files: memoryFiles(), accounts, invoices, ai: noProviders() };
     const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor(deps), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
@@ -194,9 +210,19 @@ describe('the capture job on a real worker', () => {
       const saved = await mongoose
         .model('AgentRun')
         .find({ businessId: new Types.ObjectId(shopA), captureId: new Types.ObjectId(capture.id) })
-        .lean();
-      expect(saved).toHaveLength(1);
-      expect(saved[0]).toMatchObject({ agent: 'extractor', version: '3', step: 'extract', jobId: capture.id, error: null });
+        .sort({ createdAt: 1, _id: 1 })
+        .lean<{ agent: string; version: string; step: string; jobId: string; error: string | null }[]>();
+      expect(saved.map((r) => [r.agent, r.step, r.error])).toEqual([
+        ['extractor', 'extract', null],
+        ['ledger', 'match', null],
+        ['ledger', 'draft', null],
+      ]);
+      expect(saved[0]).toMatchObject({ version: '3', jobId: capture.id });
+      // One draft, linked both ways, however often the job was asked for.
+      const ready = await captures.get(shopA, capture.id);
+      const draft = await invoices.get(shopA, ready!.invoiceId!);
+      expect(draft).toMatchObject({ status: 'draft', captureId: capture.id, customer: { name: 'Ravi Kumar' }, lines: [{ qty: 2000, ratePaise: 6000 }] });
+      expect(await invoices.get(shopB, ready!.invoiceId!)).toBeNull();
     } finally {
       await worker.close();
       await events.close();
@@ -236,7 +262,7 @@ describe('the capture job on a real worker', () => {
       enabled: true,
       dailyLimit: 20,
     };
-    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, runs, files: memoryFiles(), ai }), base);
+    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, runs, files: memoryFiles(), accounts, invoices, ai }), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
       // Our parser cannot tell whether 100 is the rate or the line amount, so it is not sure.
