@@ -11,6 +11,7 @@ import { ProviderLimited, type ModelCall } from '../../src/ai/model.js';
 import type { Provider } from '../../src/ai/providers.js';
 import { createAiRouter } from '../../src/ai/router.js';
 import { createSpeechRouter } from '../../src/ai/speech.js';
+import { addDays, DEFAULT_DUE_DAYS, indiaDate } from '../../src/domain/invoice.js';
 import { createApp } from '../../src/http/app.js';
 import type { CaptureJobData } from '../../src/queue/queues.js';
 import { captureProcessor, processCapture, type AiSettings } from '../../src/worker/processors/capture.js';
@@ -775,7 +776,7 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
       captureId: body.id,
       customer: { name: 'Ravi Kumar', stateCode: '36' },
       interState: false,
-      dueDate: '2026-12-19',
+      dueDate: addDays(indiaDate(new Date()), DEFAULT_DUE_DAYS),
       lines: [{ itemId: await riceId(), name: 'Sona Masoori Rice', unit: 'KGS', qty: 2000, ratePaise: 6000, gstRate: 500 }],
       // 120 rupees including 5% GST: 114.29 taxable, 2.86 CGST and 2.86 SGST.
       totals: { taxablePaise: 11429, cgstPaise: 286, sgstPaise: 286, totalPaise: 12000 },
