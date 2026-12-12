@@ -7,9 +7,16 @@
   a key for it. The SDKs' own retries are off: the router does the fallback.
 - **Models and limits** live in `services/api/src/ai/providers.ts`, set at the low end of what was reported in
   December 2026: Groq `openai/gpt-oss-120b`, 30 a minute and 100 a day (a cut to 100 a day was announced);
-  OpenRouter `openai/gpt-oss-120b:free`, 20 a minute and 50 a day; Gemini `gemini-flash-latest`, 5 a minute and 20
-  a day. `GROQ_MODEL`, `OPENROUTER_MODEL` and `GEMINI_MODEL` change a model without a release.
+  OpenRouter `meta/muse-ember-1.1:free`, 20 a minute and 50 a day; Gemini `gemini-flash-lite-latest`, 5 a minute
+  and 20 a day. `GROQ_MODEL`, `OPENROUTER_MODEL` and `GEMINI_MODEL` change a model without a release.
   `npm run ai:check` sends one made-up bill to each provider with a key and checks the reply against our schema.
+- **Checked with real keys (2026-12-12).** OpenRouter no longer serves `openai/gpt-oss-120b` free; of its free
+  models, the NVIDIA ones are refused by our "no data collection" setting, and `meta/muse-ember-1.1:free` passed.
+  Its free pool is shared and often answers 429 ("rate-limited upstream"), which the router treats as a cool-down.
+  Gemini is called on API version v1beta (the SDK's default v1 has no `-latest` models). Gemini Flash took 10 to
+  29 s a reply, past the 20 s per call, so Flash-Lite (under 1 s, same reading) is the default. Prompt
+  `extract-2` names the number words that look alike ("saat" 7, "saath" 60): with `extract-1`, Groq read "saath
+  rupaye kilo" as 7.
 - **One call, one schema.** Every provider is asked for JSON (JSON mode; Gemini also gets the JSON Schema), with
   the `Extraction` JSON Schema in the instructions; every reply is checked by the same zod schema. The note is the
   user message and only data; the model gets no tools.
@@ -30,7 +37,7 @@
 - **Extractor v2.** Step `extract` (our parser, D17), then, only for a bill the parser is not sure of, step
   `readWithAi` through the router. The model's reading is sure when the customer and every item match the
   business's lists (≥ 0.85, D17) and nothing is below 0.75 confidence; the owner's choice of sale or expense is
-  kept. Prompt version `extract-1` is saved on each run. `extractedBy` (parser or ai) is kept on the capture so a
+  kept. Prompt version `extract-2` is saved on each run. `extractedBy` (parser or ai) is kept on the capture so a
   rerun skips a step that is done; it is not in the API.
 - **Daily AI capture limit** (requirements section 7): each business may send 20 captures a day to the AI
   (`AI_DAILY_CAPTURE_LIMIT`), counted once per capture by the day in India, in Redis. Over the limit, the parser's

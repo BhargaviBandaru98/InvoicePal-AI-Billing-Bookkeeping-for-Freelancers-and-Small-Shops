@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Extraction } from '../extraction.js';
 
 /** Saved on every agent run, so the eval can compare prompt versions (D19). */
-export const PROMPT_VERSION = 'extract-1';
+export const PROMPT_VERSION = 'extract-2';
 
 export const EXTRACTION_JSON_SCHEMA = z.toJSONSchema(Extraction) as Record<string, unknown>;
 
@@ -25,6 +25,8 @@ export function extractInstructions(intent: 'sale' | 'expense', retryReason: str
     `- party.name: the ${intent === 'sale' ? 'customer' : 'vendor'} exactly as written, or null if none is named.`,
     '- items: one per thing sold or bought, in the order written. name as written. quantity is a number.',
     '- unit: as written (kg, litre, dozen, packet...), or null.',
+    '- Number words that look alike: Hindi saat 7, saath 60, satrah 17, sattar 70; Telugu edu 7, aaru 6, aravai 60,',
+    '  debbai 70. "saath rupaye kilo" is 60 rupees a kilo.',
     '- rate: the price of one unit in rupees, or null if no price is given. If only an amount for the whole line is',
     '  given, rate is that amount divided by the quantity. discount in rupees, or null.',
     '- statedTotal: only a total the note itself gives, otherwise null. notes: anything else worth keeping, or null.',

@@ -37,8 +37,10 @@ export type SpeechProvider = {
  */
 const DEFAULTS: Record<ProviderName, Omit<Provider, 'name' | 'adapter' | 'visionModel'>> = {
   groq: { model: 'openai/gpt-oss-120b', perMinute: 30, perDay: 100, trainsOnData: false },
-  openrouter: { model: 'openai/gpt-oss-120b:free', perMinute: 20, perDay: 50, trainsOnData: false },
-  gemini: { model: 'gemini-flash-latest', perMinute: 5, perDay: 20, trainsOnData: true },
+  // gpt-oss-120b stopped being free on OpenRouter (2026-12-12); this free model passed ai:check with dataCollection deny.
+  openrouter: { model: 'meta/muse-ember-1.1:free', perMinute: 20, perDay: 50, trainsOnData: false },
+  // Flash-Lite answered in under a second; Flash took 10 to 29 s on 2026-12-12, past the router's 20 s per call.
+  gemini: { model: 'gemini-flash-lite-latest', perMinute: 5, perDay: 20, trainsOnData: true },
 };
 
 /** Providers with a key, in the order D3 tries them; none when no key is set. */

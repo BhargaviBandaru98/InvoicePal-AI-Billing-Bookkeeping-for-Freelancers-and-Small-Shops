@@ -258,7 +258,7 @@ describe('reading a capture with the AI router (D19)', () => {
     });
     expect(runs.runs.map((r) => [r.step, r.model, r.promptVersion, r.tokens, r.error])).toEqual([
       ['extract', null, null, null, null],
-      ['readWithAi', 'groq:groq-model', 'extract-1', 42, null],
+      ['readWithAi', 'groq:groq-model', 'extract-2', 42, null],
     ]);
   });
 

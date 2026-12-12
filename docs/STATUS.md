@@ -90,6 +90,16 @@ _Last updated: 2026-12-12_
   note failed as `ai_unavailable`, the photo was ready for manual entry; a file never uploaded and a file PUT with
   another type were refused at capture.
 
+### AI keys checked (2026-12-12, on `phase-3/uploads-speech`)
+- Keys for Groq, OpenRouter and Gemini are in `.env`. `npm run ai:check` found: OpenRouter's `gpt-oss-120b` no
+  longer free (now `meta/muse-ember-1.1:free`), Gemini called on the wrong API version (now v1beta) and too slow
+  on Flash (now Flash-Lite), and Groq reading "saath" (60) as 7 (prompt `extract-2` names such number words). After
+  the fixes all three read the test bill right; see D19.
+- Live run against the dev API and worker: a typed Hinglish bill naming "Ravi Kumar" with a phone number, and a
+  spoken English voice note via B2 and Groq Whisper (1.5 s), were read right and sure, with no phone number in the
+  reading; a bill with only "Ravi", and a Telugu one, were read right but left unsure for the owner. Each AI
+  capture counted once in `GET /ai/usage`.
+
 ### Next in Phase 3 (one branch each, in this order)
 1. Ledger agent: draft invoice with GST from the extraction.
 2. App capture and review screens (FR-1.1 to FR-1.6): record (two minutes at most) and photo upload, "AI is busy"
@@ -105,17 +115,19 @@ _Last updated: 2026-12-12_
   processor, so the capture stays `processing`; the app's review screen needs a time-out message for it.
 - The dev database holds a "Capture Test shop" and an "AI Router Test shop" (test users on the Auth emulator)
   from the 2026-12-12 runs.
-- No AI key is in `.env` yet, so no model has been called: the adapters are checked against the SDKs' types and
-  with stand-in providers in tests. Add the keys and run `npm run ai:check` (the default model names come from
-  December 2026 reports and may need `*_MODEL`).
+- OpenRouter's shared free pool often answers 429 ("rate-limited upstream"); the router cools it down for 60 s and
+  moves on, so in practice Groq and Gemini carry most readings. Free model lists change; re-run `npm run ai:check`.
+- A first name only ("Ravi") or a name in another script ("రవి" for "Ravi Kumar") is not matched, so such bills
+  stay unsure for the owner; transliterated matching is for the eval to weigh.
 - Provider free limits come from third-party reports and change often; re-check them on each dashboard.
 - Daily provider counts use the UTC day; Gemini resets at midnight Pacific time, and a 429 covers the gap.
 - A capture can wait up to a day for AI quota; the owner can finish it by hand meanwhile (review screen).
-- Speech-to-text and photo reading have not run against a real provider (no key yet), and no vision model is set,
-  so photos are entered by hand until `GROQ_VISION_MODEL` or `OPENROUTER_VISION_MODEL` names a free one.
+- Photo reading has not run against a real provider: no vision model is set, so photos are entered by hand until
+  `GROQ_VISION_MODEL` or `OPENROUTER_VISION_MODEL` names a free one. Speech-to-text has run once, on a voice note
+  made with the Windows voice in English; Hindi and Telugu voice notes wait for real samples.
 - Upload links that never become captures leave files in the bucket; a B2 lifecycle rule comes with staging (D20).
 - B2 does not enforce the signed Content-Type on a PUT; the capture check refuses a file of another type (D20).
-- The dev database also holds "Uploads Test shop" users from the 2026-12-12 upload runs.
+- The dev database also holds "Uploads Test shop" and "AI Keys Test shop" users from the 2026-12-12 runs.
 - The CORS rule names only `http://localhost:8090`; add the staging and production origins to `CORS_ORIGINS` and run
   `npm run storage:cors -- --apply` for each bucket.
 

@@ -6,7 +6,8 @@ import { ProviderLimited, type ModelAdapter } from '../model.js';
  * last. JSON output checked against our schema.
  */
 export function geminiAdapter(apiKey: string): ModelAdapter {
-  const client = new GoogleGenAI({ apiKey, httpOptions: { retryOptions: { attempts: 1 } } });
+  // v1beta: the "-latest" model names and responseJsonSchema are not on v1, the SDK's default (404 on 2026-12-12).
+  const client = new GoogleGenAI({ apiKey, apiVersion: 'v1beta', httpOptions: { retryOptions: { attempts: 1 } } });
   return {
     async call({ model, instructions, input, jsonSchema, signal }) {
       try {
