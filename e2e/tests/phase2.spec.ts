@@ -131,7 +131,8 @@ test('records a part payment, then the rest', async () => {
   await type(page, 'Amount (₹)', '20');
   await alert(page).getByRole('checkbox', { name: 'UPI' }).click();
   await alert(page).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Payment saved')).toBeVisible();
+  // Flutter also writes the message for screen readers for a moment, so there can be two.
+  await expect(page.getByText('Payment saved').first()).toBeVisible();
   await expect(page.getByText('Part paid', { exact: true })).toBeVisible();
   await expect(page.getByText('Paid ₹20.00')).toBeVisible();
   await expect(page.getByText('Left to pay ₹41.00')).toBeVisible();
