@@ -6,6 +6,8 @@ import { createSpeechRouter } from '../src/ai/speech.js';
 import type { AiSettings } from '../src/worker/processors/capture.js';
 import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
 import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
+import type { ReminderBill, ReminderStore } from '../src/data/reminders.js';
+import type { ReminderRecord, ReminderSchedule } from '../src/domain/reminders.js';
 import type { EntryKind, LedgerEntryRecord, LedgerStore, PaymentMode } from '../src/data/ledger.js';
 import { applyLedger, billStatus } from '../src/domain/ledger.js';
 import type { FileStore } from '../src/files/store.js';
@@ -102,7 +104,7 @@ export const validSetup = () => ({
   gstin: testGstin('36'),
   invoicePrefix: 'INV',
   language: 'te',
-  reminderDefaults: { enabled: true },
+  reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
   ownerPhone: '9876543210',
   appLanguage: 'te',
   acceptTerms: true,
@@ -761,6 +763,51 @@ export function memoryLedger(
   };
 }
 
+/** Reminders in memory, with the same rules as the MongoDB store (D25), reading the invoice and customer fakes. */
+export function memoryReminders(invoices: MemoryInvoices, masters: MemoryMasters): ReminderStore {
+  const own = new Map<string, ReminderSchedule | null>();
+  const records = new Map<string, ReminderRecord[]>();
+  const unpaid = (r: InvoiceRow) => (r.status === 'issued' || r.status === 'partially_paid') && r.customerId !== null;
+  const find = (businessId: string, id: string) =>
+    invoices.rows.find((r) => r.businessId === businessId && r.id === id);
+  const toBill = async (r: InvoiceRow): Promise<ReminderBill> => {
+    const customer = r.customerId ? await masters.getCustomer(r.businessId, r.customerId) : null;
+    return {
+      id: r.id,
+      status: r.status,
+      number: r.number,
+      invoiceDate: r.invoiceDate,
+      dueDate: r.dueDate,
+      language: r.language,
+      totalPaise: r.totals.totalPaise,
+      paidPaise: r.paidPaise,
+      own: own.get(r.id) ?? null,
+      customer,
+      records: records.get(r.id) ?? [],
+    };
+  };
+  return {
+    async unpaidBills(businessId) {
+      const bills = invoices.rows.filter((r) => r.businessId === businessId && unpaid(r));
+      return Promise.all(bills.toSorted((a, b) => a.dueDate.localeCompare(b.dueDate)).map(toBill));
+    },
+    async bill(businessId, invoiceId) {
+      const found = find(businessId, invoiceId);
+      return found ? toBill(found) : null;
+    },
+    async setSchedule(businessId, invoiceId, schedule) {
+      const found = find(businessId, invoiceId);
+      if (!found || !unpaid(found)) return false;
+      own.set(invoiceId, schedule);
+      return true;
+    },
+    async record(_businessId, invoiceId, record) {
+      const rows = records.get(invoiceId) ?? [];
+      if (!rows.some((r) => r.daysFromDue === record.daysFromDue)) records.set(invoiceId, [...rows, record]);
+    },
+  };
+}
+
 /** Customers, invoices and the ledger in memory, wired together as the MongoDB stores are. */
 export function memoryStores(clock?: () => Date) {
   const masters = memoryMasters();
@@ -770,6 +817,7 @@ export function memoryStores(clock?: () => Date) {
     masters,
     invoices,
     ledger,
+    reminders: memoryReminders(invoices, masters),
     captures: memoryCaptures(clock),
     captureQueue: memoryCaptureQueue(),
     ai: { enabled: true, dailyLimit: 20, usage: memoryAiUsage() },

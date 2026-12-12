@@ -29,7 +29,7 @@ const setup = (): SetupInput => ({
   gstin: testGstin('36'),
   invoicePrefix: 'INV',
   language: 'te',
-  reminderDefaults: { enabled: true },
+  reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
   ownerPhone: '9876543210',
   appLanguage: 'te',
 });

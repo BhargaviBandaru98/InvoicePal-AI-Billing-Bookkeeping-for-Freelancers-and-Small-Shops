@@ -32,6 +32,7 @@ Customer ravi({bool archived = false}) => Customer((b) => b
   ..address.city = 'Hyderabad'
   ..address.pincode = '500001'
   ..language = Language.hi
+  ..remindersOff = false
   ..archived = archived
   ..balancePaise = 0
   ..oldestUnpaidDate = null);

@@ -7,8 +7,9 @@ import '../../core/settings.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
+import '../reminders/reminder_settings.dart';
 
-/// Phase 1 settings: account (sign out), theme and language.
+/// Account (sign out), payment reminders, theme and language.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -46,6 +47,8 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              const SizedBox(height: Space.lg),
+              const ReminderSettings(),
               const SizedBox(height: Space.lg),
               if (session.staff) ...[
                 AppCard(

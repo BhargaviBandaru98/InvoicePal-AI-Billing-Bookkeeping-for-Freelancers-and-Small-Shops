@@ -24,7 +24,7 @@ export async function runBill(bill: Bill, models: Models | null): Promise<{ draf
   const customers = new Map<string, CustomerKey>();
   const items = new Map<string, ItemKey>();
   for (const [key, name] of Object.entries(CUSTOMERS)) {
-    const saved = await masters.createCustomer(BUSINESS, { name, whatsapp: null, gstin: null, stateCode: '36', address: null, language: 'en' });
+    const saved = await masters.createCustomer(BUSINESS, { name, whatsapp: null, gstin: null, stateCode: '36', address: null, language: 'en', remindersOff: false });
     customers.set(saved.id, key as CustomerKey);
   }
   for (const [key, { name, aliases, unit, rate }] of Object.entries(ITEMS)) {
@@ -56,7 +56,7 @@ export async function runBill(bill: Bill, models: Models | null): Promise<{ draf
       accounts: {
         getBusiness: async () => ({
           ...{ id: BUSINESS, name: 'Eval Kirana', address: { line1: '1 Main Road', city: 'Hyderabad', pincode: '500001' } },
-          ...{ stateCode: '36', gstType: 'unregistered', gstin: null, invoicePrefix: 'INV', language: 'en', reminderDefaults: { enabled: true } },
+          ...{ stateCode: '36', gstType: 'unregistered', gstin: null, invoicePrefix: 'INV', language: 'en', reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] } },
         }),
       },
     },

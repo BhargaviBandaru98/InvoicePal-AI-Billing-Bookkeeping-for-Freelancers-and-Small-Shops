@@ -13,7 +13,7 @@ import '../../ui/components.dart';
 import '../../ui/theme.dart';
 import '../../ui/tokens.dart';
 
-/// Dashboard: quick actions, today's sales, money due and overdue (D15), and the latest bills.
+/// Dashboard: quick actions, reminders to send, today's sales, money due and overdue (D15), and the latest bills.
 /// Every figure comes from the API; nothing is worked out or made up here.
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -25,6 +25,9 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Dashboard? _figures;
   List<Invoice>? _recent;
+
+  /// Payment reminders to send now (D25).
+  int _reminders = 0;
   bool _failed = false;
 
   @override
@@ -39,11 +42,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       final results = await Future.wait([
         ref.read(paymentApiProvider).dashboard(),
         ref.read(invoiceApiProvider).list(),
+        ref.read(reminderApiProvider).due(),
       ]);
       if (!mounted) return;
       setState(() {
         _figures = results[0] as Dashboard;
         _recent = (results[1] as InvoicePage).data.take(5).toList();
+        _reminders = (results[2] as DueReminders).total;
       });
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -57,6 +62,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final c = AppColors.of(context);
     final phone = screenSizeOf(context) == ScreenSize.phone;
     ref.listen(ledgerChangesProvider, (_, _) => _load());
+    ref.listen(remindersChangedProvider, (_, _) => _load());
     final figures = _figures;
     final recent = _recent;
     return SingleChildScrollView(
@@ -88,6 +94,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             else if (figures == null || recent == null)
               const Skeleton()
             else ...[
+              if (_reminders > 0) ...[
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: Icon(Icons.notifications_active_outlined, color: c.due),
+                    title: Text(l.dashReminders('$_reminders')),
+                    subtitle: Text(l.dashRemindersHint),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/app/invoices/reminders'),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+              ],
               Wrap(
                 spacing: 14,
                 runSpacing: 14,

@@ -9,6 +9,7 @@ import '../../core/config.dart';
 import '../../core/session.dart';
 import '../../core/settings.dart';
 import '../../domain/gst.dart';
+import '../../domain/reminders.dart';
 import '../../domain/states.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
@@ -126,6 +127,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       ..invoicePrefix = _prefix.text
       ..language = Language.valueOf(_customerLanguage!)
       ..reminderDefaults.enabled = _reminders
+      ..reminderDefaults.daysFromDue.replace(defaultReminderDays)
       ..ownerPhone = _phone.text
       ..appLanguage = Language.valueOf(_appLanguage!)
       ..acceptTerms = true);

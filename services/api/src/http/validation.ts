@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LANGUAGES } from '../data/accounts.js';
 import { checkGstin, GST_TYPES, gstinRequired, STATE_CODES } from '../domain/gst.js';
+import { reminderScheduleSchema } from './reminder-validation.js';
 
 // Mirrors BusinessSetup and BusinessUpdate in packages/contract/openapi.yaml.
 
@@ -33,7 +34,7 @@ const businessFields = {
     .transform((v) => v || null),
   invoicePrefix: z.string().regex(/^[A-Z0-9]{1,3}$/, 'Invoice prefix is 1 to 3 capital letters or digits'),
   language,
-  reminderDefaults: z.strictObject({ enabled: z.boolean() }),
+  reminderDefaults: reminderScheduleSchema,
 };
 
 type GstFields = { gstType: (typeof GST_TYPES)[number]; gstin: string | null; stateCode: string };

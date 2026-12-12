@@ -42,6 +42,7 @@ describe('customers (FR-3.1)', () => {
       stateCode: '36',
       address: null,
       language: 'te',
+      remindersOff: false,
       archived: false,
       balancePaise: 0,
       oldestUnpaidDate: null,
@@ -92,9 +93,9 @@ describe('customers (FR-3.1)', () => {
     const saved = await request(app)
       .put(`/v1/customers/${id}`)
       .set(as('a'))
-      .send({ name: 'Ravi Kumar', whatsapp: null, gstin: null, stateCode: '36', address: null, language: 'hi', archived: true });
+      .send({ name: 'Ravi Kumar', whatsapp: null, gstin: null, stateCode: '36', address: null, language: 'hi', remindersOff: false, archived: true });
     expect(saved.status).toBe(200);
-    expect(saved.body).toMatchObject({ name: 'Ravi Kumar', whatsapp: null, address: null, language: 'hi', archived: true });
+    expect(saved.body).toMatchObject({ name: 'Ravi Kumar', whatsapp: null, address: null, language: 'hi', remindersOff: false, archived: true });
 
     // Archived customers leave the list but can still be read (they stay on old invoices).
     expect((await request(app).get('/v1/customers').set(as('a'))).body.data).toEqual([]);

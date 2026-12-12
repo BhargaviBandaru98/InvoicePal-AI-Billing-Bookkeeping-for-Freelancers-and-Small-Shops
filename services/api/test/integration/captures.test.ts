@@ -54,7 +54,7 @@ const shop: BusinessRecord = {
   gstin: null,
   invoicePrefix: 'INV',
   language: 'en',
-  reminderDefaults: { enabled: true },
+  reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
 };
 const accounts = { getBusiness: async (id: string) => (id === shopA ? shop : null) };
 let keys = 0;
@@ -111,6 +111,7 @@ describe('MongoDB capture store', () => {
       stateCode: '36',
       address: null,
       language: 'te',
+      remindersOff: false,
     });
     const item = {
       aliases: ['chawal'],

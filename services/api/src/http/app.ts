@@ -9,6 +9,7 @@ import { MAX_CAPTURE_FILE_BYTES } from '../files/capture-files.js';
 import type { FileStore } from '../files/store.js';
 import type { CaptureQueue, PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
+import type { ReminderStore } from '../data/reminders.js';
 import type { StaffStore } from '../data/staff.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
 import { captureRoutes, type AiUsageDeps } from './captures.js';
@@ -17,6 +18,7 @@ import { invoiceRoutes } from './invoices.js';
 import { masterRoutes } from './masters.js';
 import { paymentRoutes } from './payments.js';
 import { hideLinkToken, publicRoutes } from './public.js';
+import { reminderRoutes } from './reminders.js';
 import { staffRoutes } from './staff.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
@@ -33,6 +35,8 @@ export type AppDeps = {
   invoices: InvoiceStore;
   /** Payments and the udhaar ledger (F5). */
   ledger: LedgerStore;
+  /** Payment reminders (F4, D25). */
+  reminders: ReminderStore;
   /** Invoice PDFs: the queue that makes them and where they are kept (D14). */
   pdfQueue: PdfQueue;
   files: FileStore;
@@ -152,6 +156,16 @@ export function createApp(deps: AppDeps): Express {
       masters: deps.masters,
       invoices: deps.invoices,
       ledger: deps.ledger,
+      publicBaseUrl: deps.publicBaseUrl,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
+  // Before invoices: it serves /invoices/{id}/reminders with its own guards.
+  v1.use(
+    reminderRoutes({
+      ...deps.accounts,
+      invoices: deps.invoices,
+      reminders: deps.reminders,
       publicBaseUrl: deps.publicBaseUrl,
       ...(deps.now ? { now: deps.now } : {}),
     }),

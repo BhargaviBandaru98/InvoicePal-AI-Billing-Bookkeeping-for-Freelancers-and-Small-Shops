@@ -18,10 +18,11 @@ class ApiError implements Exception {
   String toString() => 'ApiError($code)';
 }
 
-/// The calls sign-in and setup need. Widget tests replace it with a fake.
+/// The calls sign-in, setup and settings need. Widget tests replace it with a fake.
 abstract class AccountApi {
   Future<Session> createSession();
   Future<Session> setUpBusiness(BusinessSetup setup);
+  Future<Business> updateBusiness(BusinessUpdate change);
 }
 
 /// Adds a fresh Firebase ID token to every request (tokens last one hour; Firebase refreshes them).
@@ -79,6 +80,19 @@ abstract class PaymentApi {
   Future<Dashboard> dashboard();
 }
 
+/// Payment reminders (F4, D25). Tests replace it with a fake.
+abstract class ReminderApi {
+  /// What to send now, the longest overdue first.
+  Future<DueReminders> due();
+  Future<InvoiceReminders> ofInvoice(String invoiceId);
+
+  /// The bill's own schedule; null for the shop's.
+  Future<InvoiceReminders> change(String invoiceId, ReminderSchedule? own);
+
+  /// Records the reminder that is due. A repeat keeps the first answer.
+  Future<InvoiceReminders> record(String invoiceId, int daysFromDue, ReminderRecord status);
+}
+
 /// AI capture (F1, D18 to D21): a voice note, photo or typed note becomes a draft bill. Tests replace it with a fake.
 abstract class CaptureApi {
   /// A link to put a voice note or photo straight into storage (D20).
@@ -120,6 +134,10 @@ class GeneratedAccountApi implements AccountApi {
   @override
   Future<Session> setUpBusiness(BusinessSetup setup) =>
       _call(() => _api.getBusinessApi().setUpBusiness(businessSetup: setup));
+
+  @override
+  Future<Business> updateBusiness(BusinessUpdate change) =>
+      _call(() => _api.getBusinessApi().updateBusiness(businessUpdate: change));
 }
 
 class GeneratedMasterApi implements MasterApi {
@@ -210,6 +228,37 @@ class GeneratedPaymentApi implements PaymentApi {
 
   @override
   Future<Dashboard> dashboard() => _call(() => _api.getDashboard());
+}
+
+class GeneratedReminderApi implements ReminderApi {
+  GeneratedReminderApi(AuthService auth) : _api = _client(auth).getRemindersApi();
+  final RemindersApi _api;
+
+  @override
+  Future<DueReminders> due() => _call(() => _api.listDueReminders());
+
+  @override
+  Future<InvoiceReminders> ofInvoice(String invoiceId) => _call(() => _api.getInvoiceReminders(id: invoiceId));
+
+  @override
+  Future<InvoiceReminders> change(String invoiceId, ReminderSchedule? own) => _call(
+    () => _api.setInvoiceReminders(
+      id: invoiceId,
+      invoiceReminderChange: InvoiceReminderChange((b) => b.own = own?.toBuilder()),
+    ),
+  );
+
+  @override
+  Future<InvoiceReminders> record(String invoiceId, int daysFromDue, ReminderRecord status) => _call(
+    () => _api.recordReminder(
+      id: invoiceId,
+      reminderAction: ReminderAction(
+        (b) => b
+          ..daysFromDue = daysFromDue
+          ..status = status,
+      ),
+    ),
+  );
 }
 
 class GeneratedCaptureApi implements CaptureApi {

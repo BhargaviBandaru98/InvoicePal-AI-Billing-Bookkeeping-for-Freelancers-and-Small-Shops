@@ -21,6 +21,7 @@ const ravi: CustomerRecord = {
   stateCode: '36',
   address: null,
   language: 'hi',
+  remindersOff: false,
   archived: false,
   balancePaise: 0,
   oldestUnpaidDate: null,

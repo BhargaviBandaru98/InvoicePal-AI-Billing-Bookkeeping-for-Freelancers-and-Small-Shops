@@ -29,6 +29,19 @@ final ledgerChangesProvider = NotifierProvider<LedgerChanges, int>(LedgerChanges
 
 final paymentApiProvider = Provider<PaymentApi>((ref) => GeneratedPaymentApi(ref.watch(authServiceProvider)));
 
+/// Counts changes to reminders (D25): one sent or skipped, or a schedule or customer changed. Screens that show
+/// reminders reload when it changes.
+class RemindersChanged extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void changed() => state++;
+}
+
+final remindersChangedProvider = NotifierProvider<RemindersChanged, int>(RemindersChanged.new);
+
+final reminderApiProvider = Provider<ReminderApi>((ref) => GeneratedReminderApi(ref.watch(authServiceProvider)));
+
 /// AI capture. Widget tests replace it with a fake.
 final captureApiProvider = Provider<CaptureApi>((ref) => GeneratedCaptureApi(ref.watch(authServiceProvider)));
 
@@ -98,6 +111,13 @@ class SessionController extends Notifier<SessionState> {
 
   /// Business setup finished: the API returned the updated session.
   void setUpDone(Session session) => state = SignedIn(session);
+
+  /// Settings changed the business: the API returned it as saved.
+  void businessChanged(Business business) {
+    if (state case SignedIn(:final session)) {
+      state = SignedIn(session.rebuild((b) => b.business.replace(business)));
+    }
+  }
 }
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);

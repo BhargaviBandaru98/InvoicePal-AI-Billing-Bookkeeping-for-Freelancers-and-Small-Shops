@@ -74,6 +74,22 @@ const STRINGS = {
     te: '{shop}: మీరు {amount} చెల్లించాలి, {date} నుండి బాకీ ఉంది.',
   },
   statementBills: { en: 'Unpaid bills:', hi: 'बकाया बिल:', te: 'చెల్లించని బిల్లులు:' },
+  // Payment reminders (D25). The amount is what is still to pay.
+  reminderBefore: {
+    en: '{shop}: a reminder that {amount} on bill {number} is due on {date}. View the bill: {url}',
+    hi: '{shop}: याद दिला दें, बिल {number} के {amount} {date} तक देने हैं। बिल देखें: {url}',
+    te: '{shop}: గుర్తు చేస్తున్నాం, బిల్ {number} మొత్తం {amount}, {date} లోపు చెల్లించాలి. బిల్ చూడండి: {url}',
+  },
+  reminderToday: {
+    en: '{shop}: {amount} on bill {number} is due today. View the bill: {url}',
+    hi: '{shop}: बिल {number} के {amount} आज देने हैं। बिल देखें: {url}',
+    te: '{shop}: బిల్ {number} మొత్తం {amount} ఈ రోజు చెల్లించాలి. బిల్ చూడండి: {url}',
+  },
+  reminderLate: {
+    en: '{shop}: {amount} on bill {number} was due on {date} and is still unpaid. Please pay soon. If you have already paid, please ignore this message. View the bill: {url}',
+    hi: '{shop}: बिल {number} के {amount} {date} तक देने थे और अभी बाकी हैं। कृपया जल्द भुगतान करें। भुगतान कर दिया हो तो इस संदेश को अनदेखा करें। बिल देखें: {url}',
+    te: '{shop}: బిల్ {number} మొత్తం {amount}, {date} లోపు చెల్లించాలి, ఇంకా బాకీ ఉంది. దయచేసి త్వరగా చెల్లించండి. ఇప్పటికే చెల్లించి ఉంటే ఈ సందేశాన్ని పట్టించుకోకండి. బిల్ చూడండి: {url}',
+  },
   statementMore: { en: 'and {count} more', hi: 'और {count} बिल', te: 'మరో {count} బిల్లులు' },
 } as const satisfies Record<string, Record<Lang, string>>;
 
