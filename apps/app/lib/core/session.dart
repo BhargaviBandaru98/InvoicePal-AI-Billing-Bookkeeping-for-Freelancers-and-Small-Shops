@@ -5,6 +5,8 @@ import 'package:invoicepal_api/invoicepal_api.dart';
 
 import 'api.dart';
 import 'auth.dart';
+import 'push.dart';
+import 'settings.dart';
 
 /// Overridden in main() with the Firebase service, and in tests with a fake.
 final authServiceProvider = Provider<AuthService>((ref) => throw UnimplementedError('Override authServiceProvider'));
@@ -105,7 +107,18 @@ class SessionController extends Notifier<SessionState> {
   /// Opens Google's account chooser. Errors (popup closed, network) are thrown to the screen.
   Future<void> signInWithGoogle() => _auth.signInWithGoogle();
 
-  Future<void> signOut() => _auth.signOut();
+  /// Also turns this device's notifications off (D26), so the next person here does not get this shop's.
+  Future<void> signOut() async {
+    if (ref.read(notificationsOnProvider)) {
+      await ref.read(notificationsOnProvider.notifier).set(false);
+      try {
+        await ref.read(pushServiceProvider)?.turnOff().timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // Signing out must work without a connection. A notification names nobody (D26).
+      }
+    }
+    await _auth.signOut();
+  }
 
   Future<void> retry() => _loadSession();
 

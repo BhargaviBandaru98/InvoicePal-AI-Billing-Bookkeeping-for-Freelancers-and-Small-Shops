@@ -39,7 +39,8 @@ tags:
   - name: reminders
     description: >-
       Payment reminders (F4, D25). They are worked out from the due date and the schedule; only sent and skipped
-      ones are stored. The owner sends each one from their own WhatsApp.
+      ones are stored. The owner sends each one from their own WhatsApp, and can be told each morning that some
+      are waiting (D26).
   - name: captures
     description: >-
       A bill the owner types (and later speaks or snaps) for the agents to read (F1, D18). The capture is saved
@@ -875,6 +876,34 @@ paths:
           $ref: '#/components/responses/SetupRequired'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /devices:
+    post:
+      tags: [reminders]
+      operationId: registerDevice
+      summary: Notify the owner on this device when reminders are waiting (FR-4.2, D26)
+      description: >-
+        Sent when the owner turns notifications on, and again each time the app opens or its language changes. A
+        device is removed when Firebase says it is gone; the app ends its registration there.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Device'
+      responses:
+        '204':
+          description: Saved.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /payments:
     post:
       tags: [payments]
@@ -1673,6 +1702,17 @@ components:
             type: integer
             minimum: -30
             maximum: 60
+    Device:
+      type: object
+      required: [installationId, language]
+      additionalProperties: false
+      properties:
+        installationId:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{10,200}$'
+          description: The Firebase Installation ID of this browser or phone.
+        language:
+          $ref: '#/components/schemas/Language'
     ReminderStatus:
       type: string
       enum: [scheduled, due, sent, skipped, missed]

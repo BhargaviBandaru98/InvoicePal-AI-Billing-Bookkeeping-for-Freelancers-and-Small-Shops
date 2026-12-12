@@ -8,7 +8,8 @@
 - **The app is told in the session** (`staff: true`) and then shows "Agent runs" in Settings. Everyone else gets "page
   not found" in the app and `403 forbidden` from the API. Staff also need a shop of their own to get into the app, like
   any user.
-- **One exception to "every query adds `businessId`".** `data/staff.ts` is the only code that reads across businesses.
+- **One exception to "every query adds `businessId`".** `data/staff.ts` is the only code that reads across businesses
+  (D26 adds one more: which businesses have a device to notify).
   It has two reads and no writes, and only the staff routes use it; a run's capture and steps are still read within the
   run's own business.
 - **The list** shows each try of each step, newest first, with the business, time, duration and model or error. Filters:

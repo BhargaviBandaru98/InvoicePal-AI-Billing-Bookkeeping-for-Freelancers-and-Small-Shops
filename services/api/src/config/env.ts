@@ -35,6 +35,8 @@ const EnvSchema = z
     FIREBASE_PROJECT_ID: z.string().min(1),
     /** host:port of the Firebase Auth emulator. Never set in production: it accepts unsigned tokens. */
     FIREBASE_AUTH_EMULATOR_HOST: optional,
+    /** The project's service account key file, for the worker to send notifications (D26); none sends none. */
+    FIREBASE_SERVICE_ACCOUNT_FILE: optional,
     /** Comma-separated web origins allowed to call the API from a browser (the Flutter web app). */
     CORS_ORIGINS: commaList,
     /** Comma-separated Google accounts of InvoicePal's own staff, who can open the Agent runs page (D23). */

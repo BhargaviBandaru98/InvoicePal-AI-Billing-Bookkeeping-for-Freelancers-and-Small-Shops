@@ -61,6 +61,10 @@ export function planReminders(bill: ReminderInput, shop: ReminderSchedule, today
   return { offReason: off, reminders };
 }
 
+/** The one reminder the owner can send on `today`, if any. */
+export const dueReminder = (bill: ReminderInput, shop: ReminderSchedule, today: string): Reminder | undefined =>
+  planReminders(bill, shop, today).reminders.find((r) => r.status === 'due');
+
 const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const FIRST_HOUR = 9;
 const LAST_HOUR = 20;

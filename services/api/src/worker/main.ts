@@ -7,19 +7,30 @@ import { loadEnv, s3Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoAgentRunStore } from '../data/agent-runs.js';
 import { createMongoCaptureStore } from '../data/captures.js';
+import { createMongoDeviceStore } from '../data/devices.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoMasterStore } from '../data/masters.js';
+import { createMongoReminderStore } from '../data/reminders.js';
 import { connectMongo, disconnectMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
-import { QUEUE, queueBase, type CaptureJobData, type PdfJobData } from '../queue/queues.js';
+import {
+  createReminderQueue,
+  createSystemQueue,
+  QUEUE,
+  queueBase,
+  type CaptureJobData,
+  type PdfJobData,
+} from '../queue/queues.js';
 import { createRedis } from '../queue/redis.js';
 import { createPdfMaker } from './pdf.js';
 import { captureProcessor } from './processors/capture.js';
 import { pdfProcessor } from './processors/pdf.js';
-import { processSystemJob } from './processors/system.js';
+import { reminderJobs } from './processors/reminders.js';
+import { systemProcessor } from './processors/system.js';
+import { createFirebasePushSender } from './push.js';
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL, 'worker');
@@ -46,8 +57,26 @@ try {
     enabled: env.AI_CAPTURE_ENABLED,
     dailyLimit: env.AI_DAILY_CAPTURE_LIMIT,
   };
+  const accounts = createMongoAccountStore();
+  // Notifications to the owner (D26): only with the project's service account key.
+  const systemQueue = createSystemQueue(base);
+  const reminderQueue = createReminderQueue(systemQueue);
+  const push = env.FIREBASE_SERVICE_ACCOUNT_FILE
+    ? createFirebasePushSender(env.FIREBASE_PROJECT_ID, env.FIREBASE_SERVICE_ACCOUNT_FILE, (code) =>
+        logger.warn({ code }, 'a device could not be notified'),
+      )
+    : null;
+  const reminders = push
+    ? reminderJobs({
+        accounts,
+        devices: createMongoDeviceStore(),
+        reminders: createMongoReminderStore(),
+        queue: reminderQueue,
+        push,
+      })
+    : null;
   const workers = [
-    new Worker(QUEUE.system, processSystemJob, { ...base, concurrency: 5 }),
+    new Worker(QUEUE.system, systemProcessor(reminders), { ...base, concurrency: 5 }),
     new Worker<PdfJobData>(
       QUEUE.pdf,
       pdfProcessor({
@@ -65,7 +94,7 @@ try {
         masters: createMongoMasterStore(),
         runs: createMongoAgentRunStore(),
         files,
-        accounts: createMongoAccountStore(),
+        accounts,
         invoices,
         ai,
       }),
@@ -84,6 +113,7 @@ try {
   }
 
   await Promise.all(workers.map((w) => w.waitUntilReady()));
+  if (reminders) await reminderQueue.scheduleSweep();
   logger.info(
     {
       queues: workers.map((w) => w.name),
@@ -91,6 +121,7 @@ try {
       aiProviders: providers.map((p) => `${p.name}:${p.model}${p.visionModel ? ` (photos: ${p.visionModel})` : ''}`),
       speechProviders: speechProviders.map((p) => `${p.name}:${p.model}`),
       aiCapture: env.AI_CAPTURE_ENABLED,
+      notifications: reminders !== null,
     },
     'worker ready',
   );
@@ -98,6 +129,7 @@ try {
   onShutdown(logger, async () => {
     // Lets the jobs in progress finish before the process exits.
     await Promise.all(workers.map((w) => w.close()));
+    await systemQueue.close();
     await maker.close();
     await redis.quit();
     await disconnectMongo();

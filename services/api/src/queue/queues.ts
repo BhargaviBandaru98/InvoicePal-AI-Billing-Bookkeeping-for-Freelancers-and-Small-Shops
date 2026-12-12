@@ -11,7 +11,11 @@ export const QUEUE = {
   capture: 'capture',
 } as const;
 
-export type SystemJob = { name: 'ping'; data: { sentAt: string } };
+export type SystemJob =
+  | { name: 'ping'; data: { sentAt: string } }
+  /** Every morning; it adds a notify job for each business with a device (D26). */
+  | { name: 'reminders.sweep'; data: Record<string, never> }
+  | { name: 'reminders.notify'; data: { businessId: string } };
 
 export type PdfJobData = { businessId: string; invoiceId: string; language: Language };
 
@@ -46,6 +50,35 @@ export function createSystemQueue(base: QueueBase): Queue<SystemJob['data'], unk
       removeOnFail: false,
     },
   });
+}
+
+/** The jobs that tell owners their reminders are waiting (D26), on the system queue. */
+export interface ReminderQueue {
+  /** Runs the sweep at 9 am in India every day, the first hour reminders may be sent (FR-4.3). */
+  scheduleSweep(): Promise<void>;
+  /** Adds a notify job for each business; the same business and date again is dropped. */
+  notify(businessIds: string[], date: string): Promise<void>;
+}
+
+export function createReminderQueue(queue: ReturnType<typeof createSystemQueue>): ReminderQueue {
+  return {
+    async scheduleSweep() {
+      await queue.upsertJobScheduler(
+        'reminders.sweep',
+        { pattern: '0 9 * * *', tz: 'Asia/Kolkata' },
+        { name: 'reminders.sweep', data: {} },
+      );
+    },
+    async notify(businessIds, date) {
+      await queue.addBulk(
+        businessIds.map((businessId) => ({
+          name: 'reminders.notify',
+          data: { businessId },
+          opts: { jobId: `reminders-${businessId}-${date}` },
+        })),
+      );
+    },
+  };
 }
 
 export function createPdfQueue(base: QueueBase): PdfQueue & { close(): Promise<void> } {

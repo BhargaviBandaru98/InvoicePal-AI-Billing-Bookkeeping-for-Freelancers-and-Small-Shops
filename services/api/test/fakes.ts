@@ -5,6 +5,7 @@ import { createAiRouter } from '../src/ai/router.js';
 import { createSpeechRouter } from '../src/ai/speech.js';
 import type { AiSettings } from '../src/worker/processors/capture.js';
 import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
+import type { Device, DeviceStore } from '../src/data/devices.js';
 import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
 import type { ReminderBill, ReminderStore } from '../src/data/reminders.js';
 import type { ReminderRecord, ReminderSchedule } from '../src/domain/reminders.js';
@@ -808,6 +809,27 @@ export function memoryReminders(invoices: MemoryInvoices, masters: MemoryMasters
   };
 }
 
+export function memoryDevices(): DeviceStore & { rows: (Device & { businessId: string })[] } {
+  const store = {
+    rows: [] as (Device & { businessId: string })[],
+    async save(businessId: string, device: Device) {
+      store.rows = [...store.rows.filter((r) => r.installationId !== device.installationId), { businessId, ...device }];
+    },
+    async ofBusiness(businessId: string) {
+      return store.rows
+        .filter((r) => r.businessId === businessId)
+        .map(({ installationId, language }) => ({ installationId, language }));
+    },
+    async remove(businessId: string, ids: string[]) {
+      store.rows = store.rows.filter((r) => r.businessId !== businessId || !ids.includes(r.installationId));
+    },
+    async businessIds() {
+      return [...new Set(store.rows.map((r) => r.businessId))];
+    },
+  };
+  return store;
+}
+
 /** Customers, invoices and the ledger in memory, wired together as the MongoDB stores are. */
 export function memoryStores(clock?: () => Date) {
   const masters = memoryMasters();
@@ -818,6 +840,7 @@ export function memoryStores(clock?: () => Date) {
     invoices,
     ledger,
     reminders: memoryReminders(invoices, masters),
+    devices: memoryDevices(),
     captures: memoryCaptures(clock),
     captureQueue: memoryCaptureQueue(),
     ai: { enabled: true, dailyLimit: 20, usage: memoryAiUsage() },

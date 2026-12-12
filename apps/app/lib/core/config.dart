@@ -17,6 +17,10 @@ abstract final class AppConfig {
   static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
   static const firebaseAuthDomain = String.fromEnvironment('FIREBASE_AUTH_DOMAIN');
 
+  /// The public half of the key for web notifications (D26): Firebase console, Project settings, Cloud Messaging,
+  /// Web Push certificates. Empty means no notifications.
+  static const firebaseVapidKey = String.fromEnvironment('FIREBASE_VAPID_KEY');
+
   /// Where the public site's terms and privacy pages live. Empty means the same site as the app.
   static const siteUrl = String.fromEnvironment('SITE_URL');
 }

@@ -1694,5 +1694,17 @@
   "customerRemindersHelp": "Turn off if the customer asks not to be reminded.",
   "@customerRemindersHelp": {
     "description": "Customer form: help under the reminders switch"
+  },
+  "notifyLabel": "Notify me on this device",
+  "@notifyLabel": {
+    "description": "Settings, reminders card: switch that turns the morning notification on"
+  },
+  "notifyHelp": "At 9 am, on days when there is a new reminder to send.",
+  "@notifyHelp": {
+    "description": "Settings: help under the notification switch"
+  },
+  "notifyNotAllowed": "Notifications are not allowed. Allow them for this site in your browser, then turn this on.",
+  "@notifyNotAllowed": {
+    "description": "Toast: the owner or the browser did not allow notifications"
   }
 }
