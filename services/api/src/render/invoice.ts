@@ -54,7 +54,7 @@ function lineRow(lang: Lang, line: InvoiceLine, i: number, { taxed, codes, disco
 </tr>`;
 }
 
-const STYLE = `
+export const STYLE = `
 *{box-sizing:border-box}
 body{margin:0;font-family:${FONT_STACK};color:#1a1a1a;font-size:12px;line-height:1.45;background:#fff}
 .sheet{max-width:820px;margin:0 auto;padding:24px}

@@ -113,6 +113,19 @@ abstract class ExpenseApi {
   Future<ExpenseChoices> choices();
 }
 
+/// The monthly summary and the items sold most (F7, FR-9.3, D33). Tests replace it with a fake.
+abstract class ReportApi {
+  /// [month] is YYYY-MM; the text about it is in [language].
+  Future<MonthlyReport> month(String month, Language language);
+
+  /// Asks for the text about the month; [MonthlyReport.explanation] has it when it is ready.
+  Future<Explanation> explain(String month, Language language);
+
+  /// The month as a file for the CA; null while the PDF is still being made.
+  Future<Uint8List?> file(String month, Language language, ReportFormat format);
+  Future<Insights> insights();
+}
+
 /// AI capture (F1, D18 to D21): a voice note, photo or typed note becomes a draft bill. Tests replace it with a fake.
 abstract class CaptureApi {
   /// A link to put a voice note or photo straight into storage (D20).
@@ -326,6 +339,40 @@ class GeneratedExpenseApi implements ExpenseApi {
 
   @override
   Future<ExpenseChoices> choices() => _call(() => _api.getExpenseChoices());
+}
+
+class GeneratedReportApi implements ReportApi {
+  GeneratedReportApi(AuthService auth) : _api = _client(auth).getReportsApi();
+  final ReportsApi _api;
+
+  @override
+  Future<MonthlyReport> month(String month, Language language) =>
+      _call(() => _api.getMonthlyReport(month: month, language: language));
+
+  @override
+  Future<Explanation> explain(String month, Language language) => _call(
+    () => _api.explainMonth(
+      explainMonth: ExplainMonth(
+        (b) => b
+          ..month = month
+          ..language = language,
+      ),
+    ),
+  );
+
+  // 202 with no body means that the PDF is being made.
+  @override
+  Future<Uint8List?> file(String month, Language language, ReportFormat format) async {
+    try {
+      final response = await _api.getMonthlyReportFile(month: month, language: language, format: format);
+      return response.statusCode == 200 ? response.data : null;
+    } on DioException catch (e) {
+      throw _toApiError(e);
+    }
+  }
+
+  @override
+  Future<Insights> insights() => _call(() => _api.getInsights());
 }
 
 class GeneratedCaptureApi implements CaptureApi {

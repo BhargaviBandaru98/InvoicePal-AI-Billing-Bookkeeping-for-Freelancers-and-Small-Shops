@@ -12,6 +12,7 @@ import { createMongoExpenseStore } from '../data/expenses.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoMasterStore } from '../data/masters.js';
 import { createMongoReminderStore } from '../data/reminders.js';
+import { createMongoReportStore } from '../data/reports.js';
 import { connectMongo, disconnectMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
@@ -24,12 +25,14 @@ import {
   queueBase,
   type CaptureJobData,
   type PdfJobData,
+  type ReportJobData,
 } from '../queue/queues.js';
 import { createRedis } from '../queue/redis.js';
 import { createPdfMaker } from './pdf.js';
 import { captureProcessor } from './processors/capture.js';
 import { pdfProcessor } from './processors/pdf.js';
 import { reminderJobs } from './processors/reminders.js';
+import { makeReportPdf } from './processors/reports.js';
 import { systemProcessor } from './processors/system.js';
 import { createFirebasePushSender } from './push.js';
 
@@ -76,15 +79,15 @@ try {
         push,
       })
     : null;
+  const expenses = createMongoExpenseStore();
+  const runs = createMongoAgentRunStore();
+  const reports = { reports: createMongoReportStore(), expenses, accounts };
+  const makeBillPdf = pdfProcessor({ invoices, files, maker });
   const workers = [
-    new Worker(QUEUE.system, systemProcessor(reminders), { ...base, concurrency: 5 }),
-    new Worker<PdfJobData>(
+    new Worker(QUEUE.system, systemProcessor(reminders, { ...reports, runs, router: ai.router }), { ...base, concurrency: 5 }),
+    new Worker<PdfJobData | ReportJobData>(
       QUEUE.pdf,
-      pdfProcessor({
-        invoices,
-        files,
-        maker,
-      }),
+      (job) => ('invoiceId' in job.data ? makeBillPdf({ data: job.data }) : makeReportPdf({ ...reports, files, maker }, job.data)),
       // One browser; a few pages at a time is enough for a small shop's bills.
       { ...base, concurrency: 2 },
     ),
@@ -93,8 +96,8 @@ try {
       captureProcessor({
         captures: createMongoCaptureStore(),
         masters: createMongoMasterStore(),
-        expenses: createMongoExpenseStore(),
-        runs: createMongoAgentRunStore(),
+        expenses,
+        runs,
         files,
         accounts,
         invoices,

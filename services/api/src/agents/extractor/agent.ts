@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import type { AiRouter, RouteCall, RouteResult } from '../../ai/router.js';
+import type { AiRouter, RouteCall } from '../../ai/router.js';
 import type { SpeechRouter } from '../../ai/speech.js';
 import { readCaptureFileKey } from '../../files/capture-files.js';
 import type { FileStore } from '../../files/store.js';
 import { UNITS } from '../../data/masters.js';
+import { askRouter, BusyOutput } from '../ask.js';
 import { CaptureExpense, Extraction } from '../extraction.js';
 import { defineAgent, defineStep, type StepContext, type StepResult } from '../runtime.js';
 import { checkExtraction, doubtLineAmounts } from './check.js';
@@ -40,9 +41,6 @@ export const ExtractOutput = z.object({
   unsure: z.array(z.string()),
 });
 
-/** Every provider is out of quota: the job waits until then (D19). */
-const BusyOutput = z.object({ kind: z.literal('busy'), until: z.number().int() });
-
 export const ReadWithAiOutput = z.discriminatedUnion('kind', [ExtractOutput.extend({ kind: z.literal('read') }), BusyOutput]);
 export const TranscribeOutput = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('heard'), text: z.string().min(1) }),
@@ -67,29 +65,6 @@ async function loadFile(files: FileStore, fileKey: string) {
 
 /** What a note and a photo are read with: the schema a model's reply must follow, and how it becomes the reading. */
 type Reader<T> = { schema: z.ZodType<T>; promptVersion: string; toExtraction: (reply: T) => Extraction };
-
-/** Sends one reading to the AI router. What a reply becomes is up to the step; out of quota, the job waits (D19). */
-async function askRouter<T, O>(
-  router: AiRouter,
-  { schema, promptVersion }: Pick<Reader<T>, 'schema' | 'promptVersion'>,
-  call: Omit<RouteCall, 'signal'>,
-  context: StepContext,
-  toOutput: (reply: T) => O,
-): Promise<StepResult<O | z.infer<typeof BusyOutput>>> {
-  const result: RouteResult<T> = await router.route(schema, { ...call, signal: context.signal }, (failed) =>
-    context.recordCall({ model: `${failed.provider}:${failed.model}`, durationMs: failed.durationMs, error: failed.error }),
-  );
-  if (result.kind === 'failed') throw new Error(result.error);
-  if (result.kind === 'busy') return { output: result, model: null, promptVersion, tokens: null, costPaise: 0 };
-  return {
-    output: toOutput(result.output),
-    model: `${result.provider}:${result.model}`,
-    promptVersion,
-    tokens: result.tokens,
-    // Free tiers only (D3).
-    costPaise: 0,
-  };
-}
 
 /** Reads a bill and checks the reply against the business's lists. */
 const readWithRouter = <T>(

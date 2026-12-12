@@ -29,9 +29,5 @@ export const expenseSchema = z
     path: ['ownCategory'],
   });
 
-export const expenseMonthSchema = z.object({
-  month: z
-    .string()
-    .regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM')
-    .optional(),
-});
+export const monthSchema = z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
+export const expenseMonthSchema = z.object({ month: monthSchema.optional() });

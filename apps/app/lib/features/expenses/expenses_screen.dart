@@ -7,6 +7,7 @@ import '../../core/session.dart';
 import '../../domain/numbers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
+import '../../ui/month_picker.dart';
 import '../../ui/tokens.dart';
 import '../invoices/invoice_common.dart';
 import '../reminders/reminders_screen.dart' show nowProvider;
@@ -114,27 +115,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 ],
               ),
               const SizedBox(height: Space.lg),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: l.previousMonth,
-                    onPressed: () => _show(DateTime(_month.year, _month.month - 1)),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  const SizedBox(width: Space.md),
-                  Flexible(
-                    child: Text(MaterialLocalizations.of(context).formatMonthYear(_month), style: t.titleMedium),
-                  ),
-                  const SizedBox(width: Space.md),
-                  IconButton(
-                    tooltip: l.nextMonth,
-                    onPressed: _month.isBefore(_thisMonth)
-                        ? () => _show(DateTime(_month.year, _month.month + 1))
-                        : null,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ],
-              ),
+              MonthPicker(month: _month, latest: _thisMonth, onChanged: _show),
               const SizedBox(height: Space.md),
               ..._body(l, t),
             ],

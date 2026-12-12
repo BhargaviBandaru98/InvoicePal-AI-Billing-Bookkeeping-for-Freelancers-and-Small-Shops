@@ -30,10 +30,10 @@ export type StepResult<O> = {
   costPaise: number;
 };
 
-export type StepDefinition<I, O> = {
+export type StepDefinition<I, O, C extends CaptureStep | null = CaptureStep | null> = {
   name: string;
-  /** What the progress screen shows while the step runs. */
-  captureStep: CaptureStep;
+  /** What the progress screen shows while the step runs; null for an agent that does not read captures. */
+  captureStep: C;
   input: z.ZodType<I>;
   output: z.ZodType<O>;
   timeoutMs: number;
@@ -43,11 +43,14 @@ export type StepDefinition<I, O> = {
 };
 
 /** A step as the runner sees it: input and output are checked against the step's schemas when it runs. */
-export type Step<O> = Pick<StepDefinition<unknown, O>, 'name' | 'captureStep' | 'timeoutMs' | 'retries'> & {
+export type Step<O, C extends CaptureStep | null = CaptureStep | null> = Pick<
+  StepDefinition<unknown, O, C>,
+  'name' | 'captureStep' | 'timeoutMs' | 'retries'
+> & {
   run(input: unknown, context: StepContext): Promise<StepResult<O>>;
 };
 
-export function defineStep<I, O>(definition: StepDefinition<I, O>): Step<O> {
+export function defineStep<I, O, C extends CaptureStep | null>(definition: StepDefinition<I, O, C>): Step<O, C> {
   return {
     name: definition.name,
     captureStep: definition.captureStep,

@@ -71,21 +71,35 @@ _Last updated: 2026-12-12_
 - App: Change stock in an item's form (`stock_dialog.dart`), a low-stock card on the dashboard, `/app/items/low`.
 - Checks: lint, typecheck, 396 API unit tests, 136 app tests. **Not run:** the integration test of the transaction (CI).
 
+### Done in Phase 5 (branch `phase-5/reports`, F7 and FR-9.3, D33)
+- Contract first: `GET /reports/monthly`, `POST /reports/monthly/explain`, `GET /reports/monthly/file`, `GET /insights`.
+- API: `src/domain/reports.ts` (the sums), `src/data/reports.ts`, `src/render/report.ts` (PDF and CSV from the same rows),
+  `src/agents/insights` (prompt `insights-1`; the model sees no amount), `src/worker/processors/reports.ts`.
+  `askRouter` moved to `src/agents/ask.ts`, shared by the agents.
+- App: the Reports page (`features/reports`), which was the last "coming soon" page. The month arrows are now shared
+  with Expenses (`ui/month_picker.dart`).
+- Corrected on the way: a purchase bill on which the model found nothing now says "We could not read this bill" instead
+  of "Some of the bill was hard to read".
+- Checks on 2026-12-12: lint, typecheck, 413 API unit tests, 145 app tests, the agent eval, and a trial of the text (D33).
+- In Chrome, with jobs run inside an API started without Redis: **all 8 e2e tests**, one of them new for Reports, and by a
+  script since deleted: an expense typed in one line, Change stock, the low-stock card, and the page, text and PDF in
+  Telugu. **Not run:** the integration tests, and e2e with the real worker and queues (CI runs both).
+
 ### Next
+- Phase 5 is built. Before it is closed: CI on its branches, and the bills below.
 - Read the same bills with `photo-1` and compare with the table above; read the purchase bills with `expense-2`.
-- Manual stock adjustment and low-stock alerts (FR-9.1, FR-9.2), the monthly summary with its export (F7) and top
-  sellers (FR-9.3).
+- The CA confirms how profit is counted (D33), along with the open GST questions.
 
 ### Known issues (Phase 5)
 - Photos: Groq's free plan allows about 58 a day for all shops together (D29).
-- Groq sometimes refuses a photo for a short time with HTTP 403 ("Access denied"), seen while testing at the limit. The
-  step's one retry follows at once and fails too, so the owner gets the blank form with the photo kept.
+- Groq sometimes refuses for a short time with HTTP 403 ("Access denied"). For texts another model takes over. For a
+  photo the step's one retry follows at once and fails too, so the owner gets the blank form with the photo kept.
 - **The free Upstash Redis used for local runs is used up:** 500,000 commands a month, reached on 2026-12-12,
   most likely by idle workers asking for jobs all day (not measured). Until it resets, or a Redis runs on this machine, the API and worker do not start
   here, so PDFs, capture and the full e2e suite cannot be run locally. CI has its own Redis, and the planned server
   (D8) runs its own too.
 - While Redis refuses, the worker tries again at once and logs every refusal (124,000 lines in under 90 minutes).
-- The new Hindi and Telugu strings need the native-speaker review.
+- The new Hindi and Telugu strings, and the texts the Insights agent writes, need the native-speaker review.
 
 ## Phase 4 — Payment reminders (built; PRs open)
 

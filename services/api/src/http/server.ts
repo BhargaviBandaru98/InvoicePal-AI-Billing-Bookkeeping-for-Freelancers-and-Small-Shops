@@ -10,13 +10,14 @@ import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoLedgerStore } from '../data/ledger.js';
 import { createMongoMasterStore } from '../data/masters.js';
 import { createMongoReminderStore } from '../data/reminders.js';
+import { createMongoReportStore } from '../data/reports.js';
 import { createMongoStaffStore } from '../data/staff.js';
 import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
 import { createLogger } from '../logger.js';
 import { initSentry, Sentry } from '../observability/sentry.js';
-import { createCaptureQueue, createPdfQueue, queueBase } from '../queue/queues.js';
+import { createCaptureQueue, createInsightsQueue, createPdfQueue, createSystemQueue, queueBase } from '../queue/queues.js';
 import { createRedis } from '../queue/redis.js';
 import { createApp } from './app.js';
 import { createRedisRateLimiter } from './rate-limit.js';
@@ -32,6 +33,7 @@ try {
   const base = queueBase(env.REDIS_URL, env.QUEUE_PREFIX);
   const pdfQueue = createPdfQueue(base);
   const captureQueue = createCaptureQueue(base);
+  const systemQueue = createSystemQueue(base);
 
   const app = createApp({
     logger,
@@ -52,6 +54,8 @@ try {
     reminders: createMongoReminderStore(),
     devices: createMongoDeviceStore(),
     expenses: createMongoExpenseStore(),
+    reports: createMongoReportStore(),
+    insightsQueue: createInsightsQueue(systemQueue),
     pdfQueue,
     // Without S3 (development), upload links point at the API's own /dev-uploads route.
     files: createFileStore(s3Config(env), env.FILES_DIR, { baseUrl: publicBaseUrl(env) }),
@@ -76,6 +80,7 @@ try {
     await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     await pdfQueue.close();
     await captureQueue.close();
+    await systemQueue.close();
     await redis.quit();
     await disconnectMongo();
     await Sentry.flush(2_000);

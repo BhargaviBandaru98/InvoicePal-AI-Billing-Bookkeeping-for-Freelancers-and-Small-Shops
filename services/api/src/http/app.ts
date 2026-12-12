@@ -9,9 +9,10 @@ import type { InvoiceStore } from '../data/invoices.js';
 import type { LedgerStore } from '../data/ledger.js';
 import { MAX_CAPTURE_FILE_BYTES } from '../files/capture-files.js';
 import type { FileStore } from '../files/store.js';
-import type { CaptureQueue, PdfQueue } from '../queue/queues.js';
+import type { CaptureQueue, InsightsQueue, PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
 import type { ReminderStore } from '../data/reminders.js';
+import type { ReportStore } from '../data/reports.js';
 import type { StaffStore } from '../data/staff.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
 import { captureRoutes, type AiUsageDeps } from './captures.js';
@@ -22,6 +23,7 @@ import { masterRoutes } from './masters.js';
 import { paymentRoutes } from './payments.js';
 import { hideLinkToken, publicRoutes } from './public.js';
 import { reminderRoutes } from './reminders.js';
+import { reportRoutes } from './reports.js';
 import { staffRoutes } from './staff.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
@@ -44,6 +46,9 @@ export type AppDeps = {
   devices: DeviceStore;
   /** The expense log (F6, D27). */
   expenses: ExpenseStore;
+  /** The monthly summary and the top sellers (F7, FR-9.3, D33), and the queue that has a month explained. */
+  reports: ReportStore;
+  insightsQueue: InsightsQueue;
   /** Invoice PDFs: the queue that makes them and where they are kept (D14). */
   pdfQueue: PdfQueue;
   files: FileStore;
@@ -202,6 +207,19 @@ export function createApp(deps: AppDeps): Express {
   );
 
   v1.use(expenseRoutes({ ...deps.accounts, expenses: deps.expenses, captures: deps.captures, ...(deps.now ? { now: deps.now } : {}) }));
+
+  v1.use(
+    reportRoutes({
+      ...deps.accounts,
+      reports: deps.reports,
+      expenses: deps.expenses,
+      files: deps.files,
+      pdfQueue: deps.pdfQueue,
+      insightsQueue: deps.insightsQueue,
+      ai: deps.ai,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
 
   v1.use(staffRoutes({ ...deps.accounts, staff: deps.staff }));
 

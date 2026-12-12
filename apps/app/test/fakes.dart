@@ -1094,3 +1094,108 @@ class FakeAgentRunsApi implements AgentRunsApi {
     );
   }
 }
+
+/// ₹1,000 sold and ₹418 spent with ₹18 GST in it, unless a test changes the month.
+MonthlyReport monthlyReport({
+  bool gstIsCost = false,
+  int profitPaise = 60000,
+  ExplanationState state = ExplanationState.none,
+  String? text,
+}) => MonthlyReport(
+  (b) => b
+    ..month = '2026-12'
+    ..sales.billCount = 3
+    ..sales.taxablePaise = 100000
+    ..sales.cgstPaise = 2500
+    ..sales.sgstPaise = 2500
+    ..sales.igstPaise = 1800
+    ..sales.gstPaise = 6800
+    ..expenses.totalPaise = 41800
+    ..expenses.gstPaise = 1800
+    ..expenses.countedPaise = 40000
+    ..expenses.categories.replace([
+      for (final (category, own, paise) in [
+        (ExpenseCategory.stockPurchase, null, 31800),
+        (ExpenseCategory.other, 'Puja', 10000),
+      ])
+        ExpenseCategoryTotal(
+          (c) => c
+            ..category = category
+            ..ownCategory = own
+            ..amountPaise = paise
+            ..count = 1,
+        ),
+    ])
+    ..gstIsCost = gstIsCost
+    ..profitPaise = profitPaise
+    ..explanation.state = state
+    ..explanation.text = text,
+);
+
+SoldItem soldItem(String name, int qty, int paise) => SoldItem(
+  (b) => b
+    ..name = name
+    ..unit = Unit.KGS
+    ..qty = qty
+    ..revenuePaise = paise,
+);
+
+/// Reports by month; a month without one is empty. The text stays "writing" until a test changes the report.
+class FakeReportApi implements ReportApi {
+  final reports = <String, MonthlyReport>{};
+  final asked = <(String, Language)>[];
+  List<SoldItem> weekItems = [];
+  List<SoldItem> monthItems = [];
+
+  /// How often the PDF is "still being made".
+  int pdfWaits = 0;
+  ApiError? failWith;
+
+  void _check() {
+    final error = failWith;
+    failWith = null;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<MonthlyReport> month(String month, Language language) async {
+    _check();
+    asked.add((month, language));
+    return reports[month] ??
+        monthlyReport().rebuild(
+          (b) => b
+            ..month = month
+            ..sales.billCount = 0
+            ..expenses.categories.clear(),
+        );
+  }
+
+  @override
+  Future<Explanation> explain(String month, Language language) async {
+    _check();
+    final report = reports[month]!.rebuild((b) => b.explanation.state = ExplanationState.writing);
+    reports[month] = report;
+    return report.explanation;
+  }
+
+  @override
+  Future<Uint8List?> file(String month, Language language, ReportFormat format) async {
+    _check();
+    if (format == ReportFormat.pdf && pdfWaits-- > 0) return null;
+    return Uint8List.fromList('${format.name} ${language.name}'.codeUnits);
+  }
+
+  @override
+  Future<Insights> insights() async {
+    TopSellersBuilder period(String from, List<SoldItem> items) => TopSellersBuilder()
+      ..from = from
+      ..byRevenue.replace([...items]..sort((a, b) => b.revenuePaise - a.revenuePaise))
+      ..byQuantity.replace([...items]..sort((a, b) => b.qty - a.qty));
+    return Insights(
+      (b) => b
+        ..today = '2026-12-18'
+        ..week = period('2026-12-14', weekItems)
+        ..month = period('2026-12-01', monthItems),
+    );
+  }
+}

@@ -45,6 +45,10 @@ tags:
     description: >-
       What the shop spent (F6, D27), listed one month at a time. The owner's own record, so it is edited with PUT and
       can be deleted.
+  - name: reports
+    description: >-
+      The monthly summary with its PDF and CSV for the CA, and the items sold most (F7, FR-9.3, D33). Figures are
+      worked out when asked for, never stored.
   - name: captures
     description: >-
       A bill the owner types (and later speaks or snaps) for the agents to read (F1, D18). The capture is saved
@@ -1346,6 +1350,132 @@ paths:
           $ref: '#/components/responses/SetupRequired'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /reports/monthly:
+    get:
+      tags: [reports]
+      operationId: getMonthlyReport
+      summary: One month's sales, GST, expenses and profit (FR-7.1, D33)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+        - $ref: '#/components/parameters/ReportLanguage'
+      responses:
+        '200':
+          description: The figures, worked out now from the bills and expenses.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReport'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /reports/monthly/explain:
+    post:
+      tags: [reports]
+      operationId: explainMonth
+      summary: Have the month explained in a few sentences (FR-7.2, D33)
+      description: >-
+        The worker writes the text; ask for the report again until its state is ready or failed. Refused with
+        invalid_state for a month with nothing in it or while AI is off.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplainMonth'
+      responses:
+        '202':
+          description: The text as it is now; writing after a first request.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Explanation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /reports/monthly/file:
+    get:
+      tags: [reports]
+      operationId: getMonthlyReportFile
+      summary: The month as a PDF or CSV file for the CA (FR-7.3, D33)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+        - $ref: '#/components/parameters/ReportLanguage'
+        - name: format
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ReportFormat'
+      responses:
+        '200':
+          description: The file.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: The PDF is being made; ask again in a few seconds. The body is empty.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /insights:
+    get:
+      tags: [reports]
+      operationId: getInsights
+      summary: The items sold most this week and this month (FR-9.3, D33)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: At most five items for each order; cancelled bills are left out.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /uploads:
     post:
       tags: [captures]
@@ -1695,6 +1825,20 @@ components:
       schema:
         type: string
         maxLength: 60
+    ReportMonth:
+      name: month
+      in: query
+      required: true
+      description: YYYY-MM.
+      schema:
+        type: string
+        pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+    ReportLanguage:
+      name: language
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Language'
     IncludeArchived:
       name: includeArchived
       in: query
@@ -3058,6 +3202,131 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Expense'
+    ReportFormat:
+      type: string
+      enum: [pdf, csv]
+    ExplainMonth:
+      type: object
+      required: [month, language]
+      additionalProperties: false
+      properties:
+        month:
+          type: string
+          pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+        language:
+          $ref: '#/components/schemas/Language'
+    MonthSales:
+      type: object
+      required: [billCount, taxablePaise, cgstPaise, sgstPaise, igstPaise, gstPaise]
+      description: Bills dated in the month and not cancelled.
+      properties:
+        billCount:
+          type: integer
+        taxablePaise:
+          type: integer
+          description: Sales before GST.
+        cgstPaise:
+          type: integer
+        sgstPaise:
+          type: integer
+        igstPaise:
+          type: integer
+        gstPaise:
+          type: integer
+          description: CGST, SGST and IGST together.
+    MonthExpenses:
+      type: object
+      required: [totalPaise, gstPaise, countedPaise, categories]
+      properties:
+        totalPaise:
+          type: integer
+          description: What was paid, GST included.
+        gstPaise:
+          type: integer
+          description: The GST included in the total.
+        countedPaise:
+          type: integer
+          description: What the profit takes off; without the GST, unless gstIsCost.
+        categories:
+          type: array
+          description: The sum of each category, GST included, the largest first.
+          items:
+            $ref: '#/components/schemas/ExpenseCategoryTotal'
+    ExplanationState:
+      type: string
+      enum: ['off', none, writing, ready, failed]
+      description: off while AI is off; none when no text was asked for since the figures last changed.
+    Explanation:
+      type: object
+      required: [state, text]
+      properties:
+        state:
+          $ref: '#/components/schemas/ExplanationState'
+        text:
+          type: ['string', 'null']
+          description: Only when ready. A model wrote the words, code the figures.
+    MonthlyReport:
+      type: object
+      required: [month, sales, expenses, gstIsCost, profitPaise, explanation]
+      description: A summary, not a GST return.
+      properties:
+        month:
+          type: string
+          description: YYYY-MM.
+        sales:
+          $ref: '#/components/schemas/MonthSales'
+        expenses:
+          $ref: '#/components/schemas/MonthExpenses'
+        gstIsCost:
+          type: boolean
+          description: The shop charged no GST in the month, so the GST it paid is part of its costs.
+        profitPaise:
+          type: integer
+          description: Sales less the counted expenses; below zero for a loss.
+        explanation:
+          $ref: '#/components/schemas/Explanation'
+    SoldItem:
+      type: object
+      required: [name, unit, qty, revenuePaise]
+      properties:
+        name:
+          type: string
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+          description: Thousandths of the unit.
+        revenuePaise:
+          type: integer
+          description: Before GST, after discounts.
+    TopSellers:
+      type: object
+      required: [from, byQuantity, byRevenue]
+      properties:
+        from:
+          $ref: '#/components/schemas/IndiaDate'
+        byQuantity:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoldItem'
+        byRevenue:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoldItem'
+    Insights:
+      type: object
+      required: [today, week, month]
+      properties:
+        today:
+          $ref: '#/components/schemas/IndiaDate'
+        week:
+          description: From Monday to today.
+          allOf:
+            - $ref: '#/components/schemas/TopSellers'
+        month:
+          description: From the 1st to today.
+          allOf:
+            - $ref: '#/components/schemas/TopSellers'
     ExpenseVendor:
       type: object
       required: [name, category, ownCategory]

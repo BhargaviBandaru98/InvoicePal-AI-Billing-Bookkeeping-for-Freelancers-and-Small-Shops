@@ -11,7 +11,7 @@ export type PdfResult = { key: string } | { skipped: 'not_found' | 'draft' | 'st
 
 /** Makes and stores one bill's PDF in one language, for the status and amount paid the bill has now. */
 export function pdfProcessor(deps: PdfDeps) {
-  return async (job: Job<PdfJobData>): Promise<PdfResult> => {
+  return async (job: Pick<Job<PdfJobData>, 'data'>): Promise<PdfResult> => {
     const { businessId, invoiceId, language } = job.data;
     const invoice = await deps.invoices.get(businessId, invoiceId);
     if (!invoice) return { skipped: 'not_found' };

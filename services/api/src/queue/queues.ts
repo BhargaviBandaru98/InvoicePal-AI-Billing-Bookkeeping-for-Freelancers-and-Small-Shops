@@ -15,9 +15,13 @@ export type SystemJob =
   | { name: 'ping'; data: { sentAt: string } }
   /** Every morning; it adds a notify job for each business with a device (D26). */
   | { name: 'reminders.sweep'; data: Record<string, never> }
-  | { name: 'reminders.notify'; data: { businessId: string } };
+  | { name: 'reminders.notify'; data: { businessId: string } }
+  /** The owner asked for the short text about a month (D33). */
+  | { name: 'insights.explain'; data: ReportJobData };
 
 export type PdfJobData = { businessId: string; invoiceId: string; language: Language };
+/** A month's summary (F7, D33); month is YYYY-MM. */
+export type ReportJobData = { businessId: string; month: string; language: Language };
 
 /** What the API needs from the PDF queue; tests pass a fake. */
 export interface PdfQueue {
@@ -26,6 +30,8 @@ export interface PdfQueue {
    * pdfStateName) and language already waiting is dropped.
    */
   request(job: PdfJobData & { state: string }): Promise<void>;
+  /** Asks for the PDF of a month's summary; a request already waiting is dropped. */
+  requestReport(job: ReportJobData): Promise<void>;
 }
 
 /** Where the queues live, for every Queue, Worker and QueueEvents. */
@@ -81,8 +87,28 @@ export function createReminderQueue(queue: ReturnType<typeof createSystemQueue>)
   };
 }
 
+/** What the API needs to have a month explained; tests pass a fake. */
+export interface InsightsQueue {
+  /** Asks the worker for the text; a request already waiting is dropped. */
+  explain(job: ReportJobData): Promise<void>;
+}
+
+/** On the system queue: a queue of its own would mean one more worker asking Redis for jobs all day. */
+export function createInsightsQueue(queue: ReturnType<typeof createSystemQueue>): InsightsQueue {
+  return {
+    async explain(job) {
+      await queue.add('insights.explain', job, {
+        jobId: `explain-${job.businessId}-${job.month}-${job.language}`,
+        // Removed at the end, so the same month can be asked for again.
+        removeOnComplete: true,
+        removeOnFail: true,
+      });
+    },
+  };
+}
+
 export function createPdfQueue(base: QueueBase): PdfQueue & { close(): Promise<void> } {
-  const queue = new Queue<PdfJobData, unknown, 'invoice'>(QUEUE.pdf, {
+  const queue = new Queue<PdfJobData | ReportJobData, unknown, 'invoice' | 'report'>(QUEUE.pdf, {
     ...base,
     defaultJobOptions: {
       attempts: 3,
@@ -100,6 +126,10 @@ export function createPdfQueue(base: QueueBase): PdfQueue & { close(): Promise<v
       const previous = await queue.getJob(jobId);
       if (previous && (await previous.isFailed())) await previous.remove();
       await queue.add('invoice', { businessId, invoiceId, language }, { jobId });
+    },
+    async requestReport(job) {
+      const jobId = `report-${job.businessId}-${job.month}-${job.language}`;
+      await queue.add('report', job, { jobId, removeOnFail: true });
     },
     close: () => queue.close(),
   };

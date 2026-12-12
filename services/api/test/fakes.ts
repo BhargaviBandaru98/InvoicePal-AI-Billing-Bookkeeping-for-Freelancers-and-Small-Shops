@@ -13,11 +13,20 @@ import type { ReminderRecord, ReminderSchedule } from '../src/domain/reminders.j
 import type { EntryKind, LedgerEntryRecord, LedgerStore, PaymentMode } from '../src/data/ledger.js';
 import { applyLedger, billStatus } from '../src/domain/ledger.js';
 import type { FileStore } from '../src/files/store.js';
-import type { CaptureJobData, CaptureQueue, PdfJobData, PdfQueue } from '../src/queue/queues.js';
+import type {
+  CaptureJobData,
+  CaptureQueue,
+  InsightsQueue,
+  PdfJobData,
+  PdfQueue,
+  ReportJobData,
+} from '../src/queue/queues.js';
+import type { Explanation, ReportStore } from '../src/data/reports.js';
+import type { SoldItem } from '../src/domain/reports.js';
 import type { AgentRunInput, AgentRunStore } from '../src/data/agent-runs.js';
 import type { CaptureRecord, CaptureStore } from '../src/data/captures.js';
 import { SLOW_RUN_MS, type StaffRunDetail, type StaffStore } from '../src/data/staff.js';
-import { stockChange, type CustomerRecord, type ItemRecord, type ListQuery, type MasterStore, type Page } from '../src/data/masters.js';
+import { stockChange, type CustomerRecord, type ItemRecord, type ListQuery, type MasterStore, type Page, type Unit } from '../src/data/masters.js';
 import { invoiceNumber } from '../src/domain/invoice.js';
 import type { AccountDeps } from '../src/http/accounts.js';
 import type { RateLimiter } from '../src/http/rate-limit.js';
@@ -377,12 +386,77 @@ export function memoryInvoices(masters?: MemoryMasters): MemoryInvoices {
 }
 
 /** PDF requests in memory, in the order they were asked for. */
-export function memoryPdfQueue(): PdfQueue & { requests: (PdfJobData & { state: string })[] } {
+export function memoryPdfQueue(): PdfQueue & { requests: (PdfJobData & { state: string })[]; reports: ReportJobData[] } {
   const requests: (PdfJobData & { state: string })[] = [];
+  const reports: ReportJobData[] = [];
   return {
     requests,
+    reports,
     async request(job) {
       requests.push(job);
+    },
+    async requestReport(job) {
+      reports.push(job);
+    },
+  };
+}
+
+export function memoryInsightsQueue(): InsightsQueue & { requests: ReportJobData[] } {
+  const requests: ReportJobData[] = [];
+  return {
+    requests,
+    async explain(job) {
+      requests.push(job);
+    },
+  };
+}
+
+const sum = <T>(rows: readonly T[], of: (row: T) => number) => rows.reduce((total, row) => total + of(row), 0);
+
+/** The reports over the bills in memory, adding up as the MongoDB store does. */
+export function memoryReports(invoices: MemoryInvoices): ReportStore {
+  const texts = new Map<string, Explanation>();
+  const sold = (businessId: string, from: string, to: string) =>
+    invoices.rows.filter(
+      (r) =>
+        r.businessId === businessId &&
+        r.status !== 'draft' &&
+        r.status !== 'cancelled' &&
+        r.invoiceDate !== null &&
+        r.invoiceDate >= from &&
+        r.invoiceDate <= to,
+    );
+  return {
+    async monthSales(businessId, month) {
+      const bills = sold(businessId, `${month}-01`, `${month}-31`);
+      return {
+        billCount: bills.length,
+        taxablePaise: sum(bills, (b) => b.totals.taxablePaise),
+        cgstPaise: sum(bills, (b) => b.totals.cgstPaise),
+        sgstPaise: sum(bills, (b) => b.totals.sgstPaise),
+        igstPaise: sum(bills, (b) => b.totals.igstPaise),
+        taxed: bills.length === 0 ? null : bills.some((b) => b.docType === 'tax_invoice'),
+      };
+    },
+    async soldItems(businessId, from, to) {
+      const items = new Map<string, SoldItem<Unit>>();
+      for (const line of sold(businessId, from, to).flatMap((b) => b.lines)) {
+        const key = `${line.itemId ?? line.name.toLowerCase()}:${line.unit}`;
+        const before = items.get(key) ?? { qty: 0, revenuePaise: 0 };
+        items.set(key, {
+          name: line.name,
+          unit: line.unit,
+          qty: before.qty + line.qty,
+          revenuePaise: before.revenuePaise + line.taxablePaise,
+        });
+      }
+      return [...items.values()];
+    },
+    async explanation(businessId, month, language) {
+      return texts.get(`${businessId}:${month}:${language}`) ?? null;
+    },
+    async saveExplanation(businessId, month, language, explanation) {
+      texts.set(`${businessId}:${month}:${language}`, explanation);
     },
   };
 }
@@ -918,6 +992,8 @@ export function memoryStores(clock?: () => Date) {
     devices: memoryDevices(),
     expenses: memoryExpenses(),
     captures: memoryCaptures(clock),
+    reports: memoryReports(invoices),
+    insightsQueue: memoryInsightsQueue(),
     captureQueue: memoryCaptureQueue(),
     ai: { enabled: true, dailyLimit: 20, usage: memoryAiUsage() },
     staff: memoryStaff(),

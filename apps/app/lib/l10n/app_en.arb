@@ -56,6 +56,10 @@
   "@help": {
     "description": "Help button label"
   },
+  "comingSoonBody": "This part of InvoicePal is being built.",
+  "@comingSoonBody": {
+    "description": "Placeholder screen body"
+  },
   "helpComingSoon": "A guide that helps you find your way around is coming in a later version.",
   "@helpComingSoon": {
     "description": "Shown when Help is tapped before the guide exists"
@@ -131,14 +135,6 @@
   "noInvoicesBody": "Your first bill will show here.",
   "@noInvoicesBody": {
     "description": "Empty state body"
-  },
-  "comingSoonTitle": "Coming soon",
-  "@comingSoonTitle": {
-    "description": "Placeholder screen title"
-  },
-  "comingSoonBody": "This part of InvoicePal is being built.",
-  "@comingSoonBody": {
-    "description": "Placeholder screen body"
   },
   "notFoundTitle": "Page not found",
   "@notFoundTitle": {
@@ -2022,5 +2018,129 @@
   "noLowStock": "Nothing is low on stock",
   "@noLowStock": {
     "description": "Empty low-stock list"
+  },
+  "reportSales": "Sales",
+  "@reportSales": {
+    "description": "Monthly summary"
+  },
+  "reportSalesBeforeGst": "Sales before GST",
+  "@reportSalesBeforeGst": {
+    "description": "Monthly summary"
+  },
+  "reportExpensesBeforeGst": "Expenses before GST",
+  "@reportExpensesBeforeGst": {
+    "description": "Monthly summary"
+  },
+  "reportProfit": "Profit",
+  "@reportProfit": {
+    "description": "Monthly summary"
+  },
+  "reportLoss": "Loss",
+  "@reportLoss": {
+    "description": "Monthly summary, when expenses are more than sales"
+  },
+  "reportTotal": "Total",
+  "@reportTotal": {
+    "description": "Monthly summary: the sum of the lines above"
+  },
+  "reportGstCollected": "GST collected",
+  "@reportGstCollected": {
+    "description": "Monthly summary"
+  },
+  "reportExpensesPaid": "Expenses, as paid",
+  "@reportExpensesPaid": {
+    "description": "Monthly summary: each category, GST included"
+  },
+  "reportHowBeforeGst": "Sales less expenses, both before GST.",
+  "@reportHowBeforeGst": {
+    "description": "Under the profit"
+  },
+  "reportHowNoGst": "Sales less everything you paid.",
+  "@reportHowNoGst": {
+    "description": "Under the profit, for a shop that charges no GST"
+  },
+  "reportForCa": "For your CA",
+  "@reportForCa": {
+    "description": "Above the PDF and CSV buttons"
+  },
+  "reportNotReturn": "A summary, not a GST return.",
+  "@reportNotReturn": {
+    "description": "Above the PDF and CSV buttons"
+  },
+  "reportPdf": "Save PDF",
+  "@reportPdf": {
+    "description": "Button"
+  },
+  "reportCsv": "Save CSV (Excel)",
+  "@reportCsv": {
+    "description": "Button"
+  },
+  "reportMakingFile": "Making the file…",
+  "@reportMakingFile": {
+    "description": "Instead of the button text while waiting"
+  },
+  "reportFileFailed": "The file could not be made. Try again in a minute.",
+  "@reportFileFailed": {
+    "description": "Message"
+  },
+  "reportEmptyTitle": "Nothing in this month",
+  "@reportEmptyTitle": {
+    "description": "Monthly summary without bills and expenses"
+  },
+  "reportEmptyBody": "Bills you issue and expenses you add show up here.",
+  "@reportEmptyBody": {
+    "description": "Monthly summary without bills and expenses"
+  },
+  "explainTitle": "In simple words",
+  "@explainTitle": {
+    "description": "Card with a short text about the month"
+  },
+  "explainHint": "Get a few sentences about how the month went.",
+  "@explainHint": {
+    "description": "Above the button"
+  },
+  "explainButton": "Explain this month",
+  "@explainButton": {
+    "description": "Button"
+  },
+  "explainWriting": "Writing…",
+  "@explainWriting": {
+    "description": "While the text is being written"
+  },
+  "explainFailed": "It could not be written now. Try again later.",
+  "@explainFailed": {
+    "description": "Message"
+  },
+  "explainLimit": "Today's AI limit is used up. Try again tomorrow.",
+  "@explainLimit": {
+    "description": "Message"
+  },
+  "explainNote": "AI wrote the words. The figures are from your bills and expenses.",
+  "@explainNote": {
+    "description": "Under the text"
+  },
+  "topSellers": "Top sellers",
+  "@topSellers": {
+    "description": "Card title"
+  },
+  "topThisWeek": "This week",
+  "@topThisWeek": {
+    "description": "Choice"
+  },
+  "topThisMonth": "This month",
+  "@topThisMonth": {
+    "description": "Choice"
+  },
+  "topByMoney": "By money",
+  "@topByMoney": {
+    "description": "Choice"
+  },
+  "topByQuantity": "By quantity",
+  "@topByQuantity": {
+    "description": "Choice"
+  },
+  "topNone": "Nothing sold yet.",
+  "@topNone": {
+    "description": "No items in the period"
   }
 }
