@@ -49,7 +49,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # The generator's jar (openapitools.json storageDir), so a busy Maven Central (HTTP 429) cannot fail the run.
+      # The generator's jar (openapitools.json storageDir), and contract:dart tries again when Maven Central is busy (HTTP 429).
       - uses: actions/cache@v4
         with:
           path: ~/.openapi-generator
@@ -57,7 +57,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - run: npm ci
       - run: npm run contract:lint
-      - run: npm run contract:dart
+      - run: npm run contract:dart || (sleep 60; npm run contract:dart) || (sleep 120; npm run contract:dart)
       - name: Dart client compiles
         working-directory: packages/api_client_dart
         run: |
@@ -83,7 +83,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # The generator's jar (openapitools.json storageDir), so a busy Maven Central (HTTP 429) cannot fail the run.
+      # The generator's jar (openapitools.json storageDir), and contract:dart tries again when Maven Central is busy (HTTP 429).
       - uses: actions/cache@v4
         with:
           path: ~/.openapi-generator
@@ -98,7 +98,7 @@ jobs:
         working-directory: .
         run: |
           npm ci
-          npm run contract:dart
+          npm run contract:dart || (sleep 60; npm run contract:dart) || (sleep 120; npm run contract:dart)
           cd packages/api_client_dart
           dart pub get
           dart run build_runner build --delete-conflicting-outputs
@@ -129,7 +129,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # The generator's jar (openapitools.json storageDir), so a busy Maven Central (HTTP 429) cannot fail the run.
+      # The generator's jar (openapitools.json storageDir), and contract:dart tries again when Maven Central is busy (HTTP 429).
       - uses: actions/cache@v4
         with:
           path: ~/.openapi-generator
@@ -144,7 +144,7 @@ jobs:
       - run: npm ci
       - name: Generate the Dart API client
         run: |
-          npm run contract:dart
+          npm run contract:dart || (sleep 60; npm run contract:dart) || (sleep 120; npm run contract:dart)
           cd packages/api_client_dart
           dart pub get
           dart run build_runner build --delete-conflicting-outputs
