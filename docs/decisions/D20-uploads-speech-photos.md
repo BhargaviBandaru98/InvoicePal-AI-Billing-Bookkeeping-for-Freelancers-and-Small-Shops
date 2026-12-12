@@ -27,8 +27,8 @@
   From the transcript on, the bill is read like a typed one: our parser, then the AI router if the parser is not sure.
 - **Photos.** A photo goes to a model that reads images, only on a provider that does not use our data and only
   when a vision model is set (`GROQ_VISION_MODEL`, `OPENROUTER_VISION_MODEL`; none by default, as free vision
-  models come and go). Its reading is checked as in D19. With no such provider, AI off or the day's AI captures used,
-  the capture is ready with no reading and the owner enters the bill from the photo. On-phone OCR (ML Kit, in the
+  models come and go; on 2026-12-12 `GROQ_VISION_MODEL=qwen/qwen3.8-27b` read a made-up printed bill right). Its
+  reading is checked as in D19. With no such provider, AI off or the day's AI captures used, the capture is ready with no reading and the owner enters the bill from the photo. On-phone OCR (ML Kit, in the
   requirements' router table) comes with the Android and iOS app; the web app has none.
 - **Extractor v3.** Steps `transcribe` (90 s), `extract`, `readWithAi` and `readPhoto` (60 s), each tried once
   more on failure. The text router and speech share one fallback loop (`tryInOrder`).

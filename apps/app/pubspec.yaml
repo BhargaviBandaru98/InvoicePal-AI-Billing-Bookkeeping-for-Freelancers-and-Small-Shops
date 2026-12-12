@@ -19,10 +19,12 @@ dependencies:
     sdk: flutter
   go_router: ^18.2.0
   google_fonts: ^9.0.0
+  image_picker: ^1.2.4
   intl: ^0.20.3
   invoicepal_api:
     path: ../../packages/api_client_dart
   material_ui: ^1.1.0
+  record: ^7.2.0
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
 

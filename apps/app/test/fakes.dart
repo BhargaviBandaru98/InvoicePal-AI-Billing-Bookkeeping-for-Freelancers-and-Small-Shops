@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:invoicepal_app/core/api.dart';
 import 'package:invoicepal_app/core/auth.dart';
 import 'package:invoicepal_app/domain/invoice_maths.dart' as maths;
 import 'package:invoicepal_app/domain/numbers.dart' show formatRupees;
+import 'package:invoicepal_app/features/capture/devices.dart';
 
 /// Google sign-in without Firebase: signInWithGoogle signs in the given test user.
 class FakeAuth implements AuthService {
@@ -336,6 +338,7 @@ class FakeInvoiceApi implements InvoiceApi {
       ..totals.totalPaise = t.totalPaise
       ..paidPaise = from?.paidPaise ?? 0
       ..notes = d.notes
+      ..captureId = from?.captureId
       ..language = from?.language
       ..createdAt = from?.createdAt ?? DateTime.utc(2026, 12, 11)
       ..issuedAt = from?.issuedAt
@@ -371,6 +374,13 @@ class FakeInvoiceApi implements InvoiceApi {
         _put(invoice);
         return invoice;
       });
+
+  /// A draft as the Ledger agent makes it from a capture (D21).
+  Invoice addCaptureDraft(String captureId, InvoiceDraft draft) {
+    final invoice = _build((_next++).toRadixString(16).padLeft(24, '0'), draft).rebuild((b) => b.captureId = captureId);
+    _put(invoice);
+    return invoice;
+  }
 
   @override
   Future<Invoice> save(String id, InvoiceDraft draft) => _answer(() {
@@ -655,4 +665,145 @@ class FakePaymentApi implements PaymentApi {
           ..overduePaise = overdue.fold(0, (s, i) => s! + left(i))
           ..overdueBillCount = overdue.length);
       });
+}
+
+/// AI capture without the API: get() answers from [answers] in turn, the last one again and again.
+class FakeCaptureApi implements CaptureApi {
+  AiUsage usageNow = AiUsage(
+    (b) => b
+      ..enabled = true
+      ..limit = 20
+      ..used = 3
+      ..left = 17,
+  );
+  final uploads = <({UploadKind kind, String contentType, int size})>[];
+  final puts = <Uint8List>[];
+  final created = <CaptureCreate>[];
+  final keys = <String>[];
+  final answers = <Capture>[];
+  final saved = <String, Capture>{};
+  ApiError? failCreate;
+  int gets = 0;
+
+  @override
+  Future<AiUsage> usage() async => usageNow;
+
+  @override
+  Future<Upload> upload(UploadKind kind, String contentType, int size) async {
+    uploads.add((kind: kind, contentType: contentType, size: size));
+    return Upload(
+      (b) => b
+        ..fileKey = 'captures/b1/${kind.name}/f${uploads.length}.wav'
+        ..uploadUrl = 'https://storage.example/put'
+        ..headers.replace({'Content-Type': contentType})
+        ..expiresAt = DateTime.utc(2026, 12, 12, 6),
+    );
+  }
+
+  @override
+  Future<void> putFile(Upload upload, Uint8List bytes) async => puts.add(bytes);
+
+  @override
+  Future<Capture> create(String idempotencyKey, CaptureCreate capture) async {
+    keys.add(idempotencyKey);
+    final error = failCreate;
+    if (error != null) {
+      failCreate = null;
+      throw error;
+    }
+    created.add(capture);
+    return testCapture(kind: capture.kind, text: capture.text, fileKey: capture.fileKey);
+  }
+
+  @override
+  Future<Capture> get(String id) async {
+    gets++;
+    if (saved[id] case final c?) return c;
+    if (answers.isEmpty) return testCapture(status: CaptureStatus.processing, step: CaptureStep.extracting);
+    return answers.length > 1 ? answers.removeAt(0) : answers.first;
+  }
+}
+
+/// A sale capture; [items] names the reading's items, one draft line each.
+Capture testCapture({
+  String id = 'cap000000000000000000001',
+  CaptureKind kind = CaptureKind.text,
+  CaptureStatus status = CaptureStatus.queued,
+  CaptureStep? step,
+  String? text,
+  String? fileKey,
+  String? transcript,
+  List<String>? items,
+  String? invoiceId,
+  List<CaptureFlag> flags = const [],
+  CaptureError? error,
+  DateTime? aiBusyUntil,
+}) => Capture(
+  (b) => b
+    ..id = id
+    ..kind = kind
+    ..intent = CaptureIntent.sale
+    ..status = status
+    ..step = step
+    ..text = text
+    ..fileKey = fileKey
+    ..transcript = transcript
+    ..extraction = items == null
+        ? null
+        : (ExtractionBuilder()
+            ..intent = CaptureIntent.sale
+            ..language = ExtractionLanguageEnum.hi
+            ..party.name = 'Ravi'
+            ..party.confidence = 0.9
+            ..items.replace([
+              for (final name in items)
+                ExtractionItem(
+                  (x) => x
+                    ..name = name
+                    ..quantity = 2
+                    ..unit = 'kg'
+                    ..rate = 60
+                    ..discount = null
+                    ..confidence = 0.9,
+                ),
+            ])
+            ..statedTotal = null
+            ..notes = null)
+    ..sure = items == null ? null : flags.isEmpty
+    ..aiBusyUntil = aiBusyUntil
+    ..invoiceId = invoiceId
+    ..flags.replace(flags)
+    ..error = error
+    ..createdAt = DateTime.utc(2026, 12, 12, 5)
+    ..updatedAt = DateTime.utc(2026, 12, 12, 5),
+);
+
+CaptureFlag flag(CaptureFlagCodeEnum code, {int? line, String? said}) => CaptureFlag(
+  (b) => b
+    ..code = code
+    ..line = line
+    ..said = said,
+);
+
+/// A microphone that records [note], or refuses when [allowed] is false.
+class FakeRecorder implements VoiceRecorder {
+  FakeRecorder({this.allowed = true, Uint8List? note}) : note = note ?? Uint8List(1000);
+  final bool allowed;
+  final Uint8List note;
+  bool recording = false;
+
+  @override
+  Future<bool> start() async => recording = allowed;
+
+  @override
+  Future<Uint8List?> stop() async {
+    recording = false;
+    return note;
+  }
+
+  @override
+  Future<void> cancel() async => recording = false;
+
+  @override
+  Future<void> dispose() async {}
 }

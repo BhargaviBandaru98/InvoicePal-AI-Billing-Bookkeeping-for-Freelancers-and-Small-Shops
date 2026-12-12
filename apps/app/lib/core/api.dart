@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 
@@ -75,6 +77,22 @@ abstract class PaymentApi {
   /// What the customer owes as a WhatsApp message; [language] null = the customer's own.
   Future<Statement> statement(String customerId, Language? language);
   Future<Dashboard> dashboard();
+}
+
+/// AI capture (F1, D18 to D21): a voice note, photo or typed note becomes a draft bill. Tests replace it with a fake.
+abstract class CaptureApi {
+  /// A link to put a voice note or photo straight into storage (D20).
+  Future<Upload> upload(UploadKind kind, String contentType, int size);
+
+  /// Puts the file to [upload]'s link with exactly its headers, never the sign-in token.
+  Future<void> putFile(Upload upload, Uint8List bytes);
+
+  /// [idempotencyKey] is made once per capture, so a retry never reads the bill twice.
+  Future<Capture> create(String idempotencyKey, CaptureCreate capture);
+  Future<Capture> get(String id);
+
+  /// The business's AI captures today (D19).
+  Future<AiUsage> usage();
 }
 
 InvoicepalApi _client(AuthService auth) => InvoicepalApi(
@@ -183,6 +201,44 @@ class GeneratedPaymentApi implements PaymentApi {
 
   @override
   Future<Dashboard> dashboard() => _call(() => _api.getDashboard());
+}
+
+class GeneratedCaptureApi implements CaptureApi {
+  GeneratedCaptureApi(AuthService auth) : _api = _client(auth).getCapturesApi();
+  final CapturesApi _api;
+  // A plain client for storage: the Firebase token must not go to the bucket.
+  final _storage = Dio();
+
+  @override
+  Future<Upload> upload(UploadKind kind, String contentType, int size) => _call(
+    () => _api.createUpload(
+      uploadCreate: UploadCreate(
+        (b) => b
+          ..kind = kind
+          ..contentType = contentType
+          ..size = size,
+      ),
+    ),
+  );
+
+  @override
+  Future<void> putFile(Upload upload, Uint8List bytes) async {
+    try {
+      await _storage.put<void>(upload.uploadUrl, data: bytes, options: Options(headers: upload.headers.toMap()));
+    } on DioException {
+      throw const ApiError('network');
+    }
+  }
+
+  @override
+  Future<Capture> create(String idempotencyKey, CaptureCreate capture) =>
+      _call(() => _api.createCapture(idempotencyKey: idempotencyKey, captureCreate: capture));
+
+  @override
+  Future<Capture> get(String id) => _call(() => _api.getCapture(id: id));
+
+  @override
+  Future<AiUsage> usage() => _call(() => _api.getAiUsage());
 }
 
 Future<T> _call<T>(Future<Response<T>> Function() request) async {

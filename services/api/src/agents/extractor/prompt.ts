@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Extraction } from '../extraction.js';
 
 /** Saved on every agent run, so the eval can compare prompt versions (D19). */
-export const PROMPT_VERSION = 'extract-2';
+export const PROMPT_VERSION = 'extract-3';
 
 export const EXTRACTION_JSON_SCHEMA = z.toJSONSchema(Extraction) as Record<string, unknown>;
 
@@ -15,6 +15,19 @@ export function extractInstructions(intent: 'sale' | 'expense', retryReason: str
     source === 'photo'
       ? 'You read the photo of one bill or list a small shop owner in India took (D20). It may be English, Hindi or'
       : 'You read one note a small shop owner in India wrote or said about a bill. It may be English, Hindi or';
+  // A bare price in a note is the rate, as our parser takes it (D17); a written bill's amount column is the line's.
+  const rate =
+    source === 'photo'
+      ? [
+          '- rate: the price of one unit in rupees, or null if no price is given. If only an amount for the whole line is',
+          '  given, rate is that amount divided by the quantity. discount in rupees, or null.',
+        ]
+      : [
+          '- rate: the price of one unit in rupees, or null if no price is given. A bare price after a quantity is the',
+          '  price of one unit: "2 kg chawal 60" is rate 60, not 30, with that item\'s confidence at 0.6, as it may be the',
+          '  amount for the line. Divide by the quantity only when the note says the amount is for all of it ("2 kg',
+          '  chawal total 120" is rate 60). discount in rupees, or null.',
+        ];
   const lines = [
     `${what} Telugu,`,
     'in their own script or in Latin letters, or a mix. Return only a JSON object that matches this JSON Schema:',
@@ -27,8 +40,7 @@ export function extractInstructions(intent: 'sale' | 'expense', retryReason: str
     '- unit: as written (kg, litre, dozen, packet...), or null.',
     '- Number words that look alike: Hindi saat 7, saath 60, satrah 17, sattar 70; Telugu edu 7, aaru 6, aravai 60,',
     '  debbai 70. "saath rupaye kilo" is 60 rupees a kilo.',
-    '- rate: the price of one unit in rupees, or null if no price is given. If only an amount for the whole line is',
-    '  given, rate is that amount divided by the quantity. discount in rupees, or null.',
+    ...rate,
     '- statedTotal: only a total the note itself gives, otherwise null. notes: anything else worth keeping, or null.',
     '- language: en, hi, te, or mixed. Every confidence is from 0 to 1: lower it for anything you are not sure of.',
     '- Placeholders such as [C1], [P1] or [G1] stand for hidden names or numbers: copy them exactly where they belong.',

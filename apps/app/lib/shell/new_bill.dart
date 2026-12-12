@@ -6,15 +6,15 @@ import '../ui/components.dart';
 import '../ui/theme.dart';
 import '../ui/tokens.dart';
 
-/// "New bill" is one tap away on every screen. Typing it opens the bill editor (FR-1.5);
-/// speaking and snapping come with AI capture in Phase 3.
+/// "New bill" is one tap away on every screen: speak, snap or type it (F1). Typing offers one line, read by the
+/// API, or the full form (FR-1.5).
 Future<void> openNewBill(BuildContext context) {
   final l = AppLocalizations.of(context);
   return showAppSheet<void>(
     context,
     builder: (sheet) {
       final c = AppColors.of(sheet);
-      Widget option(IconData icon, String title, String subtitle, {bool accent = false, String? opens}) {
+      Widget option(IconData icon, String title, String subtitle, {bool accent = false, required String opens}) {
         return ListTile(
           minTileHeight: 64,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.card)),
@@ -26,11 +26,7 @@ Future<void> openNewBill(BuildContext context) {
           subtitle: Text(subtitle),
           onTap: () {
             Navigator.of(sheet).pop();
-            if (opens != null) {
-              GoRouter.of(context).push(opens);
-            } else {
-              showToast(context, l.comingSoonBody);
-            }
+            GoRouter.of(context).push(opens);
           },
         );
       }
@@ -41,11 +37,11 @@ Future<void> openNewBill(BuildContext context) {
         children: [
           Text(l.newBillHow, style: Theme.of(sheet).textTheme.titleLarge),
           const SizedBox(height: Space.lg),
-          option(Icons.mic_none, l.speakBill, l.speakBillHint, accent: true),
+          option(Icons.mic_none, l.speakBill, l.speakBillHint, accent: true, opens: '/app/invoices/capture/voice'),
           const SizedBox(height: Space.sm),
-          option(Icons.photo_camera_outlined, l.snapBill, l.snapBillHint),
+          option(Icons.photo_camera_outlined, l.snapBill, l.snapBillHint, opens: '/app/invoices/capture/photo'),
           const SizedBox(height: Space.sm),
-          option(Icons.keyboard_outlined, l.typeBill, l.typeBillHint, opens: '/app/invoices/new'),
+          option(Icons.keyboard_outlined, l.typeBill, l.typeBillHint, opens: '/app/invoices/capture/text'),
         ],
       );
     },

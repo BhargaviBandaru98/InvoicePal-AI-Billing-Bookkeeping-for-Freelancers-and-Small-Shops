@@ -121,19 +121,34 @@ _Last updated: 2026-12-12_
   pappu" matched to Toor Dal by Groq (1.2 s), highlighted, and "biscuits" kept at GST 0 as not in the list; an
   expense made no draft.
 
+### Done in Phase 3 (branch `phase-3/capture-screens`, FR-1.1 to FR-1.6, D22)
+- `apps/app/lib/features/capture/`: the capture screen (speak, snap or type, AI bills left today, steps, "AI is busy",
+  "taking longer than usual", failures), `devices.dart` (microphone and photo picker behind interfaces),
+  `wav.dart`, and `review.dart` (the flags of D21 as messages on the bill).
+- `CaptureApi` in `lib/core/api.dart`; files go to the bucket with a plain client, without the sign-in token.
+- The bill editor shows a captured draft's source and flags, with "Choose item" on a flagged line. New bill now opens
+  the capture screens; "Type a bill" is one line, with "Fill in the full form" for the editor. Strings in all three
+  languages.
+- Prompt `extract-3` (D19): a bare price in a note is the rate. Found in the browser run below, where "2 kg … 60" was
+  drafted at ₹30 a kilo.
+- Tests: `test/capture_test.dart` (12) and the changed New bill test; the e2e test takes the new step to the form.
+- Checks: app `flutter analyze` clean and 90 tests pass; API lint, typecheck and 275 unit tests pass. Integration
+  tests (no Docker) and the e2e test were not run on this machine; CI runs them.
+- Run in a browser on 2026-12-12 against the dev API, worker, B2 and real models ("typed", voice and photo each made
+  a draft with the right customer, quantities and prices, and "biscuits", "milk" and "Soap" marked as not in the
+  list). The voice note was the Windows-voice file fed in as the microphone, and the photo a bill drawn on a canvas
+  fed in as the chosen file; a real microphone, camera and handwritten bill have not been tried.
+
 ### Next in Phase 3 (one branch each, in this order)
-1. App capture and review screens (FR-1.1 to FR-1.6): record (two minutes at most) and photo upload, "AI is busy"
-   from `aiBusyUntil`, the AI captures left today, the transcript, a time-out message for a stuck capture, and the
-   draft from the capture with its flags highlighted.
-2. Agent runs page for the owner's staff view (D10).
-3. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
+1. Agent runs page for the owner's staff view (D10).
+2. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
 
 ### Known issues (Phase 3)
 - The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
 - The Hindi and Telugu number and unit words need the native-speaker review.
 - "Ravi 2 kg chawal" (a customer named without "ko"/"for") is not read by the parser; it goes to the AI.
 - A capture job that stalls twice (worker killed twice mid-step) is failed by BullMQ without running the
-  processor, so the capture stays `processing`; the app's review screen needs a time-out message for it.
+  processor, so the capture stays `processing`; the app says it is taking longer than usual and offers the form.
 - The dev database holds a "Capture Test shop" and an "AI Router Test shop" (test users on the Auth emulator)
   from the 2026-12-12 runs.
 - OpenRouter's shared free pool often answers 429 ("rate-limited upstream"); the router cools it down for 60 s and
@@ -141,15 +156,18 @@ _Last updated: 2026-12-12_
 - A first name only ("Ravi") or a name in another script ("రవి" for "Ravi Kumar") leaves the reading unsure; the
   Ledger agent then matches it with low confidence and highlights it on the draft (D21). The eval should weigh it.
 - The Ledger agent does not yet suggest an HSN for an item not in the list (GST 0 until the owner sets it) or save a
-  confirmed name as an alias; both need the review screen (D21).
+  confirmed name as an alias (D21).
 - An item not in the list gets a price that includes tax and GST 0; if the owner then sets a GST rate on the draft,
   the price is split, so they should check the price too.
 - Provider free limits come from third-party reports and change often; re-check them on each dashboard.
 - Daily provider counts use the UTC day; Gemini resets at midnight Pacific time, and a 429 covers the gap.
 - A capture can wait up to a day for AI quota; the owner can finish it by hand meanwhile (review screen).
-- Photo reading has not run against a real provider: no vision model is set, so photos are entered by hand until
-  `GROQ_VISION_MODEL` or `OPENROUTER_VISION_MODEL` names a free one. Speech-to-text has run once, on a voice note
-  made with the Windows voice in English; Hindi and Telugu voice notes wait for real samples.
+- Photos are entered by hand until `GROQ_VISION_MODEL` is set in `.env`; `qwen/qwen3.8-27b` read one made-up bill
+  right. Until then the Snap screen still takes a photo and then says it could not be read.
+- Speech-to-text has only heard a voice note made with the Windows voice in English; Hindi and Telugu voice notes wait
+  for real samples.
+- A price said without "per" or "total" is taken as the rate, but Groq and Gemini do not mark it unsure, so it is not
+  highlighted; the eval should weigh checking it against the item's list price in code.
 - Upload links that never become captures leave files in the bucket; a B2 lifecycle rule comes with staging (D20).
 - B2 does not enforce the signed Content-Type on a PUT; the capture check refuses a file of another type (D20).
 - The dev database also holds "Uploads Test shop", "AI Keys Test shop" and "Ledger Test shop" users from the

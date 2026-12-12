@@ -14,13 +14,14 @@ import '../../domain/units.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
+import '../capture/review.dart';
 import '../masters/master_list.dart' show TagLabel;
 import '../payments/payment_dialogs.dart';
 import 'invoice_common.dart';
 
 /// Screen IDs `invoices.new` (no [id]) and `invoices.detail`. A draft opens in the editor
 /// (FR-1.5); an issued or cancelled bill opens read-only (FR-2.9). Confirm turns the editor into
-/// the issued bill in place.
+/// the issued bill in place. A draft the Ledger agent made shows what to check (FR-1.4, D21).
 class InvoiceScreen extends ConsumerStatefulWidget {
   const InvoiceScreen({super.key, this.id});
   final String? id;
@@ -31,6 +32,7 @@ class InvoiceScreen extends ConsumerStatefulWidget {
 
 class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
   Invoice? _invoice;
+  Capture? _capture;
   late bool _loading = widget.id != null;
   bool _failed = false;
 
@@ -60,7 +62,20 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
     });
     try {
       final invoice = await ref.read(invoiceApiProvider).get(widget.id!);
-      if (mounted) setState(() => _invoice = invoice);
+      Capture? capture;
+      if (invoice.status == InvoiceStatus.draft && invoice.captureId != null) {
+        try {
+          capture = await ref.read(captureApiProvider).get(invoice.captureId!);
+        } catch (_) {
+          // The draft still opens; only the highlights are missing.
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _invoice = invoice;
+          _capture = capture;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     } finally {
@@ -93,7 +108,7 @@ class _InvoiceScreenState extends ConsumerState<InvoiceScreen> {
         action: TextButton(onPressed: _load, child: Text(l.tryAgain)),
       );
     } else if (invoice == null || invoice.status == InvoiceStatus.draft) {
-      body = _Editor(draft: invoice, onChanged: (i) => setState(() => _invoice = i));
+      body = _Editor(draft: invoice, capture: _capture, onChanged: (i) => setState(() => _invoice = i));
     } else {
       body = _Detail(invoice: invoice, onChanged: (i) => setState(() => _invoice = i));
     }
@@ -199,6 +214,9 @@ class _Line {
   final TextEditingController rate;
   final TextEditingController discount;
 
+  /// What to check on this line, from the capture it was drafted from (D21).
+  List<CaptureFlag> flags = const [];
+
   /// The typed values, or null while any of them is not valid.
   maths.LineInput? get input {
     final q = parseQuantity(qty.text), r = parseRupees(rate.text), d = _parseDiscount(discount.text);
@@ -214,8 +232,11 @@ class _Line {
 }
 
 class _Editor extends ConsumerStatefulWidget {
-  const _Editor({required this.draft, required this.onChanged});
+  const _Editor({required this.draft, required this.onChanged, this.capture});
   final Invoice? draft;
+
+  /// The capture the Ledger agent drafted this bill from, with what to check.
+  final Capture? capture;
   final ValueChanged<Invoice> onChanged;
 
   @override
@@ -232,8 +253,15 @@ class _EditorState extends ConsumerState<_Editor> {
   late StateCode? _customerState = widget.draft?.customer?.stateCode;
   late String _dueDate = widget.draft?.dueDate ?? isoDate(DateTime.now().add(const Duration(days: defaultDueDays)));
   late final _notes = TextEditingController(text: widget.draft?.notes);
-  late final List<_Line> _lines = [
-    for (final l in widget.draft?.lines ?? <InvoiceLine>[]) _watch(_Line.fromInvoice(l)),
+  late final List<_Line> _lines = () {
+    final drafted = widget.draft?.lines ?? <InvoiceLine>[];
+    final flags = lineFlags(widget.capture, [...drafted]);
+    return [for (final (i, l) in drafted.indexed) _watch(_Line.fromInvoice(l)..flags = flags[i])];
+  }();
+  // The customer's flags clear when the owner chooses one; a total that differs stays until the bill is issued.
+  late List<CaptureFlag> _customerFlags = customerFlags(widget.capture, widget.draft?.customerId);
+  late final List<CaptureFlag> _billFlags = [
+    ...?widget.capture?.flags.where((f) => f.line == null && f.code == CaptureFlagCodeEnum.totalDiffers),
   ];
   Map<String, String> _serverErrors = {};
   String? _issueError;
@@ -369,7 +397,25 @@ class _EditorState extends ConsumerState<_Editor> {
       _customerId = choice.customer?.id;
       _customerName = choice.customer?.name;
       _customerState = choice.customer?.stateCode;
+      _customerFlags = const [];
     });
+  }
+
+  /// Puts a chosen item on a flagged line, keeping the quantity, discount and any price said.
+  Future<void> _replaceItem(int i) async {
+    final item = await pickItem(context);
+    if (item == null || !mounted) return;
+    final old = _lines[i];
+    final next = _Line.fromItem(item)
+      ..qty.text = old.qty.text
+      ..discount.text = old.discount.text
+      ..flags = [...old.flags.where((f) => !itemFlagCodes.contains(f.code))];
+    if ((parseRupees(old.rate.text) ?? 0) > 0) next.rate.text = old.rate.text;
+    setState(() {
+      _lines[i] = _watch(next);
+      _serverErrors = const {};
+    });
+    old.dispose();
   }
 
   Future<void> _addLine() async {
@@ -410,17 +456,35 @@ class _EditorState extends ConsumerState<_Editor> {
         children: [
           _header(context, _id == null ? l.newBill : l.draftBill, [TagLabel(docTypeName(l, docType))]),
           const SizedBox(height: Space.lg),
+          if (widget.capture case final capture?) ...[
+            CaptureSummary(
+              capture: capture,
+              billFlags: _billFlags,
+              anyFlags: _customerFlags.isNotEmpty || _billFlags.isNotEmpty || _lines.any((x) => x.flags.isNotEmpty),
+            ),
+            const SizedBox(height: Space.lg),
+          ],
           Text(l.billTo, style: t.titleMedium),
           const SizedBox(height: Space.sm),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: ListTile(
-              leading: Icon(_customerId == null ? Icons.storefront_outlined : Icons.person_outline),
-              title: Text(_customerName ?? l.walkIn),
-              subtitle: Text(_customerState == null ? l.walkInHint : stateLabel(context, _customerState!)),
-              // The whole row opens the picker; a button here took the full row width in Telugu at 360 px.
-              onTap: _busy ? null : _chooseCustomer,
-              trailing: Tooltip(message: l.chooseCustomer, child: const Icon(Icons.edit_outlined)),
+          Card(
+            shape: _customerFlags.isEmpty ? null : flaggedShape(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  leading: Icon(_customerId == null ? Icons.storefront_outlined : Icons.person_outline),
+                  title: Text(_customerName ?? l.walkIn),
+                  subtitle: Text(_customerState == null ? l.walkInHint : stateLabel(context, _customerState!)),
+                  // The whole row opens the picker; a button here took the full row width in Telugu at 360 px.
+                  onTap: _busy ? null : _chooseCustomer,
+                  trailing: Tooltip(message: l.chooseCustomer, child: const Icon(Icons.edit_outlined)),
+                ),
+                if (_customerFlags.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.md),
+                    child: FlagNotes(_customerFlags),
+                  ),
+              ],
             ),
           ),
           if (server('customerId') case final error?)
@@ -514,51 +578,65 @@ class _EditorState extends ConsumerState<_Editor> {
         validator: (v) => check(v ?? '') ?? server('lines.$i.$path'),
       ),
     );
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(line.name, style: t.titleSmall)),
-              Text(amounts == null ? '—' : formatRupees(amounts.totalPaise), style: t.titleSmall),
-              IconButton(
-                tooltip: l.removeLine,
-                icon: const Icon(Icons.close),
-                onPressed: _busy
-                    ? null
-                    : () => setState(() {
-                        _lines.removeAt(i).dispose();
-                        _serverErrors = const {};
-                      }),
+    return Card(
+      shape: line.flags.isEmpty ? null : flaggedShape(context),
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(line.name, style: t.titleSmall)),
+                Text(amounts == null ? '—' : formatRupees(amounts.totalPaise), style: t.titleSmall),
+                IconButton(
+                  tooltip: l.removeLine,
+                  icon: const Icon(Icons.close),
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _lines.removeAt(i).dispose();
+                          _serverErrors = const {};
+                        }),
+                ),
+              ],
+            ),
+            Text(
+              'GST ${formatGstRate(line.gstRate)}${line.rateIncludesTax ? ' · ${l.rateIncludesTax}' : ''}',
+              style: t.bodySmall,
+            ),
+            const SizedBox(height: Space.sm),
+            Wrap(
+              spacing: Space.sm,
+              runSpacing: Space.sm,
+              children: [
+                field(line.qty, l.qtyIn(unit), (v) => (parseQuantity(v) ?? 0) == 0 ? l.errQuantity : null, 'qty'),
+                field(line.rate, l.rateRupees, (v) => parseRupees(v) == null ? l.errAmount : null, 'ratePaise'),
+                field(
+                  line.discount,
+                  l.discountOptional,
+                  (v) {
+                    if (_parseDiscount(v) == null) return l.errDiscount;
+                    // A discount larger than the line: the line total shows a dash and the API refuses it.
+                    return line.input != null && amounts == null ? l.errDiscount : null;
+                  },
+                  'discount',
+                  width: 200,
+                ), // wide enough for the label in all three languages
+              ],
+            ),
+            if (line.flags.isNotEmpty) FlagNotes(line.flags),
+            if (line.flags.any((f) => itemFlagCodes.contains(f.code)))
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : () => _replaceItem(i),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: Text(l.chooseItem),
+                ),
               ),
-            ],
-          ),
-          Text(
-            'GST ${formatGstRate(line.gstRate)}${line.rateIncludesTax ? ' · ${l.rateIncludesTax}' : ''}',
-            style: t.bodySmall,
-          ),
-          const SizedBox(height: Space.sm),
-          Wrap(
-            spacing: Space.sm,
-            runSpacing: Space.sm,
-            children: [
-              field(line.qty, l.qtyIn(unit), (v) => (parseQuantity(v) ?? 0) == 0 ? l.errQuantity : null, 'qty'),
-              field(line.rate, l.rateRupees, (v) => parseRupees(v) == null ? l.errAmount : null, 'ratePaise'),
-              field(
-                line.discount,
-                l.discountOptional,
-                (v) {
-                  if (_parseDiscount(v) == null) return l.errDiscount;
-                  // A discount larger than the line: the line total shows a dash and the API refuses it.
-                  return line.input != null && amounts == null ? l.errDiscount : null;
-                },
-                'discount',
-                width: 200,
-              ), // wide enough for the label in all three languages
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -760,10 +838,7 @@ class _DetailState extends ConsumerState<_Detail> {
               children: [
                 for (final (i, entry) in payments.indexed) ...[
                   if (i > 0) const Divider(height: 1),
-                  LedgerEntryTile(
-                    entry: entry,
-                    onVoid: () => voidLedgerEntry(context, ref, entry),
-                  ),
+                  LedgerEntryTile(entry: entry, onVoid: () => voidLedgerEntry(context, ref, entry)),
                 ],
               ],
             ),

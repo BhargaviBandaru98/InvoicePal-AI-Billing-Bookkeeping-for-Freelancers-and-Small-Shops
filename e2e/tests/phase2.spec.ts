@@ -82,8 +82,9 @@ test('adds a customer and an item', async () => {
 test('makes, issues and shares a bill', async () => {
   await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
   await page.getByRole('button', { name: /^Type a bill/ }).click();
-  // The sheet asks how to make the bill.
+  // The sheet asks how to make the bill; typing offers one line or the full form.
   await dialog(page).getByRole('button', { name: /^Type a bill/ }).click();
+  await page.getByRole('button', { name: 'Fill in the full form' }).click();
   await page.getByRole('button', { name: /^Choose customer/ }).click();
   await dialog(page).getByRole('button', { name: /^Ravi E2E/ }).click();
   await page.getByRole('button', { name: 'Add item' }).click();

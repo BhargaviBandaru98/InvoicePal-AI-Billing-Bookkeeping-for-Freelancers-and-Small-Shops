@@ -29,6 +29,9 @@ final ledgerChangesProvider = NotifierProvider<LedgerChanges, int>(LedgerChanges
 
 final paymentApiProvider = Provider<PaymentApi>((ref) => GeneratedPaymentApi(ref.watch(authServiceProvider)));
 
+/// AI capture. Widget tests replace it with a fake.
+final captureApiProvider = Provider<CaptureApi>((ref) => GeneratedCaptureApi(ref.watch(authServiceProvider)));
+
 sealed class SessionState {
   const SessionState();
 }
