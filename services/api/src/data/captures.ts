@@ -10,6 +10,9 @@ export const CAPTURE_STEPS = ['transcribing', 'extracting', 'matching', 'checkin
 export type CaptureStep = (typeof CAPTURE_STEPS)[number];
 export const CAPTURE_ERRORS = ['extraction_failed', 'processing_failed'] as const;
 export type CaptureError = (typeof CAPTURE_ERRORS)[number];
+/** Who read the bill: our own parser (D17) or a model through the AI router (D19). */
+export const EXTRACTED_BY = ['parser', 'ai'] as const;
+export type ExtractedBy = (typeof EXTRACTED_BY)[number];
 
 /** Typed text only for now; audio and image join with uploads (D18). */
 export type CaptureInput = { kind: 'text'; intent: CaptureIntent; text: string };
@@ -24,6 +27,10 @@ export type CaptureRecord = {
   extraction: Extraction | null;
   /** Whether the extraction was read with confidence (D17); null until extracted. */
   sure: boolean | null;
+  /** Internal: lets a job that runs again skip the AI when it already answered. */
+  extractedBy: ExtractedBy | null;
+  /** Set while every AI provider is out of quota: the capture waits until then (D19). */
+  aiBusyUntil: Date | null;
   error: CaptureError | null;
   createdAt: Date;
   updatedAt: Date;
@@ -39,8 +46,10 @@ export interface CaptureStore {
   get(businessId: string, id: string): Promise<CaptureRecord | null>;
   /** Marks the step starting now; false if the capture is already ready or failed. */
   startStep(businessId: string, id: string, step: CaptureStep): Promise<boolean>;
-  /** Saves the extracting step's result, so a job that runs again does not read the bill twice. */
-  saveExtraction(businessId: string, id: string, extraction: Extraction, sure: boolean): Promise<boolean>;
+  /** Saves a reading of the bill, so a job that runs again does not read it twice; clears aiBusyUntil. */
+  saveExtraction(businessId: string, id: string, extraction: Extraction, sure: boolean, by: ExtractedBy): Promise<boolean>;
+  /** Every AI provider is out of quota: the job waits until then; false if already ready or failed. */
+  waitForAi(businessId: string, id: string, until: Date): Promise<boolean>;
   /** Ready for the owner's review; false if already ready or failed. */
   finish(businessId: string, id: string): Promise<boolean>;
   /** Failed with a reason; false if already ready or failed. */
@@ -57,6 +66,8 @@ type CaptureDoc = {
   text: string | null;
   extraction: unknown;
   sure: boolean | null;
+  extractedBy: ExtractedBy | null;
+  aiBusyUntil: Date | null;
   error: CaptureError | null;
   createdAt: Date;
   updatedAt: Date;
@@ -74,6 +85,8 @@ const captureSchema = new Schema<CaptureDoc>(
     // Checked against the Extraction schema before it is saved and when it is read.
     extraction: { type: Schema.Types.Mixed, default: null },
     sure: { type: Boolean, default: null },
+    extractedBy: { type: String, enum: [...EXTRACTED_BY, null], default: null },
+    aiBusyUntil: { type: Date, default: null },
     error: { type: String, enum: [...CAPTURE_ERRORS, null], default: null },
   },
   { timestamps: true },
@@ -92,6 +105,9 @@ const toCapture = (doc: CaptureDoc & { _id: Types.ObjectId }): CaptureRecord => 
   text: doc.text,
   extraction: doc.extraction === null || doc.extraction === undefined ? null : Extraction.parse(doc.extraction),
   sure: doc.sure,
+  // Captures saved before D19 have neither field.
+  extractedBy: doc.extractedBy ?? null,
+  aiBusyUntil: doc.aiBusyUntil ?? null,
   error: doc.error,
   createdAt: doc.createdAt,
   updatedAt: doc.updatedAt,
@@ -124,6 +140,8 @@ export function createMongoCaptureStore(): CaptureStore {
           step: null,
           extraction: null,
           sure: null,
+          extractedBy: null,
+          aiBusyUntil: null,
           error: null,
         });
         return { capture: toCapture(doc.toObject()), created: true };
@@ -145,11 +163,13 @@ export function createMongoCaptureStore(): CaptureStore {
 
     startStep: (businessId, id, step) => changed(businessId, id, { status: 'processing', step }),
 
-    saveExtraction: (businessId, id, extraction, sure) =>
-      changed(businessId, id, { extraction: Extraction.parse(extraction), sure }),
+    saveExtraction: (businessId, id, extraction, sure, by) =>
+      changed(businessId, id, { extraction: Extraction.parse(extraction), sure, extractedBy: by, aiBusyUntil: null }),
 
-    finish: (businessId, id) => changed(businessId, id, { status: 'ready', step: null }),
+    waitForAi: (businessId, id, until) => changed(businessId, id, { aiBusyUntil: until }),
 
-    fail: (businessId, id, error) => changed(businessId, id, { status: 'failed', step: null, error }),
+    finish: (businessId, id) => changed(businessId, id, { status: 'ready', step: null, aiBusyUntil: null }),
+
+    fail: (businessId, id, error) => changed(businessId, id, { status: 'failed', step: null, aiBusyUntil: null, error }),
   };
 }

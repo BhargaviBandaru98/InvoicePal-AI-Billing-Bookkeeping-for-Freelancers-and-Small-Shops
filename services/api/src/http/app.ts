@@ -9,7 +9,7 @@ import type { FileStore } from '../files/store.js';
 import type { CaptureQueue, PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
-import { captureRoutes } from './captures.js';
+import { captureRoutes, type AiUsageDeps } from './captures.js';
 import { sendError } from './errors.js';
 import { invoiceRoutes } from './invoices.js';
 import { masterRoutes } from './masters.js';
@@ -36,6 +36,7 @@ export type AppDeps = {
   /** Captures and the queue the agents read them from (F1, D18). */
   captures: CaptureStore;
   captureQueue: CaptureQueue;
+  ai: AiUsageDeps;
   /** Address customer links start with, without a trailing slash. */
   publicBaseUrl: string;
   /** The clock; tests pin it to a date. */
@@ -162,7 +163,7 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
 
-  v1.use(captureRoutes({ ...deps.accounts, captures: deps.captures, captureQueue: deps.captureQueue }));
+  v1.use(captureRoutes({ ...deps.accounts, captures: deps.captures, captureQueue: deps.captureQueue, ai: deps.ai }));
 
   app.use('/v1', v1);
   app.use(

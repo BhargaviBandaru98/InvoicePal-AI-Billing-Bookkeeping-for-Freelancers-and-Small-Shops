@@ -13,6 +13,11 @@ export type StepContext = {
   retryReason: string | null;
   /** Aborted when the step's time is up. */
   signal: AbortSignal;
+  /**
+   * Saves an agentRuns record for a model call inside this try that did not give the answer (D19: every call is
+   * measured per provider); the try's own record is saved by the runner.
+   */
+  recordCall(call: { model: string; durationMs: number; error: string }): Promise<void>;
 };
 
 /** What a step returns besides its output, for the agentRuns record. */
@@ -115,15 +120,40 @@ export async function runStep<O>(
         durationMs: clock() - started,
         error: fields.error,
       });
+    // A record that cannot be saved fails the job, also from inside a step, never only the step.
+    let recordFailed: { err: unknown } | null = null;
+    const recordCall: StepContext['recordCall'] = async (call) => {
+      await runs.record(target.businessId, {
+        agent: agent.name,
+        version: agent.version,
+        step: step.name,
+        captureId: target.captureId,
+        jobId: target.jobId,
+        model: call.model,
+        promptVersion: null,
+        output: null,
+        tokens: null,
+        costPaise: 0,
+        durationMs: call.durationMs,
+        error: call.error,
+      }).catch((err: unknown) => {
+        recordFailed ??= { err };
+        throw err;
+      });
+    };
     let result: StepResult<O> | null = null;
     try {
-      result = await Promise.race([step.run(input, { attempt, retryReason, signal: controller.signal }), timeout]);
+      const context = { attempt, retryReason, signal: controller.signal, recordCall };
+      result = await Promise.race([step.run(input, context), timeout]);
     } catch (err) {
       retryReason = reasonOf(err);
     } finally {
       clearTimeout(timer);
     }
     // Outside the try: a record that cannot be saved fails the job, it is not taken as the step failing.
+    // Set by recordCall during the try; TypeScript cannot see that through the closure.
+    const failedSave = recordFailed as { err: unknown } | null;
+    if (failedSave) throw failedSave.err;
     if (result) {
       await record({ ...result, error: null });
       return { ok: true, output: result.output };
