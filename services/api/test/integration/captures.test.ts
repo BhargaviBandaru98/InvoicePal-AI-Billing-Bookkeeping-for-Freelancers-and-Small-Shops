@@ -232,7 +232,7 @@ describe('the capture job on a real worker', () => {
         ['ledger', 'match', null],
         ['ledger', 'draft', null],
       ]);
-      expect(saved[0]).toMatchObject({ version: '6', jobId: capture.id });
+      expect(saved[0]).toMatchObject({ version: '7', jobId: capture.id });
       // One draft, linked both ways, however often the job was asked for.
       const ready = await captures.get(shopA, capture.id);
       const draft = await invoices.get(shopA, ready!.invoiceId!);

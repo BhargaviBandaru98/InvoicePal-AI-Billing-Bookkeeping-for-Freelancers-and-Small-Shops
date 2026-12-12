@@ -23,6 +23,8 @@ function backendEnv(): NodeJS.ProcessEnv {
   for (const key of unset) delete env[key];
   return {
     ...env,
+    // The app offers photos only when AI is on, and CI has no key. No model is called with this one.
+    GROQ_API_KEY: env.GROQ_API_KEY || 'no-key',
     NODE_ENV: 'development',
     LOG_LEVEL: env.E2E_LOG_LEVEL ?? 'warn',
     PORT: String(PORTS.api),
