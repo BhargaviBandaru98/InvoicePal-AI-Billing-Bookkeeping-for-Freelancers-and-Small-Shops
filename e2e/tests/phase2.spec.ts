@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import { alert, choose, dialog, enableSemantics, type } from './flutter.ts';
 
 // One new shop goes through the main flows in order (D16): set up, masters, bill, share, payments, ledger,
-// dashboard, expenses, one of them with a photo. The bill: 1 kg rice at ₹60.50 including 5% GST, same state →
+// dashboard, expenses (one with a photo), reports. The bill: 1 kg rice at ₹60.50 including 5% GST, same state →
 // total ₹61.00 after round-off.
 test.describe.configure({ mode: 'serial' });
 
@@ -223,4 +225,24 @@ test('snaps a purchase bill and keeps its photo with the expense (F6, D30)', asy
   await expect(page.getByRole('img', { name: 'See the bill photo' })).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('adds up the month, saves it for the CA and lists the top sellers (F7, FR-9.3, D33)', async () => {
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  // ₹57.62 sold, and ₹1,000 and ₹80 spent, all before GST. The card reads as one text.
+  await expect(
+    page.getByText(/Sales before GST\s+₹57\.62\s+Bills: 1\s+Expenses before GST\s+₹1,080\.00\s+Loss\s+₹1,022\.38/),
+  ).toBeVisible();
+  await expect(page.getByRole('group', { name: /Top sellers\s+1\s+Sona Masoori Rice\s+1 kg\s+₹57\.62/ })).toBeVisible();
+
+  const saves = async (button: string) => {
+    const download = page.waitForEvent('download', { timeout: 60_000 });
+    await page.getByRole('button', { name: button }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toMatch(/^monthly-summary-\d{4}-\d{2}\.(csv|pdf)$/);
+    return readFileSync(await file.path());
+  };
+  expect((await saves('Save CSV (Excel)')).toString('utf8')).toContain('1022.38');
+  // The worker makes the PDF; the page waits for it.
+  expect((await saves('Save PDF')).subarray(0, 5).toString()).toBe('%PDF-');
 });

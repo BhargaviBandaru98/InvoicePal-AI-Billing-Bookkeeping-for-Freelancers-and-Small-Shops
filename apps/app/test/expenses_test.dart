@@ -145,7 +145,7 @@ void main() {
         testCapture(
           kind: CaptureKind.image,
           status: CaptureStatus.ready,
-          expense: _read(vendor: null, date: null, paise: null, gst: 0),
+          expense: _read(date: null, paise: null, gst: 0),
           sure: false,
         ),
       );
@@ -156,6 +156,22 @@ void main() {
     expect(find.text('Date: 18-12-2026'), findsOneWidget);
     await tapText(tester, 'Cancel');
     expect(find.text('No expenses this month'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    // The model answered, but found nothing on the photo.
+    final nothing = FakeCaptureApi()
+      ..answers.add(
+        testCapture(
+          id: 'cap3',
+          kind: CaptureKind.image,
+          status: CaptureStatus.ready,
+          expense: _read(vendor: null, date: null, paise: null, gst: 0),
+          sure: false,
+        ),
+      );
+    await _snap(tester, FakeExpenseApi(), nothing);
+    expect(find.textContaining('We could not read this bill'), findsOneWidget);
+    await tapText(tester, 'Cancel');
     await tester.pumpWidget(const SizedBox());
 
     final expenses = FakeExpenseApi();

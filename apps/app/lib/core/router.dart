@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../features/auth/loading_screen.dart';
 import '../features/capture/capture_screen.dart';
 import '../features/auth/login_screen.dart';
-import '../features/common/coming_soon_screen.dart';
 import '../features/common/more_screen.dart';
 import '../features/common/not_found_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
@@ -16,10 +15,10 @@ import '../features/masters/customers_screen.dart';
 import '../features/masters/items_screen.dart';
 import '../features/payments/ledger_screen.dart';
 import '../features/reminders/reminders_screen.dart';
+import '../features/reports/reports_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/setup_screen.dart';
 import '../features/staff/agent_runs_screen.dart';
-import '../l10n/app_localizations.dart';
 import '../shell/app_shell.dart';
 import '../shell/destinations.dart';
 import 'session.dart';
@@ -77,9 +76,8 @@ GoRouter createRouter({
         'expenses.list' => const ExpensesScreen(),
         'settings' => const SettingsScreen(),
         'more' => const MoreScreen(),
-        _ => Builder(
-            builder: (context) => ComingSoonScreen(title: d.label(AppLocalizations.of(context)), icon: d.icon),
-          ),
+        'reports.overview' => const ReportsScreen(),
+        _ => const NotFoundScreen(),
       };
 
   return GoRouter(

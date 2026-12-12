@@ -33,5 +33,19 @@ export const quantity = (thousandths: number): string => fixed(thousandths, 3);
 /** Hundredths of a percent: 1800 → "18%", 25 → "0.25%". */
 export const percent = (hundredths: number): string => `${fixed(hundredths, 2)}%`;
 
+/** Whole rupees, for reading: 12345678 → "₹1,23,457". */
+export const wholeRupees = (paise: number): string => rupees(Math.round(paise / 100) * 100).slice(0, -3);
+
+const LOCALES = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN' } as const;
+
+/** "2026-12" → "December 2026", in the language, with the digits 0 to 9. */
+export const monthName = (month: string, lang: keyof typeof LOCALES): string =>
+  new Intl.DateTimeFormat(LOCALES[lang], {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+    numberingSystem: 'latn',
+  }).format(new Date(`${month}-01T00:00:00Z`));
+
 /** "2026-12-18" → "18-12-2026". */
 export const indianDate = (iso: string): string => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;

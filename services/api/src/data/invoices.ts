@@ -290,6 +290,8 @@ const invoiceSchema = new Schema<InvoiceDoc>(
   { timestamps: true },
 );
 invoiceSchema.index({ businessId: 1, createdAt: -1, _id: -1 });
+// The dashboard and the reports read bills by their date (D15, D33).
+invoiceSchema.index({ businessId: 1, invoiceDate: 1 });
 // A retried create finds the first draft instead of making a second one.
 invoiceSchema.index({ businessId: 1, idempotencyKey: 1 }, { unique: true });
 // Belt and braces for FR-2.3: one number per business, whatever happens to the counter.

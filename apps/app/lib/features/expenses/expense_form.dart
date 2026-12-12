@@ -79,7 +79,11 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   // One key per expense the owner enters: a retried Save never records the money twice.
   final _key = newIdempotencyKey();
   late final Expense? _expense = widget.expense;
-  late final CaptureExpense? _read = widget.capture?.expense;
+  /// What was read; null also when the model answered but found nothing.
+  late final CaptureExpense? _read = switch (widget.capture?.expense) {
+    CaptureExpense(date: null, vendor: null, amountPaise: null) => null,
+    final read => read,
+  };
   late final String? _captureId = switch (widget.capture) {
     Capture(kind: CaptureKind.image, :final id) => id,
     _ => _expense?.captureId,
@@ -260,10 +264,10 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               if (widget.capture case final capture?) ...[
                 const SizedBox(height: Space.xs),
                 Text(switch (capture) {
-                  Capture(kind: CaptureKind.image, expense: null) => l.expenseNotRead,
+                  Capture(kind: CaptureKind.image) when _read == null => l.expenseNotRead,
                   Capture(kind: CaptureKind.image, sure: true) => l.expenseRead,
                   Capture(kind: CaptureKind.image) => l.expenseReadUnsure,
-                  Capture(expense: null) => l.expenseNoteNotRead,
+                  _ when _read == null => l.expenseNoteNotRead,
                   Capture(sure: true) => l.expenseNoteRead,
                   _ => l.expenseNoteUnsure,
                 }, style: t.bodyMedium),
