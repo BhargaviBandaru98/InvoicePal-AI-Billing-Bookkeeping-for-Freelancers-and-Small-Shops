@@ -252,7 +252,8 @@ describe('the capture job on a real worker', () => {
         extraction: { items: [{ name: 'Sona Masoori Rice', rate: 50 }] },
       });
       const job2 = await reader.getJob(capture.id);
-      expect(job2!.attemptsMade).toBe(0); // waiting for quota is not a failed attempt
+      // Finishing counts one attempt; the wait for quota (moveToDelayed, skipAttempt) counts none, or this would be 2.
+      expect(job2!.attemptsMade).toBe(1);
       const saved = await mongoose
         .model('AgentRun')
         .find({ businessId: new Types.ObjectId(shopA), captureId: new Types.ObjectId(capture.id), step: 'readWithAi' })
