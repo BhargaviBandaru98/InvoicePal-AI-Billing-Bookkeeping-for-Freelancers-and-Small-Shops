@@ -6,6 +6,7 @@ import type { ReminderSchedule } from '../domain/reminders.js';
 import { LANGUAGES, type Address, type Language } from './accounts.js';
 import { applyAgain } from './ledger.js';
 import { escapeRegex, UNITS, type Page, type Unit } from './masters.js';
+import { StockMovementModel, type StockMovementDoc } from './stock-movements.js';
 
 export const INVOICE_STATUSES = ['draft', 'issued', 'partially_paid', 'paid', 'cancelled'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
@@ -161,13 +162,6 @@ type CounterDoc = {
   financialYear: string;
   next: number;
 };
-type StockMovementDoc = {
-  businessId: Types.ObjectId;
-  itemId: Types.ObjectId;
-  qtyChange: number;
-  reason: 'sale' | 'cancel' | 'manual';
-  refId: Types.ObjectId;
-};
 
 const addressSchema = new Schema<Address>(
   {
@@ -315,30 +309,8 @@ const counterSchema = new Schema<CounterDoc>({
 });
 counterSchema.index({ businessId: 1, series: 1, financialYear: 1 }, { unique: true });
 
-const stockMovementSchema = new Schema<StockMovementDoc>(
-  {
-    businessId: {
-      type: Schema.Types.ObjectId,
-      ref: 'Business',
-      required: true,
-    },
-    itemId: { type: Schema.Types.ObjectId, ref: 'Item', required: true },
-    qtyChange: { type: Number, required: true },
-    reason: {
-      type: String,
-      enum: ['sale', 'cancel', 'manual'],
-      required: true,
-    },
-    refId: { type: Schema.Types.ObjectId, required: true },
-  },
-  { timestamps: true },
-);
-stockMovementSchema.index({ businessId: 1, refId: 1 });
-
 export const InvoiceModel = mongoose.models['Invoice'] ?? mongoose.model<InvoiceDoc>('Invoice', invoiceSchema);
 export const CounterModel = mongoose.models['Counter'] ?? mongoose.model<CounterDoc>('Counter', counterSchema);
-export const StockMovementModel =
-  mongoose.models['StockMovement'] ?? mongoose.model<StockMovementDoc>('StockMovement', stockMovementSchema);
 
 /** The one invoice series until devices get their own (FR-10.3, Phase 7). */
 const SERIES = 'main';
@@ -445,7 +417,7 @@ class WrongState extends Error {}
 export function createMongoInvoiceStore(): InvoiceStore {
   const Invoices = mongoose.model<InvoiceDoc>('Invoice');
   const Counters = mongoose.model<CounterDoc>('Counter');
-  const Movements = mongoose.model<StockMovementDoc>('StockMovement');
+  const Movements: mongoose.Model<StockMovementDoc> = StockMovementModel;
   const Items = mongoose.model('Item');
   const scoped = (businessId: string, id: string) => ({
     _id: new Types.ObjectId(id),

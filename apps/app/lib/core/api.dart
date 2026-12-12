@@ -44,9 +44,12 @@ abstract class MasterApi {
   Future<Customer> getCustomer(String id);
   Future<Customer> createCustomer(CustomerCreate customer);
   Future<Customer> saveCustomer(String id, CustomerUpdate customer);
-  Future<ItemPage> listItems({String? query, bool includeArchived = false, int offset = 0});
+  Future<ItemPage> listItems({String? query, bool includeArchived = false, bool lowStock = false, int offset = 0});
   Future<Item> createItem(ItemCreate item);
   Future<Item> saveItem(String id, ItemUpdate item);
+
+  /// [idempotencyKey] is made once per change the owner enters, so a retry never changes the stock twice (D32).
+  Future<Item> adjustStock(String id, String idempotencyKey, StockAdjust change);
 }
 
 /// Bills (F2). The API works out all tax; a draft has no number until [issue].
@@ -179,14 +182,18 @@ class GeneratedMasterApi implements MasterApi {
       _call(() => _api.updateCustomer(id: id, customerUpdate: customer));
 
   @override
-  Future<ItemPage> listItems({String? query, bool includeArchived = false, int offset = 0}) =>
-      _call(() => _api.listItems(q: query, includeArchived: includeArchived, offset: offset));
+  Future<ItemPage> listItems({String? query, bool includeArchived = false, bool lowStock = false, int offset = 0}) =>
+      _call(() => _api.listItems(q: query, includeArchived: includeArchived, lowStock: lowStock, offset: offset));
 
   @override
   Future<Item> createItem(ItemCreate item) => _call(() => _api.createItem(itemCreate: item));
 
   @override
   Future<Item> saveItem(String id, ItemUpdate item) => _call(() => _api.updateItem(id: id, itemUpdate: item));
+
+  @override
+  Future<Item> adjustStock(String id, String idempotencyKey, StockAdjust change) =>
+      _call(() => _api.adjustStock(id: id, idempotencyKey: idempotencyKey, stockAdjust: change));
 }
 
 class GeneratedInvoiceApi implements InvoiceApi {

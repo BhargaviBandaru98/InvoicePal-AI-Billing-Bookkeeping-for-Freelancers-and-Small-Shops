@@ -200,8 +200,9 @@ class FakeMasterApi implements MasterApi {
       });
 
   @override
-  Future<ItemPage> listItems({String? query, bool includeArchived = false, int offset = 0}) => _answer(() {
-        final rows = _list(items, (i) => i.name, (i) => i.archived, query, includeArchived,
+  Future<ItemPage> listItems({String? query, bool includeArchived = false, bool lowStock = false, int offset = 0}) =>
+      _answer(() {
+        final rows = _list(lowStock ? items.where(isLowStock).toList() : items, (i) => i.name, (i) => i.archived, query, includeArchived,
             (i, q) => [i.name, ...i.aliases].any((n) => n.toLowerCase().contains(q)));
         return ItemPage((b) => b
           ..data.replace(rows)
@@ -245,6 +246,21 @@ class FakeMasterApi implements MasterApi {
           ..archived = i.archived);
         items[index] = item;
         return item;
+      });
+
+  static bool isLowStock(Item i) =>
+      !i.archived && i.trackStock && i.lowStockAt != null && i.stockQty <= i.lowStockAt!;
+  final stockKeys = <String>[];
+
+  @override
+  Future<Item> adjustStock(String id, String idempotencyKey, StockAdjust change) => _answer(() {
+        final index = items.indexWhere((x) => x.id == id);
+        stockKeys.add(idempotencyKey);
+        return items[index] = items[index].rebuild((b) => b.stockQty = switch (change.action) {
+              StockAction.add => b.stockQty! + change.qty,
+              StockAction.remove => b.stockQty! - change.qty,
+              _ => change.qty,
+            });
       });
 }
 
@@ -687,7 +703,8 @@ class FakePaymentApi implements PaymentApi {
           ..receivablePaise =
               unpaid.fold(0, (s, i) => s + left(i)) + udhaar.fold(0, (s, e) => s + e.amountPaise - e.paidPaise)
           ..overduePaise = overdue.fold(0, (s, i) => s! + left(i))
-          ..overdueBillCount = overdue.length);
+          ..overdueBillCount = overdue.length
+          ..lowStockCount = masters?.items.where(FakeMasterApi.isLowStock).length ?? 0);
       });
 }
 

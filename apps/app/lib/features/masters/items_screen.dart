@@ -12,10 +12,12 @@ import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../invoices/invoice_common.dart' show chargesGst, currentBusiness;
 import 'master_list.dart';
+import 'stock_dialog.dart';
 
-/// Screen ID `items.list` (FR-3.2, FR-3.3).
+/// Screen ID `items.list` (FR-3.2, FR-3.3). With [lowStock], screen ID `items.low`: only what is running low (FR-9.2).
 class ItemsScreen extends ConsumerWidget {
-  const ItemsScreen({super.key});
+  const ItemsScreen({super.key, this.lowStock = false});
+  final bool lowStock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,18 +25,24 @@ class ItemsScreen extends ConsumerWidget {
     final api = ref.watch(masterApiProvider);
     final taxed = chargesGst(currentBusiness(ref));
     return MasterList<Item>(
-      title: l.navItems,
+      title: lowStock ? l.lowStock : l.navItems,
       addLabel: l.addItem,
       searchHint: l.searchItems,
       emptyIcon: Icons.inventory_2_outlined,
-      emptyTitle: l.noItemsTitle,
-      emptyBody: taxed ? l.noItemsBody : l.noItemsBodyNoGst,
+      emptyTitle: lowStock ? l.noLowStock : l.noItemsTitle,
+      emptyBody: lowStock ? '' : taxed ? l.noItemsBody : l.noItemsBodyNoGst,
+      filters: lowStock ? const [] : null,
       load: ({query, required includeArchived, required filter, required offset}) async {
-        final page = await api.listItems(query: query, includeArchived: includeArchived, offset: offset);
+        final page = await api.listItems(
+          query: query,
+          includeArchived: includeArchived,
+          lowStock: lowStock,
+          offset: offset,
+        );
         return (rows: page.data.toList(), nextOffset: page.nextOffset);
       },
-      onAdd: () => _openForm(context, null),
-      onOpen: (item) => _openForm(context, item),
+      onAdd: lowStock ? null : () => _openForm(context, ref, null),
+      onOpen: (item) => _openForm(context, ref, item),
       rowBuilder: (context, item) {
         final unit = unitName(l, item.unit);
         final details = [
@@ -56,8 +64,11 @@ class ItemsScreen extends ConsumerWidget {
     );
   }
 
-  Future<bool> _openForm(BuildContext context, Item? item) async =>
-      await showAppSheet<bool>(context, builder: (_) => ItemForm(item: item)) ?? false;
+  Future<bool> _openForm(BuildContext context, WidgetRef ref, Item? item) async {
+    final saved = await showAppSheet<bool>(context, builder: (_) => ItemForm(item: item)) ?? false;
+    if (saved) ref.read(stockChangesProvider.notifier).changed();
+    return saved;
+  }
 }
 
 /// The GST rates offered as chips (hundredths of a percent). Slabs since 22 September 2025;
@@ -95,6 +106,10 @@ class _ItemFormState extends ConsumerState<ItemForm> {
   late int? _rate = _item == null || !_commonRates.contains(_item.gstRate) ? null : _item.gstRate;
   late bool _other = _item != null && !_commonRates.contains(_item.gstRate);
   late bool _trackStock = _item?.trackStock ?? false;
+
+  /// Changed by the owner while this form is open; the rest of the form is kept as typed.
+  late int _stockQty = _item?.stockQty ?? 0;
+  bool _stockChanged = false;
   bool _saving = false;
   Map<String, String> _serverErrors = {};
 
@@ -104,6 +119,15 @@ class _ItemFormState extends ConsumerState<ItemForm> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _changeStock(Item item) async {
+    final changed = await showDialog<Item>(context: context, builder: (_) => StockDialog(item: item, stockQty: _stockQty));
+    if (changed == null || !mounted) return;
+    setState(() {
+      _stockQty = changed.stockQty;
+      _stockChanged = true;
+    });
   }
 
   String? _server(String path) => _serverErrors[path] == null ? null : AppLocalizations.of(context).errCheckField;
@@ -314,7 +338,7 @@ class _ItemFormState extends ConsumerState<ItemForm> {
               ),
               if (_trackStock) ...[
                 const SizedBox(height: Space.sm),
-                // Stock is set once here; later it changes only through stock adjustments (D6).
+                // Stock is set once here; later it changes by bills and by hand (D6, D32).
                 if (existing == null)
                   _field(
                     _unit == null ? l.openingStock : '${l.openingStock} (${unitName(l, _unit!)})',
@@ -330,9 +354,16 @@ class _ItemFormState extends ConsumerState<ItemForm> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(l.stockNow('${formatQuantity(existing.stockQty)} ${unitName(l, existing.unit)}'),
-                            style: t.bodyLarge),
-                        Text(l.stockChangeLater, style: t.bodySmall),
+                        Text(l.stockNow('${formatQuantity(_stockQty)} ${unitName(l, existing.unit)}'), style: t.bodyLarge),
+                        const SizedBox(height: Space.sm),
+                        if (existing.trackStock)
+                          OutlinedButton.icon(
+                            onPressed: _saving ? null : () => _changeStock(existing),
+                            icon: const Icon(Icons.swap_vert),
+                            label: Text(l.changeStock),
+                          )
+                        else
+                          Text(l.stockChangeLater, style: t.bodySmall),
                       ],
                     ),
                   ),
@@ -360,7 +391,7 @@ class _ItemFormState extends ConsumerState<ItemForm> {
                         label: Text(existing.archived ? l.unarchive : l.archive),
                       ),
                     ),
-                  TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(false), child: Text(l.cancel)),
+                  TextButton(onPressed: _saving ? null : () => Navigator.of(context).pop(_stockChanged), child: Text(l.cancel)),
                   FilledButton(
                     onPressed: _saving ? null : _save,
                     child: _saving

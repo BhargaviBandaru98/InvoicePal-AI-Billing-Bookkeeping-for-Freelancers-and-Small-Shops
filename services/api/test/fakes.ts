@@ -17,7 +17,7 @@ import type { CaptureJobData, CaptureQueue, PdfJobData, PdfQueue } from '../src/
 import type { AgentRunInput, AgentRunStore } from '../src/data/agent-runs.js';
 import type { CaptureRecord, CaptureStore } from '../src/data/captures.js';
 import { SLOW_RUN_MS, type StaffRunDetail, type StaffStore } from '../src/data/staff.js';
-import type { CustomerRecord, ItemRecord, ListQuery, MasterStore, Page } from '../src/data/masters.js';
+import { stockChange, type CustomerRecord, type ItemRecord, type ListQuery, type MasterStore, type Page } from '../src/data/masters.js';
 import { invoiceNumber } from '../src/domain/invoice.js';
 import type { AccountDeps } from '../src/http/accounts.js';
 import type { RateLimiter } from '../src/http/rate-limit.js';
@@ -130,6 +130,8 @@ export type MemoryMasters = MasterStore & {
 export function memoryMasters(): MemoryMasters {
   const customers: (CustomerRecord & { businessId: string })[] = [];
   const items: (ItemRecord & { businessId: string })[] = [];
+  const stockKeys = new Set<string>();
+  const isLow = (i: ItemRecord) => i.trackStock && i.lowStockAt !== null && i.stockQty <= i.lowStockAt;
   let next = 1;
   const newId = () => (next++).toString(16).padStart(24, '0');
   const strip = <T extends { businessId: string }>({ businessId, ...rest }: T) => rest;
@@ -174,7 +176,8 @@ export function memoryMasters(): MemoryMasters {
       return strip(found);
     },
     async listItems(businessId, query) {
-      return list(items, businessId, query, (i, q) => [i.name, ...i.aliases].some((n) => n.toLowerCase().includes(q)));
+      const rows = query.lowStock ? items.filter(isLow) : items;
+      return list(rows, businessId, query, (i, q) => [i.name, ...i.aliases].some((n) => n.toLowerCase().includes(q)));
     },
     async getItem(businessId, id) {
       const found = items.find((i) => i.businessId === businessId && i.id === id);
@@ -190,6 +193,16 @@ export function memoryMasters(): MemoryMasters {
       if (!found) return null;
       Object.assign(found, fields);
       return strip(found);
+    },
+    async adjustStock(businessId, id, idempotencyKey, adjustment) {
+      const found = items.find((i) => i.businessId === businessId && i.id === id && i.trackStock);
+      if (!found) return null;
+      if (!stockKeys.has(`${businessId}:${idempotencyKey}`)) found.stockQty += stockChange(adjustment, found.stockQty);
+      stockKeys.add(`${businessId}:${idempotencyKey}`);
+      return strip(found);
+    },
+    async countLowStock(businessId) {
+      return items.filter((i) => i.businessId === businessId && !i.archived && isLow(i)).length;
     },
     async namesForMatching(businessId) {
       const open = <T extends { businessId: string; archived: boolean }>(rows: T[]) =>

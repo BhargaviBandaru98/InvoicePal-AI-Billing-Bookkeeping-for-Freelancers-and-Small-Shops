@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LANGUAGES } from '../data/accounts.js';
-import { UNITS } from '../data/masters.js';
+import { STOCK_ACTIONS, UNITS } from '../data/masters.js';
 import { checkGstin, STATE_CODES } from '../domain/gst.js';
 import { addressSchema } from './validation.js';
 
@@ -91,6 +91,11 @@ export const itemUpdateSchema = z.strictObject({
   archived: z.boolean(),
 });
 
+/** Adding or taking away nothing is a mistake; nothing left on the shelf is a count. */
+export const stockAdjustSchema = z
+  .strictObject({ action: z.enum(STOCK_ACTIONS), qty: quantity })
+  .refine((v) => v.action === 'count' || v.qty > 0, { path: ['qty'], message: 'Enter a quantity above zero' });
+
 /** Query strings arrive as text; unknown parameters are ignored. */
 export const listQuerySchema = z.object({
   q: z
@@ -105,4 +110,11 @@ export const listQuerySchema = z.object({
     .transform((v) => v === 'true'),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const itemListQuerySchema = listQuerySchema.extend({
+  lowStock: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
 });

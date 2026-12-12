@@ -572,7 +572,7 @@
       }
     }
   },
-  "stockChangeLater": "Stock will change through stock adjustments, coming soon.",
+  "stockChangeLater": "Save the item first, then open it to set its stock.",
   "@stockChangeLater": {
     "description": "Help on the edit form"
   },
@@ -1980,5 +1980,47 @@
   "expenseNoteNotRead": "We could not read the note. Fill in the expense yourself.",
   "@expenseNoteNotRead": {
     "description": "When a note about an expense could not be read"
+  },
+  "changeStock": "Change stock",
+  "@changeStock": {
+    "description": "Button and title: change an item's stock by hand"
+  },
+  "stockCameIn": "Came in",
+  "@stockCameIn": {
+    "description": "Stock was added"
+  },
+  "stockWentOut": "Went out",
+  "@stockWentOut": {
+    "description": "Stock was lost, spoiled or used, not billed"
+  },
+  "stockCounted": "I counted",
+  "@stockCounted": {
+    "description": "Sets the stock to what is on the shelf"
+  },
+  "stockWentOutHelp": "Damaged, returned or used in the shop. Bills lower stock on their own.",
+  "@stockWentOutHelp": {
+    "description": "Under Went out"
+  },
+  "stockQuantity": "Quantity ({unit})",
+  "@stockQuantity": {
+    "description": "Amount of stock",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "dashLowStock": "{count, plural, =1{1 item is low on stock} other{{count} items are low on stock}}",
+  "@dashLowStock": {
+    "description": "Dashboard card",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noLowStock": "Nothing is low on stock",
+  "@noLowStock": {
+    "description": "Empty low-stock list"
   }
 }

@@ -159,7 +159,11 @@ export function paymentRoutes(deps: PaymentDeps): Router {
 
   router.get('/dashboard', async (req, res: Res) => {
     const today = indiaDate(now());
-    res.json({ today, ...(await deps.ledger.dashboard(businessId(res), today)) });
+    const [figures, lowStockCount] = await Promise.all([
+      deps.ledger.dashboard(businessId(res), today),
+      deps.masters.countLowStock(businessId(res)),
+    ]);
+    res.json({ today, ...figures, lowStockCount });
   });
 
   return router;
