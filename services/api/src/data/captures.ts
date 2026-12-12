@@ -52,7 +52,7 @@ export type CaptureRecord = {
   /** What the voice note said; null until transcribed. */
   transcript: string | null;
   extraction: Extraction | null;
-  /** What was read from the photo of an expense (D30), which has no extraction; null until then. */
+  /** What was read of an expense (D30, D31), which has no extraction; null until then. */
   expense: CaptureExpense | null;
   /** Whether the reading is one to trust (D17, D30); null until extracted. */
   sure: boolean | null;
@@ -83,7 +83,7 @@ export interface CaptureStore {
   saveTranscript(businessId: string, id: string, transcript: string): Promise<boolean>;
   /** Saves a reading of the bill, so a job that runs again does not read it twice; clears aiBusyUntil. */
   saveExtraction(businessId: string, id: string, extraction: Extraction, sure: boolean, by: ExtractedBy): Promise<boolean>;
-  /** Saves what was read from the photo of an expense (D30); clears aiBusyUntil. */
+  /** Saves what was read of an expense (D30, D31); clears aiBusyUntil. */
   saveExpense(businessId: string, id: string, expense: CaptureExpense, sure: boolean): Promise<boolean>;
   /** Every AI provider is out of quota: the job waits until then; false if already ready or failed. */
   waitForAi(businessId: string, id: string, until: Date): Promise<boolean>;

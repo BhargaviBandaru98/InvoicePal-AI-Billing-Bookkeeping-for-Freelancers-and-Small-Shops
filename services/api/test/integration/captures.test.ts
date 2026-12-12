@@ -70,7 +70,7 @@ describe('MongoDB capture store', () => {
     const fileKey = `captures/${shopA}/image/${'0'.repeat(36)}.jpg`;
     const { capture } = await captures.create(shopA, key(), { kind: 'image', intent: 'expense', fileKey });
     expect(capture.expense).toBeNull();
-    const expense = { date: null, vendor: 'Sri Traders', amountPaise: 105_000, gstPaise: 5_000, category: 'stock_purchase' as const };
+    const expense = { date: null, vendor: 'Sri Traders', amountPaise: 105_000, gstPaise: 5_000, category: 'stock_purchase' as const, mode: null };
     expect(await captures.saveExpense(shopB, capture.id, expense, true)).toBe(false);
     expect(await captures.saveExpense(shopA, capture.id, expense, false)).toBe(true);
     expect(await captures.get(shopA, capture.id)).toMatchObject({ expense, sure: false, extractedBy: 'ai', extraction: null });
@@ -232,7 +232,7 @@ describe('the capture job on a real worker', () => {
         ['ledger', 'match', null],
         ['ledger', 'draft', null],
       ]);
-      expect(saved[0]).toMatchObject({ version: '6', jobId: capture.id });
+      expect(saved[0]).toMatchObject({ version: '7', jobId: capture.id });
       // One draft, linked both ways, however often the job was asked for.
       const ready = await captures.get(shopA, capture.id);
       const draft = await invoices.get(shopA, ready!.invoiceId!);

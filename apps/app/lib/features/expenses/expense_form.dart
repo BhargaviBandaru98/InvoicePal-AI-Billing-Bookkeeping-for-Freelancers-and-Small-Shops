@@ -62,8 +62,9 @@ final expenseChangedProvider = NotifierProvider<ExpenseChanged, String?>(Expense
 /// Where the chosen category came from: the owner's choice is never replaced (FR-6.3).
 enum _CategoryFrom { owner, vendor, ai }
 
-/// Adds an expense, or changes or deletes [expense] (FR-6.1 to FR-6.3). [capture] is the photo of a purchase bill: what
-/// was read from it fills the form for the owner to check, and the expense keeps the photo (D30).
+/// Adds an expense, or changes or deletes [expense] (FR-6.1 to FR-6.3). [capture] is the photo of a purchase bill
+/// (D30) or a note about the expense (D31): what was read from it fills the form for the owner to check. The expense
+/// keeps the photo.
 class ExpenseForm extends ConsumerStatefulWidget {
   const ExpenseForm({super.key, this.expense, this.capture});
   final Expense? expense;
@@ -79,7 +80,10 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   final _key = newIdempotencyKey();
   late final Expense? _expense = widget.expense;
   late final CaptureExpense? _read = widget.capture?.expense;
-  late final String? _captureId = _expense?.captureId ?? widget.capture?.id;
+  late final String? _captureId = switch (widget.capture) {
+    Capture(kind: CaptureKind.image, :final id) => id,
+    _ => _expense?.captureId,
+  };
   late final _amount = TextEditingController(text: _rupees(_expense?.amountPaise ?? _read?.amountPaise));
   late final _gst = TextEditingController(text: _rupees(_expense?.gstPaise ?? _read?.gstPaise));
   late final _vendor = TextEditingController(text: _expense?.vendor ?? _read?.vendor);
@@ -90,7 +94,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     final date? => DateTime.parse(date),
     null => ref.read(nowProvider)().toLocal(),
   };
-  late PaymentMode _mode = _expense?.mode ?? PaymentMode.cash;
+  late PaymentMode _mode = _expense?.mode ?? _read?.mode ?? PaymentMode.cash;
   /// The AI's category, for a vendor the shop has not paid before.
   late final CategoryChoice? _suggested = switch (_read?.category) {
     final category? => (category, null),
@@ -256,10 +260,17 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               if (widget.capture case final capture?) ...[
                 const SizedBox(height: Space.xs),
                 Text(switch (capture) {
-                  Capture(expense: null) => l.expenseNotRead,
-                  Capture(sure: true) => l.expenseRead,
-                  _ => l.expenseReadUnsure,
+                  Capture(kind: CaptureKind.image, expense: null) => l.expenseNotRead,
+                  Capture(kind: CaptureKind.image, sure: true) => l.expenseRead,
+                  Capture(kind: CaptureKind.image) => l.expenseReadUnsure,
+                  Capture(expense: null) => l.expenseNoteNotRead,
+                  Capture(sure: true) => l.expenseNoteRead,
+                  _ => l.expenseNoteUnsure,
                 }, style: t.bodyMedium),
+                if (capture.transcript ?? capture.text case final said?) ...[
+                  const SizedBox(height: Space.xs),
+                  Text(l.youSaid(said), style: t.bodyMedium),
+                ],
               ],
               if (_captureId case final id?) ...[
                 const SizedBox(height: Space.sm),

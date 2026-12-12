@@ -135,13 +135,16 @@ GoRouter createRouter({
                             ),
                           ),
                         ]
-                      // Snap a purchase bill (FR-6.1, D30).
+                      // Speak, snap or type an expense (FR-6.1, D30, D31): /app/expenses/voice, photo or text.
                       : d.screenId == 'expenses.list'
                       ? [
                           GoRoute(
-                            path: 'photo',
-                            name: 'expenses.photo',
-                            builder: (_, _) => const CaptureScreen(how: CaptureHow.photo, intent: CaptureIntent.expense),
+                            path: ':how',
+                            name: 'expenses.capture',
+                            builder: (_, state) => switch (CaptureHow.values.asNameMap()[state.pathParameters['how']]) {
+                              final how? => CaptureScreen(key: ValueKey(how), how: how, intent: CaptureIntent.expense),
+                              null => const NotFoundScreen(),
+                            },
                           ),
                         ]
                       // InvoicePal's staff only (D23); the API refuses everyone else too.

@@ -32,7 +32,8 @@ const takingLongAfter = Duration(seconds: 90);
 
 /// Screen ID `capture.new`: speak, snap or type a sale (F1). The API reads it and the Ledger agent drafts the bill
 /// (D18 to D21); the steps tick as the capture moves, and the draft opens for review when it is ready.
-/// Screen ID `expenses.photo`: snap a purchase bill; what was read fills the expense form on this page (D30).
+/// Screen ID `expenses.capture`: snap a purchase bill (D30), or speak or type an expense (D31); what was read fills the
+/// expense form on this page.
 class CaptureScreen extends ConsumerStatefulWidget {
   const CaptureScreen({super.key, required this.how, this.intent = CaptureIntent.sale});
   final CaptureHow how;
@@ -64,7 +65,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   int _polls = 0;
   Timer? _poll;
 
-  /// The expense form is open, with what was read from the photo, if anything.
+  /// The expense form is open, with what was read, if anything.
   bool _form = false;
 
   bool get _expense => widget.intent == CaptureIntent.expense;
@@ -268,9 +269,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     final t = Theme.of(context).textTheme;
     final phone = screenSizeOf(context) == ScreenSize.phone;
     final title = switch (widget.how) {
-      CaptureHow.voice => l.captureVoiceTitle,
+      CaptureHow.voice => _expense ? l.expenseVoiceTitle : l.captureVoiceTitle,
       CaptureHow.photo => l.capturePhotoTitle,
-      CaptureHow.text => l.captureTextTitle,
+      CaptureHow.text => _expense ? l.expenseTextTitle : l.captureTextTitle,
     };
     final capture = _capture;
     return SingleChildScrollView(
@@ -308,12 +309,16 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     );
   }
 
-  /// What AI allows today. A typed bill is read by our own parser first, so it is never blocked.
+  /// A typed bill is read by our own parser first, so it never needs AI; a note about an expense does (D31).
+  bool get _needsAi => widget.how != CaptureHow.text || _expense;
+
+  /// What AI allows today.
   String? _aiNote(AppLocalizations l) {
     final usage = _usage;
     if (usage == null) return null;
-    if (!usage.enabled) return widget.how == CaptureHow.text ? null : l.aiOff;
-    if (usage.left <= 0) return widget.how == CaptureHow.text ? null : l.aiUsedUp;
+    if (_expense && (!usage.enabled || usage.left <= 0)) return l.expenseAiOff;
+    if (!usage.enabled) return _needsAi ? l.aiOff : null;
+    if (usage.left <= 0) return _needsAi ? l.aiUsedUp : null;
     return l.aiLeft('${usage.left}', '${usage.limit}');
   }
 
@@ -321,14 +326,14 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     final l = AppLocalizations.of(context);
     final t = Theme.of(context).textTheme;
     final usage = _usage;
-    // Voice and photos need a model (D20): with AI off or used up, only typing is offered.
-    final aiBlocked = widget.how != CaptureHow.text && usage != null && (!usage.enabled || usage.left <= 0);
+    // Without the model it needs, only another way is offered (D20).
+    final aiBlocked = _needsAi && usage != null && (!usage.enabled || usage.left <= 0);
     final note = _aiNote(l);
     return [
       switch (widget.how) {
-        CaptureHow.voice => Text(l.voiceHowTo, style: t.bodyLarge),
+        CaptureHow.voice => Text(_expense ? l.expenseVoiceHowTo : l.voiceHowTo, style: t.bodyLarge),
         CaptureHow.photo => Text(_expense ? l.expensePhotoHowTo : l.photoHowTo, style: t.bodyLarge),
-        CaptureHow.text => Text(l.textHowTo, style: t.bodyLarge),
+        CaptureHow.text => Text(_expense ? l.expenseTextHowTo : l.textHowTo, style: t.bodyLarge),
       },
       const SizedBox(height: Space.lg),
       if (!aiBlocked)
@@ -359,7 +364,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                 maxLines: 5,
                 maxLength: 1000,
                 autofocus: true,
-                decoration: InputDecoration(hintText: l.textExample),
+                decoration: InputDecoration(hintText: _expense ? l.expenseTextExample : l.textExample),
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Space.sm),
@@ -367,7 +372,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                 alignment: Alignment.centerLeft,
                 child: FilledButton(
                   onPressed: _text.text.trim().isEmpty ? null : _sendText,
-                  child: Text(l.makeTheBill),
+                  child: Text(_expense ? l.readExpenseNote : l.makeTheBill),
                 ),
               ),
             ],
@@ -387,13 +392,22 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         Text(note, style: t.bodyMedium?.copyWith(color: AppColors.of(context).muted)),
       ],
       const SizedBox(height: Space.xl),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: _recording ? null : _fillYourself,
-          icon: const Icon(Icons.edit_note_outlined),
-          label: Text(l.fillFullForm),
-        ),
+      Wrap(
+        spacing: Space.md,
+        runSpacing: Space.sm,
+        children: [
+          if (_expense && widget.how == CaptureHow.voice && !aiBlocked)
+            OutlinedButton.icon(
+              onPressed: _recording ? null : () => context.replace('/app/expenses/text'),
+              icon: const Icon(Icons.keyboard_outlined),
+              label: Text(l.typeInstead),
+            ),
+          OutlinedButton.icon(
+            onPressed: _recording ? null : _fillYourself,
+            icon: const Icon(Icons.edit_note_outlined),
+            label: Text(l.fillFullForm),
+          ),
+        ],
       ),
     ];
   }
@@ -452,6 +466,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
 
     final ended = capture != null && (capture.status == CaptureStatus.ready || capture.status == CaptureStatus.failed);
     final message = switch (capture) {
+      Capture(status: CaptureStatus.failed) when _expense => l.expenseNoteNotRead,
       Capture(status: CaptureStatus.failed, :final error) => switch (error) {
         CaptureError.transcriptionFailed => l.captureNotHeard,
         CaptureError.aiUnavailable => l.captureNoAi,

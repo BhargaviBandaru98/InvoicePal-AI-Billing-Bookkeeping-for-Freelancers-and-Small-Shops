@@ -116,6 +116,19 @@ function readNumber(tokens: readonly string[], i: number): { value: number; next
   return seen ? { value: total + current, next: j } : null;
 }
 
+/** Every number said or written in the text, to check an amount a model read in it (D31). */
+export function numbersIn(text: string): number[] {
+  return pieces(text).flatMap((tokens) => {
+    const found: number[] = [];
+    for (let i = 0; i < tokens.length; ) {
+      const number = readNumber(tokens, i);
+      if (number) found.push(number.value);
+      i = number?.next ?? i + 1;
+    }
+    return found;
+  });
+}
+
 function elements(tokens: readonly string[]): Element[] {
   const out: Element[] = [];
   for (let i = 0; i < tokens.length; ) {

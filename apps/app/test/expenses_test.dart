@@ -100,10 +100,10 @@ void main() {
     expect(_field(tester, 'Paid to (optional)'), 'Sri Traders');
     expect(find.text('Date: 30-11-2026'), findsOneWidget);
     expect(_chip(tester, 'Supplies').selected, isTrue);
-    expect(find.text('Our guess from the bill. Change it if needed.'), findsOneWidget);
+    expect(find.text('Our guess. Change it if needed.'), findsOneWidget);
 
     await tapText(tester, 'Stock purchase');
-    expect(find.text('Our guess from the bill. Change it if needed.'), findsNothing);
+    expect(find.text('Our guess. Change it if needed.'), findsNothing);
     await tapText(tester, 'Save');
     final made = expenses.expenses.single;
     expect((made.date, made.vendor, made.amountPaise, made.gstPaise), ('2026-11-30', 'Sri Traders', 105000, 5000));
@@ -200,6 +200,72 @@ void main() {
     expect(expenses.expenses.single.captureId, 'cap3');
     // The page was opened by its own address; the list under it still shows the new expense.
     expect(find.text('Rent · ₹80.00'), findsOneWidget);
+  });
+
+  testWidgets('an expense can be typed in one line: the note fills the form and is shown to compare (FR-6.1, D31)', (
+    tester,
+  ) async {
+    final expenses = FakeExpenseApi();
+    final captures = FakeCaptureApi()
+      ..answers.add(
+        testCapture(
+          id: 'cap4',
+          status: CaptureStatus.ready,
+          text: 'Auto Anna ko kal 80 diye, UPI se',
+          expense: _read(vendor: 'Auto Anna', date: '2026-12-17', paise: 8000, gst: 0).rebuild((b) => b..mode = PaymentMode.upi),
+          sure: true,
+        ),
+      );
+    await pumpApp(tester, size: desktop, saved: en, location: _list, expenses: expenses, captures: captures);
+    await tapText(tester, 'Speak');
+    expect(find.text('Speak the expense'), findsOneWidget);
+    await tapText(tester, 'Type it instead');
+    await tester.enterText(find.byType(TextField).last, 'Auto Anna ko kal 80 diye, UPI se');
+    await tester.pump();
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    await poll(tester);
+    await tester.pumpAndSettle();
+    expect((captures.created.single.kind, captures.created.single.intent), (CaptureKind.text, CaptureIntent.expense));
+    expect(find.text('Filled from your note. Check it, then save.'), findsOneWidget);
+    expect(find.text('You said: Auto Anna ko kal 80 diye, UPI se'), findsOneWidget);
+    expect(find.text('See the bill photo'), findsNothing);
+    expect(_chip(tester, 'UPI').selected, isTrue);
+    await tapText(tester, 'Save');
+    final made = expenses.expenses.single;
+    expect((made.vendor, made.amountPaise, made.date, made.mode), ('Auto Anna', 8000, '2026-12-17', PaymentMode.upi));
+    expect(made.captureId, isNull);
+  });
+
+  testWidgets('a spoken expense that could not be heard, and AI switched off, leave the form (D31)', (tester) async {
+    final captures = FakeCaptureApi()
+      ..answers.add(
+        testCapture(kind: CaptureKind.audio, status: CaptureStatus.failed, error: CaptureError.transcriptionFailed),
+      );
+    await pumpApp(
+      tester,
+      size: desktop,
+      saved: en,
+      location: '/app/expenses/voice',
+      captures: captures,
+      recorder: FakeRecorder.new,
+    );
+    await tester.tap(find.text('Start recording'));
+    await tester.pump();
+    await tester.tap(find.text('Stop and send'));
+    await tester.pump();
+    await tester.pump();
+    await poll(tester);
+    expect(find.text('We could not read the note. Fill in the expense yourself.'), findsOneWidget);
+    await tapText(tester, 'Fill in the bill yourself');
+    expect(find.text('Amount paid, with GST (₹)'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    final off = FakeCaptureApi();
+    off.usageNow = off.usageNow.rebuild((b) => b..enabled = false);
+    await pumpApp(tester, size: desktop, saved: en, location: '/app/expenses/text', captures: off);
+    expect(find.text('AI reading is not available now. Fill in the form.'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
   });
 
   testWidgets('a month shows its total and categories; a category filters; the arrows change the month (FR-6.1)', (
@@ -388,6 +454,12 @@ void main() {
       expect(find.byType(TextFormField), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
+
+      for (final how in ['voice', 'text']) {
+        await pumpApp(tester, size: phone, saved: {'settings.locale': code}, location: '/app/expenses/$how');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
     }
   });
 }

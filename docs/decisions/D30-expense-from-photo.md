@@ -5,7 +5,7 @@
   handwritten bill to turn into a sale (F1), and above all a bill the shop paid, to keep as an expense (F6).
 - **Expenses → Snap a bill.** The capture screen (D22) with `intent` expense: uploading, reading, then the expense form
   (D27) opens on the same page, filled in. Nothing is saved until the owner checks it and presses Save. Voice and typed
-  expenses are not built yet.
+  expenses are D31.
 - **Only what an expense keeps is read:** who gave the bill, its date, its total, its CGST, SGST and IGST, and a category.
   An expense has no items (D27), so a bill of 24 rows needs no longer an answer than a petrol slip. Its own step
   (`readExpense`), schema and prompt (`expense-2`); photos of sales and typed notes are read as before.

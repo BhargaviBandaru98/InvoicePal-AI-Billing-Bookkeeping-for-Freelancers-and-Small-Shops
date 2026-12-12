@@ -56,10 +56,17 @@ _Last updated: 2026-12-12_
   not read again). The other was read through the app in Chrome and saved, but its **date was wrong** (August read as
   June, on a small sideways photo) and the form did not warn. A wrong date that is possible cannot be caught by code.
 
+### Done in Phase 5 (branch `phase-5/expense-voice`, FR-6.1 by voice or a typed line, D31)
+- Contract first: `mode` on what is read of an expense.
+- `src/agents/extractor/expense-note.ts`: prompt `expense-note-1`; step `readExpenseNote` of the Extractor (v7). Our own
+  number reader must find the amount in the note, or the form says to check it.
+- App: Expenses → Speak, with "Type it instead"; the note is shown above the filled form.
+- Checks: lint, typecheck, 393 API unit tests, 133 app tests, the agent eval. Trial on 15 invented notes: see D31.
+  **Not run:** the integration tests and e2e (CI), and no real voice note has been tried.
+
 ### Next
 - Read the same bills with `photo-1` and compare with the table above; read the purchase bills with `expense-2`.
-- An expense by voice or a typed line (FR-6.1).
-- Then manual stock adjustment and low-stock alerts (FR-9.1, FR-9.2), the monthly summary with its export (F7) and top
+- Manual stock adjustment and low-stock alerts (FR-9.1, FR-9.2), the monthly summary with its export (F7) and top
   sellers (FR-9.3).
 
 ### Known issues (Phase 5)

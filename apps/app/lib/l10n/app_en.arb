@@ -1921,7 +1921,7 @@
   "@expenseNotRead": {
     "description": "On the expense form, when the photo could not be read"
   },
-  "expenseCategorySuggested": "Our guess from the bill. Change it if needed.",
+  "expenseCategorySuggested": "Our guess. Change it if needed.",
   "@expenseCategorySuggested": {
     "description": "Under the category that AI suggested"
   },
@@ -1932,5 +1932,53 @@
   "photoNotLoaded": "The photo could not be loaded.",
   "@photoNotLoaded": {
     "description": "When the photo of a bill cannot be shown"
+  },
+  "speakExpense": "Speak",
+  "@speakExpense": {
+    "description": "Expenses page: opens the recorder"
+  },
+  "expenseVoiceTitle": "Speak the expense",
+  "@expenseVoiceTitle": {
+    "description": "Page title"
+  },
+  "expenseTextTitle": "Type the expense",
+  "@expenseTextTitle": {
+    "description": "Page title"
+  },
+  "expenseVoiceHowTo": "Say who you paid, how much and for what. For example: Auto Anna ko kal 80 diye, UPI se.",
+  "@expenseVoiceHowTo": {
+    "description": "How to speak an expense"
+  },
+  "expenseTextHowTo": "Write the expense in one line, in English, Hindi or Telugu.",
+  "@expenseTextHowTo": {
+    "description": "How to type an expense"
+  },
+  "expenseTextExample": "Paid Ramesh 500 for petrol yesterday",
+  "@expenseTextExample": {
+    "description": "Example in the empty field"
+  },
+  "readExpenseNote": "Continue",
+  "@readExpenseNote": {
+    "description": "Sends the typed expense to be read"
+  },
+  "typeInstead": "Type it instead",
+  "@typeInstead": {
+    "description": "On the page to speak an expense"
+  },
+  "expenseAiOff": "AI reading is not available now. Fill in the form.",
+  "@expenseAiOff": {
+    "description": "AI is switched off, or used up for today"
+  },
+  "expenseNoteRead": "Filled from your note. Check it, then save.",
+  "@expenseNoteRead": {
+    "description": "On the expense form, filled from a note"
+  },
+  "expenseNoteUnsure": "We are not sure we read your note right. Check the amount and the date.",
+  "@expenseNoteUnsure": {
+    "description": "On the expense form, filled from a note that was hard to read"
+  },
+  "expenseNoteNotRead": "We could not read the note. Fill in the expense yourself.",
+  "@expenseNoteNotRead": {
+    "description": "When a note about an expense could not be read"
   }
 }

@@ -151,9 +151,11 @@ export function createMongoExpenseStore(): ExpenseStore {
             category: { $first: '$category' },
             ownCategory: { $first: '$ownCategory' },
             last: { $first: '$updatedAt' },
+            lastId: { $first: '$_id' },
           },
         },
-        { $sort: { last: -1, _id: 1 } },
+        // The ID decides between two saved in the same millisecond.
+        { $sort: { last: -1, lastId: -1 } },
         { $limit: VENDORS_MAX },
         { $project: { _id: 0, name: 1, category: 1, ownCategory: 1 } },
       ]);

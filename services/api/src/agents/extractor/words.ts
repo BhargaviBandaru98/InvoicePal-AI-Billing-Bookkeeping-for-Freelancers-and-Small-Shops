@@ -91,8 +91,8 @@ export const QUARTER_WORDS = new Set(['pav', 'paav', 'paavu', 'पाव', 'ప�
 export const MULTIPLIERS = new Map<string, number>([
   ['hundred', 100], ['thousand', 1000],
   ['sau', 100], ['hazaar', 1000], ['hazar', 1000], ['सौ', 100], ['हज़ार', 1000], ['हजार', 1000],
-  ['vanda', 100], ['vandala', 100], ['nooru', 100], ['veyyi', 1000],
-  ['వంద', 100], ['వందల', 100], ['నూరు', 100], ['వెయ్యి', 1000],
+  ['vanda', 100], ['vandala', 100], ['vandalu', 100], ['nooru', 100], ['veyyi', 1000], ['vela', 1000], ['velu', 1000],
+  ['వంద', 100], ['వందల', 100], ['వందలు', 100], ['నూరు', 100], ['వెయ్యి', 1000], ['వేల', 1000], ['వేలు', 1000],
 ]);
 
 /** Words that mark a number as money, and where that number is: after the word (₹ 60, for 60), before it (60 rupaye) or either. */

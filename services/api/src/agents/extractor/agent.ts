@@ -8,6 +8,7 @@ import { CaptureExpense, Extraction } from '../extraction.js';
 import { defineAgent, defineStep, type StepContext, type StepResult } from '../runtime.js';
 import { checkExtraction, doubtLineAmounts } from './check.js';
 import { EXPENSE_JSON_SCHEMA, EXPENSE_PROMPT_VERSION, expenseInstructions, ExpenseReading, expenseOfReading } from './expense.js';
+import { EXPENSE_NOTE_JSON_SCHEMA, EXPENSE_NOTE_PROMPT_VERSION, expenseNoteInstructions, ExpenseNoteReading, expenseOfNote } from './expense-note.js';
 import { parseBill } from './parser.js';
 import { PHOTO_JSON_SCHEMA, PHOTO_PROMPT_VERSION, PhotoReading, photoInstructions, readingOfPhoto } from './photo.js';
 import { EXTRACTION_JSON_SCHEMA, extractInstructions, PROMPT_VERSION } from './prompt.js';
@@ -28,6 +29,9 @@ export const PhotoInput = Lists.extend({ fileKey: z.string().min(1) });
 export const FileInput = z.object({ fileKey: z.string().min(1) });
 /** vendors: who the shop has paid before; today in India (YYYY-MM-DD), as a bill is never from a later day (D30). */
 export const ExpensePhotoInput = FileInput.extend({ vendors: z.array(z.string()), today: z.string() });
+
+/** The same for a note about an expense (D31). */
+export const ExpenseNoteInput = ExpensePhotoInput.omit({ fileKey: true }).extend({ text: z.string().min(1) });
 
 export const ExtractOutput = z.object({
   extraction: Extraction,
@@ -106,13 +110,15 @@ const readWithRouter = <T>(
 /**
  * The Extractor (D17 to D20). A voice note is turned into text first; our own parser reads the text, and only a bill
  * it is not sure of goes to a model through the AI router. A photo goes to a model that reads images, on a provider
- * that does not use our data; for an expense it copies only the date, vendor, total and GST (D30). Every reply is checked by a schema; a model never gets tools or phone numbers.
+ * that does not use our data; for an expense it copies only the date, vendor, total and GST (D30).
+ * A note about an expense goes to a model too (D31). Every reply is checked by a schema; a model never gets tools or
+ * phone numbers.
  */
 export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; files: FileStore }) {
   const { router, speech, files } = deps;
   return defineAgent({
     name: 'extractor',
-    version: '6',
+    version: '7',
     steps: {
       transcribe: defineStep({
         name: 'transcribe',
@@ -213,6 +219,28 @@ export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; 
             (reply) => ({ kind: 'read' as const, ...expenseOfReading(reply, input.vendors, input.today) }),
           );
         },
+      }),
+      readExpenseNote: defineStep({
+        name: 'readExpenseNote',
+        captureStep: 'extracting',
+        input: ExpenseNoteInput,
+        output: ReadExpenseOutput,
+        timeoutMs: 45_000,
+        retries: 1,
+        run: (input, context) =>
+          askRouter(
+            router,
+            { schema: ExpenseNoteReading, promptVersion: EXPENSE_NOTE_PROMPT_VERSION },
+            {
+              instructions: expenseNoteInstructions(input.today, context.retryReason),
+              jsonSchema: EXPENSE_NOTE_JSON_SCHEMA,
+              input: input.text,
+              // Vendors the shop has paid are hidden as customers are, where a provider may use our data (D19).
+              mask: { customerNames: input.vendors, itemNames: [] },
+            },
+            context,
+            (reply) => ({ kind: 'read' as const, ...expenseOfNote(reply, input.text, input.vendors, input.today) }),
+          ),
       }),
     },
   });

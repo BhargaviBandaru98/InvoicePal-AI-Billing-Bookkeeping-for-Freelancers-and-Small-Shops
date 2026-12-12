@@ -26,4 +26,4 @@ categories live, or how a correction is remembered.
 That is small for the shops this is for; if it gets slow, pages are the first step.
 
 **Next:** an expense from a photo, the AI's category for a vendor never seen before, and keeping the bill's photo are in
-[D30](D30-expense-from-photo.md). By voice or a typed line is still to come.
+[D30](D30-expense-from-photo.md). By voice or a typed line is [D31](D31-expense-from-note.md).
