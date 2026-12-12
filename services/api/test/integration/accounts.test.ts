@@ -27,6 +27,8 @@ const setup = (): SetupInput => ({
   stateCode: '36',
   gstType: 'regular',
   gstin: testGstin('36'),
+  billPhone: '9876543210',
+  billLine: 'FSSAI 12345678901234',
   invoicePrefix: 'INV',
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },

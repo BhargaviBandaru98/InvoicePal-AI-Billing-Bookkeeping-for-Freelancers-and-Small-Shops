@@ -17,13 +17,42 @@ _Last updated: 2026-12-12_
 - The e2e test has a new expense step. It and the sign-in step passed three runs in a row, against an API started
   without Redis. **The full e2e suite was not run here** (see known issues); CI runs it.
 
+### Done in Phase 5 (branch `phase-5/shop-details`, FR-2.1, asked for by the owner, D28)
+- Contract first: `PUT /v1/business` (whole record) replaces `PATCH`; `billPhone` and `billLine` on the business and on
+  the seller copied to a bill at Issue.
+- Setup and Settings → Shop details ask "Does your shop have a GST number?" in plain words. A shop that does not charge
+  GST sees no GST on items, bills and totals; its bill is titled "Bill", with phone and licence line under the address.
+- Checks: lint, typecheck, API unit tests, 127 app tests. In Chrome against an API started without Redis: setup, shop
+  details, an item, a bill and the customer's page for a shop with no GST number; and the e2e steps for setup, masters
+  and expenses with a GST shop. **Not run here:** the integration tests and the full e2e suite (CI runs both).
+
+### Photo reading on real bills (branch `phase-5/shop-details`, D29)
+- The owner gave 45 photos of real bills (private: not in this repo). 42 were read with the first version (`extract-4`,
+  `qwen/qwen3.8-27b` on Groq): none failed. Compared field by field with answers typed from the photos:
+
+  | Bills | Names | Quantities | Row amounts | Total read | Draft adds up to the total |
+  |---|---|---|---|---|---|
+  | Printed shop bills (16) | 62/71 | 67/70 | 59/71 | 10/16 | 5/16 |
+  | Hospital, finance, water receipts (7) | 9/15 | 10/14 | 10/15 | 7/7 | 6/7 |
+  | Petrol slips (9) | 9/9 | 2/9 | 2/9 | 2/9 | 1/9 |
+  | Handwritten English (5) | 10/28 | 19/28 | 22/31 | 5/5 | 3/5 |
+  | Handwritten Hindi (3) | 5/18 | 9/14 | 25/48 | 2/3 | 0/3 |
+  | Handwritten Telugu (2) | 5/31 | 26/42 | 12/14 | 1/1 | 0/1 |
+
+- Most handwritten photos are only about 350 x 500 pixels, far less than a phone takes, so they are a harder test than
+  real use. Names in handwritten Hindi and Telugu were often invented at a high confidence.
+- Changed since: the photo prompt `photo-1`, the sums in code, and photos shrunk on the phone (checked in Chrome).
+  **Not measured yet:** the new version has read one of these bills; the rest wait for the model's free daily limit.
+
 ### Next
+- Read the same bills with `photo-1` and compare with the table above.
 - The capture part of F6 (D27): an expense by photo, voice or a typed line, the AI's category for a vendor never seen
   before, and keeping the bill's photo.
 - Then manual stock adjustment and low-stock alerts (FR-9.1, FR-9.2), the monthly summary with its export (F7) and top
   sellers (FR-9.3).
 
 ### Known issues (Phase 5)
+- Photos: Groq's free plan allows about 58 a day for all shops together (D29).
 - **The free Upstash Redis used for local runs is used up:** 500,000 commands a month, reached on 2026-12-12,
   most likely by idle workers asking for jobs all day (not measured). Until it resets, or a Redis runs on this machine, the API and worker do not start
   here, so PDFs, capture and the full e2e suite cannot be run locally. CI has its own Redis, and the planned server
@@ -437,7 +466,6 @@ _Last updated: 2026-12-12_
 - Merge PRs #1 to #8 in order (the owner merges).
 
 ### Known issues (Phase 2)
-- `PATCH /business` cannot clear a field from the Dart client (D12); move to `PUT` with business settings.
 - CA to confirm the UQC for services and the 0.25% and 3% rates.
 - New Hindi and Telugu strings need the native-speaker review.
 - Integration tests for the masters and bills run only in CI (no Docker here).

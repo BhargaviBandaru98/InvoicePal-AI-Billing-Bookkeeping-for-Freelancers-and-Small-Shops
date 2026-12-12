@@ -26,12 +26,15 @@ accountant reviews this list, D7 and D13 before Phase 2 ends. Rows marked **CA**
 | (q) | Signature or digital signature of the supplier | "For {shop}, authorised signatory" and "computer-generated invoice" | **CA**: is this enough for a bill shared as a link and PDF, or is a digital signature needed? |
 | — | Title "Tax Invoice" | `docType` | |
 | — | Round-off line | Invoice totals (FR-2.6) | |
+| — | Phone number, and one line such as an FSSAI or drug licence number | Business (`billPhone`, `billLine`), copied on Issue | Optional (D28). FSSAI requires its number on a food business's bills. **CA**: is a drug licence number required on a pharmacy's? |
 
-## Bill of supply (composition or unregistered business) — Rule 49
+## Bill of supply (composition dealer) — Rule 49
+
+A shop with no GST number gets the same bill without the GSTIN and the composition line, titled "Bill" (D28).
 
 | Rule 49 | Field | On the bill from | Notes |
 |---|---|---|---|
-| (a) | Supplier name, address, GSTIN | Business | No GSTIN line for an unregistered business |
+| (a) | Supplier name, address, GSTIN | Business | Phone and licence line as above |
 | (b) | Consecutive serial number, at most 16 characters | Same counter as above | |
 | (c) | Date of issue | `invoiceDate` | |
 | (d) | Recipient name, address and GSTIN if registered | Customer, or "Walk-in customer" | |
@@ -40,7 +43,7 @@ accountant reviews this list, D7 and D13 before Phase 2 ends. Rows marked **CA**
 | (g) | Value after discount | Line taxable value | No tax columns |
 | (h) | Signature or digital signature | As for the tax invoice | **CA** as above |
 | — | Composition dealers: "composition taxable person, not eligible to collect tax on supplies" at the top | Printed when `seller.gstType` is composition | **CA**: confirm the wording |
-| — | Title "Bill of Supply" | `docType` | |
+| — | Title "Bill of Supply" | `docType`, and `seller.gstType` | "Bill" for a shop with no GST number. **CA**: confirm |
 
 ## Not on v1 bills
 

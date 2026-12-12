@@ -184,7 +184,7 @@
   "@loginTitle": {
     "description": "Login screen headline"
   },
-  "loginBody": "Sign in to start billing.",
+  "loginBody": "Sign in to start billing. Choose bills with GST or without, as your shop needs.",
   "@loginBody": {
     "description": "Login screen line under the headline"
   },
@@ -277,21 +277,33 @@
   "@state": {
     "description": "Field label for the Indian state"
   },
-  "gstType": "GST registration",
+  "gstType": "Does your shop have a GST number?",
   "@gstType": {
-    "description": "Field label"
+    "description": "Setup and shop details: the question that decides whether the shop sees GST (D28)"
   },
-  "gstRegular": "Regular",
+  "gstRegular": "Yes, I charge GST",
   "@gstRegular": {
-    "description": "GST type"
+    "description": "Answer to \"Does your shop have a GST number?\" (D28)"
   },
-  "gstComposition": "Composition",
+  "gstRegularHelp": "You set a GST rate on each item. The bill adds up CGST, SGST or IGST for you.",
+  "@gstRegularHelp": {
+    "description": "Help under the choice: a shop that charges GST"
+  },
+  "gstComposition": "Yes, composition scheme",
   "@gstComposition": {
-    "description": "GST type"
+    "description": "Answer to \"Does your shop have a GST number?\" (D28)"
   },
-  "gstUnregistered": "Not registered",
+  "gstCompositionHelp": "You pay a small tax yourself. Your bills show no GST.",
+  "@gstCompositionHelp": {
+    "description": "Help under the choice: composition scheme"
+  },
+  "gstUnregistered": "No GST number",
   "@gstUnregistered": {
-    "description": "GST type"
+    "description": "Answer to \"Does your shop have a GST number?\" (D28)"
+  },
+  "gstUnregisteredHelp": "Your bills show no GST. Right for most kirana shops, freelancers and home businesses.",
+  "@gstUnregisteredHelp": {
+    "description": "Help under the choice: no GST number"
   },
   "gstin": "GSTIN",
   "@gstin": {
@@ -329,6 +341,10 @@
   "ownerPhoneHelp": "10 digits. Used for WhatsApp messages about your bills.",
   "@ownerPhoneHelp": {
     "description": "Help under the phone field"
+  },
+  "printPhone": "Print this number on my bills",
+  "@printPhone": {
+    "description": "Setup: switch to print the owner's number on bills (D28)"
   },
   "remindersLabel": "Payment reminders",
   "@remindersLabel": {
@@ -474,6 +490,10 @@
   "noItemsBody": "Add what you sell, with its price and GST rate.",
   "@noItemsBody": {
     "description": "Empty Items list"
+  },
+  "noItemsBodyNoGst": "Add what you sell, with its price.",
+  "@noItemsBodyNoGst": {
+    "description": "Empty items list of a shop that does not charge GST"
   },
   "itemName": "Item name",
   "@itemName": {
@@ -721,6 +741,10 @@
   "docBillOfSupply": "Bill of supply",
   "@docBillOfSupply": {
     "description": "Document type of a composition or unregistered business (FR-2.1)"
+  },
+  "docBill": "Bill",
+  "@docBill": {
+    "description": "Document type of a shop with no GST number (D28)"
   },
   "draftBill": "Draft bill",
   "@draftBill": {
@@ -1302,6 +1326,10 @@
   "@stepGst": {
     "description": "Progress step"
   },
+  "stepTotals": "Adding up the bill",
+  "@stepTotals": {
+    "description": "Capture progress, in place of 'Checking GST' for a shop that does not charge it"
+  },
   "stepReady": "Draft ready",
   "@stepReady": {
     "description": "Progress step"
@@ -1413,6 +1441,15 @@
       "said": {
         "type": "String",
         "example": "biscuits"
+      }
+    }
+  },
+  "flagItemNotMatchedNoGst": "\"{said}\" is not in your items. Check it, or choose an item.",
+  "@flagItemNotMatchedNoGst": {
+    "description": "Review: an item that is not in the list, for a shop that does not charge GST",
+    "placeholders": {
+      "said": {
+        "type": "String"
       }
     }
   },
@@ -1835,5 +1872,33 @@
   "categoryOther": "Other",
   "@categoryOther": {
     "description": "Expense category: none of the others"
+  },
+  "shopDetails": "Shop details",
+  "@shopDetails": {
+    "description": "Settings: the shop's name, address and what is printed on bills (D28)"
+  },
+  "shopDetailsHint": "Name, address, phone and GST on your bills",
+  "@shopDetailsHint": {
+    "description": "Settings: under 'Shop details'"
+  },
+  "shopDetailsHelp": "These are printed on your new bills. Bills already made stay as they are.",
+  "@shopDetailsHelp": {
+    "description": "Shop details form: what the fields are for"
+  },
+  "billPhone": "Phone number on bills (optional)",
+  "@billPhone": {
+    "description": "Shop details form"
+  },
+  "billLine": "One more line on bills (optional)",
+  "@billLine": {
+    "description": "Shop details form"
+  },
+  "billLineHelp": "For example your FSSAI or drug licence number, or shop timings.",
+  "@billLineHelp": {
+    "description": "Shop details form"
+  },
+  "setItemGstRates": "Saved. Now set the GST rate on each of your items.",
+  "@setItemGstRates": {
+    "description": "After a shop starts charging GST: its items still have rate 0"
   }
 }

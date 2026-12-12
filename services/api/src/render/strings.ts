@@ -8,6 +8,9 @@ import type { Lang } from './names.js';
 const STRINGS = {
   taxInvoice: { en: 'Tax Invoice', hi: 'टैक्स इनवॉइस', te: 'టాక్స్ ఇన్వాయిస్' },
   billOfSupply: { en: 'Bill of Supply', hi: 'बिल ऑफ़ सप्लाई', te: 'బిల్ ఆఫ్ సప్లై' },
+  // A shop with no GST number: GST law's bill of supply is only for registered shops (D28).
+  bill: { en: 'Bill', hi: 'बिल', te: 'బిల్' },
+  phone: { en: 'Phone', hi: 'फ़ोन', te: 'ఫోన్' },
   composition: {
     en: 'Composition taxable person, not eligible to collect tax on supplies',
     hi: 'कंपोज़िशन करदाता, आपूर्ति पर कर वसूलने के पात्र नहीं',
@@ -27,7 +30,6 @@ const STRINGS = {
   colRate: { en: 'Rate', hi: 'दाम', te: 'ధర' },
   colDiscount: { en: 'Discount', hi: 'छूट', te: 'తగ్గింపు' },
   colTaxable: { en: 'Taxable value', hi: 'कर योग्य मूल्य', te: 'పన్ను విధించదగిన విలువ' },
-  colValue: { en: 'Value', hi: 'मूल्य', te: 'విలువ' },
   colGst: { en: 'GST', hi: 'GST', te: 'GST' },
   colAmount: { en: 'Amount', hi: 'रकम', te: 'విలువ' },
   taxableValue: { en: 'Taxable value', hi: 'कर योग्य मूल्य', te: 'పన్ను విధించదగిన విలువ' },

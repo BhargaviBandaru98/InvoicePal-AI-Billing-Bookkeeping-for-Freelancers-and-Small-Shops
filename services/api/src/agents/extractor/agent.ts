@@ -8,6 +8,7 @@ import { Extraction } from '../extraction.js';
 import { defineAgent, defineStep, type StepContext, type StepResult } from '../runtime.js';
 import { checkExtraction, doubtLineAmounts } from './check.js';
 import { parseBill } from './parser.js';
+import { PHOTO_JSON_SCHEMA, PHOTO_PROMPT_VERSION, PhotoReading, photoInstructions, readingOfPhoto } from './photo.js';
 import { EXTRACTION_JSON_SCHEMA, extractInstructions, PROMPT_VERSION } from './prompt.js';
 
 const candidate = z.object({ id: z.string(), names: z.array(z.string()).min(1) });
@@ -52,32 +53,35 @@ async function loadFile(files: FileStore, fileKey: string) {
   return { bytes, contentType: named.contentType, fileName: fileKey.slice(fileKey.lastIndexOf('/') + 1) };
 }
 
+/** What a note and a photo are read with: the schema a model's reply must follow, and how it becomes the reading. */
+type Reader<T> = { schema: z.ZodType<T>; promptVersion: string; toExtraction: (reply: T) => Extraction };
+
 /** Sends one reading to the AI router and checks the reply against the business's lists. */
-async function readWithRouter(
+async function readWithRouter<T>(
   router: AiRouter,
   input: z.infer<typeof Lists>,
-  call: Omit<RouteCall, 'jsonSchema' | 'mask' | 'signal'>,
+  { schema, promptVersion, toExtraction }: Reader<T>,
+  call: Omit<RouteCall, 'mask' | 'signal'>,
   context: StepContext,
 ): Promise<ReadResult> {
-  const result: RouteResult<Extraction> = await router.route(
-    Extraction,
+  const result: RouteResult<T> = await router.route(
+    schema,
     {
       ...call,
-      jsonSchema: EXTRACTION_JSON_SCHEMA,
       mask: { customerNames: input.customers.flatMap((c) => c.names), itemNames: input.items.flatMap((i) => i.names) },
       signal: context.signal,
     },
     (failed) => context.recordCall({ model: `${failed.provider}:${failed.model}`, durationMs: failed.durationMs, error: failed.error }),
   );
   if (result.kind === 'failed') throw new Error(result.error);
-  if (result.kind === 'busy') return { output: result, model: null, promptVersion: PROMPT_VERSION, tokens: null, costPaise: 0 };
+  if (result.kind === 'busy') return { output: result, model: null, promptVersion, tokens: null, costPaise: 0 };
   // The owner chose sale or expense; the model does not change it.
-  const extraction = doubtLineAmounts({ ...result.output, intent: input.intent }, input.items);
+  const extraction = doubtLineAmounts({ ...toExtraction(result.output), intent: input.intent }, input.items);
   const { sure, unsure } = checkExtraction(extraction, input.customers, input.items);
   return {
     output: { kind: 'read' as const, extraction, sure, unsure },
     model: `${result.provider}:${result.model}`,
-    promptVersion: PROMPT_VERSION,
+    promptVersion,
     tokens: result.tokens,
     // Free tiers only (D3).
     costPaise: 0,
@@ -93,7 +97,7 @@ export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; 
   const { router, speech, files } = deps;
   return defineAgent({
     name: 'extractor',
-    version: '4',
+    version: '5',
     steps: {
       transcribe: defineStep({
         name: 'transcribe',
@@ -140,7 +144,13 @@ export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; 
         // One more try with the error, then the owner finishes the bill (requirements section 7).
         retries: 1,
         run: (input, context) =>
-          readWithRouter(router, input, { instructions: extractInstructions(input.intent, context.retryReason), input: input.text }, context),
+          readWithRouter(
+            router,
+            input,
+            { schema: Extraction, promptVersion: PROMPT_VERSION, toExtraction: (reading) => reading },
+            { instructions: extractInstructions(input.intent, context.retryReason), input: input.text, jsonSchema: EXTRACTION_JSON_SCHEMA },
+            context,
+          ),
       }),
       readPhoto: defineStep({
         name: 'readPhoto',
@@ -154,8 +164,10 @@ export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; 
           return readWithRouter(
             router,
             input,
+            { schema: PhotoReading, promptVersion: PHOTO_PROMPT_VERSION, toExtraction: (reply) => readingOfPhoto(reply, input.intent) },
             {
-              instructions: extractInstructions(input.intent, context.retryReason, 'photo'),
+              instructions: photoInstructions(input.intent, context.retryReason),
+              jsonSchema: PHOTO_JSON_SCHEMA,
               input: 'Read the bill in this photo.',
               image: { bytes, contentType },
             },

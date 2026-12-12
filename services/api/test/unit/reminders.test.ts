@@ -9,7 +9,7 @@ import {
   type ReminderInput,
 } from '../../src/domain/reminders.js';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, memoryDevices, memoryStores, pdfDeps, validSetup } from '../fakes.js';
+import { businessRecord, fakeAccounts, memoryDevices, memoryStores, pdfDeps, validSetup } from '../fakes.js';
 
 const shop = { enabled: true, daysFromDue: [...DEFAULT_REMINDER_DAYS] };
 const at = new Date('2026-12-18T05:00:00Z');
@@ -248,8 +248,8 @@ describe('reminder routes', () => {
     expect((await change(id, { enabled: false, daysFromDue: [2] })).body.offReason).toBe('bill_off');
     expect((await change(id, null)).body).toMatchObject({ offReason: null, own: null });
 
-    const shopOff = { reminderDefaults: { enabled: false, daysFromDue: [0] } };
-    expect((await request(app).patch('/v1/business').set(as('a')).send(shopOff)).status).toBe(200);
+    const shopOff = businessRecord({ reminderDefaults: { enabled: false, daysFromDue: [0] } });
+    expect((await request(app).put('/v1/business').set(as('a')).send(shopOff)).status).toBe(200);
     expect((await ofBill(id)).body.offReason).toBe('shop_off');
     expect((await due()).body.total).toBe(0);
   });

@@ -101,13 +101,17 @@ void main() {
 
     // Step 2: GSTIN is checked on the device, including its state.
     expect(find.textContaining('Step 2 of 3'), findsOneWidget);
+    // Nothing is chosen for the owner: the answer decides what every bill looks like (D28).
+    await tapText(tester, 'Next');
+    expect(find.text('Fill this in'), findsOneWidget);
+    await tapText(tester, 'Yes, I charge GST');
     await enter(tester, 'GSTIN', '27AAPFU0939F1ZV');
     await tapText(tester, 'Next');
     expect(find.text('This GSTIN belongs to another state'), findsOneWidget);
     await enter(tester, 'GSTIN', '36AAPFU0939F1ZA');
     await tapText(tester, 'Next');
     expect(find.text('Check this GSTIN; one character looks wrong'), findsOneWidget);
-    await tapText(tester, 'Not registered');
+    await tapText(tester, 'No GST number');
     expect(find.widgetWithText(TextFormField, 'GSTIN'), findsNothing);
     await tapText(tester, 'Next');
 
@@ -128,6 +132,7 @@ void main() {
     expect(sent.gstin, isNull);
     expect(sent.invoicePrefix, 'INV');
     expect(sent.ownerPhone, '9876543210');
+    expect(sent.billPhone, '9876543210');
     expect(sent.appLanguage, Language.en);
   });
 
@@ -135,7 +140,7 @@ void main() {
     final api = FakeAccountApi(hasBusiness: false);
     await pumpApp(tester, size: desktop, saved: en, api: api);
     await fillBusinessStep(tester);
-    await tapText(tester, 'Not registered');
+    await tapText(tester, 'No GST number');
     await tapText(tester, 'Next');
     await enter(tester, 'Your WhatsApp number', '9876543210');
     await tapText(tester, 'I agree to the Terms of use and Privacy policy');
@@ -176,7 +181,8 @@ void main() {
     await tester.pumpAndSettle();
     await tapText(tester, 'తర్వాత');
     expect(find.textContaining('దశ 2 / 3'), findsOneWidget);
-    await tapText(tester, 'నమోదు కాలేదు');
+    await tapText(tester, 'ఉంది, కంపోజిషన్ స్కీమ్');
+    await tapText(tester, 'GST నంబర్ లేదు');
     await tapText(tester, 'తర్వాత');
     expect(find.textContaining('దశ 3 / 3'), findsOneWidget);
     expect(find.text('బిల్లింగ్ మొదలుపెట్టండి'), findsOneWidget);

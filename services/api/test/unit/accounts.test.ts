@@ -4,7 +4,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { createApp } from '../../src/http/app.js';
-import { fakeAccounts, testGstin, validSetup, memoryStores, pdfDeps } from '../fakes.js';
+import { businessRecord, fakeAccounts, testGstin, validSetup, memoryStores, pdfDeps } from '../fakes.js';
 
 const logger = pino({ level: 'silent' });
 const newApp = (overrides: Parameters<typeof fakeAccounts>[0] = {}) =>
@@ -97,24 +97,33 @@ describe('business setup', () => {
   });
 });
 
+const change = (app: ReturnType<typeof newApp>, uid: string, fields: object) =>
+  request(app).put('/v1/business').set(as(uid)).send(businessRecord(fields));
+
 describe('changing the business', () => {
-  it('changes only the fields sent', async () => {
+  it('saves the whole record, and a null clears what is printed on bills (D28)', async () => {
     const app = newApp();
     await request(app).post('/v1/business').set(as('a')).send(validSetup());
-    const res = await request(app).patch('/v1/business').set(as('a')).send({ name: 'Lakshmi Stores' });
+    const res = await change(app, 'a', { name: 'Lakshmi Stores', billPhone: null, billLine: '  ' });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ name: 'Lakshmi Stores', invoicePrefix: 'INV', stateCode: '36' });
+    expect(res.body).toMatchObject({ name: 'Lakshmi Stores', invoicePrefix: 'INV', stateCode: '36', billPhone: null, billLine: null });
+  });
+
+  it('refuses a record with a field missing, or a wrong phone number', async () => {
+    const app = newApp();
+    await request(app).post('/v1/business').set(as('a')).send(validSetup());
+    const part = await request(app).put('/v1/business').set(as('a')).send({ name: 'Lakshmi Stores' });
+    expect(part.status).toBe(400);
+    const phone = await change(app, 'a', { billPhone: '12345' });
+    expect(phone.body.error.details[0].path).toBe('billPhone');
   });
 
   it('keeps GST type, GSTIN and state consistent after a change', async () => {
     const app = newApp();
     await request(app).post('/v1/business').set(as('a')).send(validSetup());
-    const moved = await request(app).patch('/v1/business').set(as('a')).send({ stateCode: '37' });
+    const moved = await change(app, 'a', { stateCode: '37' });
     expect(moved.status).toBe(400);
-    const unregistered = await request(app)
-      .patch('/v1/business')
-      .set(as('a'))
-      .send({ gstType: 'unregistered', gstin: null });
+    const unregistered = await change(app, 'a', { gstType: 'unregistered', gstin: null });
     expect(unregistered.status).toBe(200);
     expect(unregistered.body.gstin).toBeNull();
   });
@@ -126,7 +135,7 @@ describe('data isolation', () => {
     await request(app).post('/v1/business').set(as('a')).send(validSetup());
     const other = await request(app).get('/v1/business').set(as('b'));
     expect(other.status).toBe(404);
-    const changed = await request(app).patch('/v1/business').set(as('b')).send({ name: 'Hijack' });
+    const changed = await change(app, 'b', { name: 'Hijack' });
     expect(changed.status).toBe(404);
     const mine = await request(app).get('/v1/business').set(as('a'));
     expect(mine.body.name).toBe('Lakshmi Kirana');

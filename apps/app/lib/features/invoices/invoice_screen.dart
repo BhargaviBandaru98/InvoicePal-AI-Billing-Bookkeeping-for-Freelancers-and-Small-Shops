@@ -447,7 +447,6 @@ class _EditorState extends ConsumerState<_Editor> {
         if (line.input case final input?) _tryAmounts(input, supply) else null,
     ];
     final totals = maths.invoiceTotals(amounts.nonNulls);
-    final docType = business.gstType == GstType.regular ? DocType.taxInvoice : DocType.billOfSupply;
     String? server(String path) => _serverErrors.containsKey(path) ? l.errCheckField : null;
 
     return Form(
@@ -455,7 +454,7 @@ class _EditorState extends ConsumerState<_Editor> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _header(context, _id == null ? l.newBill : l.draftBill, [TagLabel(docTypeName(l, docType))]),
+          _header(context, _id == null ? l.newBill : l.draftBill, [TagLabel(docTypeName(l, business.gstType))]),
           const SizedBox(height: Space.lg),
           if (widget.capture case final capture?) ...[
             CaptureSummary(
@@ -526,7 +525,7 @@ class _EditorState extends ConsumerState<_Editor> {
           const SizedBox(height: Space.lg),
           AppTextField(controller: _notes, label: l.notesOptional, maxLength: 500),
           const SizedBox(height: Space.lg),
-          TotalsCard(totals: totals, interState: supply.chargesGst && supply.interState),
+          TotalsCard(totals: totals, taxed: supply.chargesGst, interState: supply.interState),
           if (_issueError case final error?) ...[
             const SizedBox(height: Space.md),
             Text(error, style: t.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error)),
@@ -602,10 +601,11 @@ class _EditorState extends ConsumerState<_Editor> {
                 ),
               ],
             ),
-            Text(
-              'GST ${formatGstRate(line.gstRate)}${line.rateIncludesTax ? ' · ${l.rateIncludesTax}' : ''}',
-              style: t.bodySmall,
-            ),
+            if (chargesGst(currentBusiness(ref)))
+              Text(
+                'GST ${formatGstRate(line.gstRate)}${line.rateIncludesTax ? ' · ${l.rateIncludesTax}' : ''}',
+                style: t.bodySmall,
+              ),
             const SizedBox(height: Space.sm),
             Wrap(
               spacing: Space.sm,
@@ -715,6 +715,7 @@ class _DetailState extends ConsumerState<_Detail> {
     final t = Theme.of(context).textTheme;
     final invoice = widget.invoice;
     final customer = invoice.customer;
+    final taxed = invoice.docType == DocType.taxInvoice;
     Widget fact(String label, String value) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Text.rich(
@@ -731,7 +732,7 @@ class _DetailState extends ConsumerState<_Detail> {
       children: [
         _header(context, invoice.number ?? l.draftBill, [
           StatusBadge(badgeFor(invoice, isoDate(DateTime.now()))),
-          TagLabel(docTypeName(l, invoice.docType)),
+          TagLabel(docTypeName(l, taxed ? GstType.regular : invoice.seller?.gstType ?? GstType.unregistered)),
         ]),
         const SizedBox(height: Space.lg),
         AppCard(
@@ -740,7 +741,7 @@ class _DetailState extends ConsumerState<_Detail> {
             children: [
               if (invoice.invoiceDate case final date?) fact(l.billDate, showDate(date)),
               fact(l.dueDate, showDate(invoice.dueDate)),
-              fact(l.placeOfSupply, stateLabel(context, invoice.placeOfSupply)),
+              if (taxed) fact(l.placeOfSupply, stateLabel(context, invoice.placeOfSupply)),
               const SizedBox(height: Space.sm),
               Text(l.billTo, style: t.titleSmall),
               Text(customer?.name ?? l.walkIn, style: t.bodyLarge),
@@ -765,7 +766,7 @@ class _DetailState extends ConsumerState<_Detail> {
                     [
                       '${formatQuantity(line.qty)} ${unitName(l, line.unit)} × ${formatRupees(line.ratePaise)}',
                       if (line.discountPaise > 0) '-${formatRupees(line.discountPaise)}',
-                      'GST ${formatGstRate(line.gstRate)}',
+                      if (taxed) 'GST ${formatGstRate(line.gstRate)}',
                       if (line.hsnSac case final hsn?) 'HSN $hsn',
                     ].join(' · '),
                   ),
@@ -778,7 +779,8 @@ class _DetailState extends ConsumerState<_Detail> {
         const SizedBox(height: Space.lg),
         TotalsCard(
           totals: totalsOf(invoice.totals),
-          interState: invoice.interState && invoice.docType == DocType.taxInvoice,
+          taxed: taxed,
+          interState: invoice.interState,
         ),
         if (invoice.paidPaise > 0 && invoice.status != InvoiceStatus.cancelled) ...[
           const SizedBox(height: Space.md),

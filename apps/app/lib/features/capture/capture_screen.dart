@@ -11,7 +11,7 @@ import '../../core/session.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
-import '../invoices/invoice_common.dart' show newIdempotencyKey;
+import '../invoices/invoice_common.dart' show chargesGst, currentBusiness, newIdempotencyKey;
 import 'devices.dart';
 
 /// How the owner gives the bill.
@@ -410,7 +410,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       if (widget.how == CaptureHow.voice) (l.stepListening, 1),
       (l.stepReading, 2),
       (l.stepMatching, 3),
-      (l.stepGst, 4),
+      (chargesGst(currentBusiness(ref)) ? l.stepGst : l.stepTotals, 4),
       (l.stepReady, 5),
     ];
     // Where the capture is, on the same scale as the steps above.

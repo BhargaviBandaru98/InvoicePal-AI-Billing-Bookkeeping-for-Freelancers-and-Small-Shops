@@ -40,8 +40,12 @@ String stateLabel(BuildContext context, StateCode code) {
   return state == null ? stateCodeText(code) : stateName(state, Localizations.localeOf(context).languageCode);
 }
 
-String docTypeName(AppLocalizations l, DocType type) =>
-    type == DocType.taxInvoice ? l.docTaxInvoice : l.docBillOfSupply;
+/// What the bill is called (D28): GST law's bill of supply is only for registered shops.
+String docTypeName(AppLocalizations l, GstType gstType) => switch (gstType) {
+  GstType.regular => l.docTaxInvoice,
+  GstType.composition => l.docBillOfSupply,
+  _ => l.docBill,
+};
 
 /// Issued bills past their due date show as overdue.
 BadgeStatus badgeFor(Invoice invoice, String today) => switch (invoice.status) {
@@ -58,14 +62,18 @@ Business? currentBusiness(WidgetRef ref) => switch (ref.watch(sessionProvider)) 
   _ => null,
 };
 
+/// Only a regular business sees GST in the app; the others may not charge it (D28).
+bool chargesGst(Business? business) => business?.gstType == GstType.regular;
+
 /// GST is charged only by a regular business, IGST only when the place of supply is another state.
 maths.Supply supplyFor(Business business, StateCode placeOfSupply) =>
-    (chargesGst: business.gstType == GstType.regular, interState: placeOfSupply != business.stateCode);
+    (chargesGst: chargesGst(business), interState: placeOfSupply != business.stateCode);
 
-/// Taxable value, CGST + SGST or IGST, round-off and total (FR-2.6).
+/// Taxable value, CGST + SGST or IGST, round-off and total (FR-2.6); no tax rows on a bill without GST (D28).
 class TotalsCard extends StatelessWidget {
-  const TotalsCard({super.key, required this.totals, required this.interState});
+  const TotalsCard({super.key, required this.totals, required this.taxed, required this.interState});
   final maths.Totals totals;
+  final bool taxed;
   final bool interState;
 
   @override
@@ -87,15 +95,17 @@ class TotalsCard extends StatelessWidget {
     return AppCard(
       child: Column(
         children: [
-          row(l.taxableValue, totals.taxablePaise),
-          if (interState)
-            row('IGST', totals.igstPaise)
-          else ...[
-            row('CGST', totals.cgstPaise),
-            row('SGST', totals.sgstPaise),
+          if (taxed) ...[
+            row(l.taxableValue, totals.taxablePaise),
+            if (interState)
+              row('IGST', totals.igstPaise)
+            else ...[
+              row('CGST', totals.cgstPaise),
+              row('SGST', totals.sgstPaise),
+            ],
           ],
           if (totals.roundOffPaise != 0) row(l.roundOff, totals.roundOffPaise),
-          const Divider(),
+          if (taxed || totals.roundOffPaise != 0) const Divider(),
           row(l.grandTotal, totals.totalPaise, big: true),
         ],
       ),
@@ -158,7 +168,10 @@ Future<Item?> pickItem(BuildContext context) => showAppSheet<Item>(
         row: (i) => ListTile(
           title: Text(i.name),
           subtitle: Text(
-            '${l.pricePerUnit(formatRupees(i.ratePaise), unitName(l, i.unit))} · GST ${formatGstRate(i.gstRate)}',
+            [
+              l.pricePerUnit(formatRupees(i.ratePaise), unitName(l, i.unit)),
+              if (chargesGst(currentBusiness(ref))) 'GST ${formatGstRate(i.gstRate)}',
+            ].join(' · '),
           ),
           onTap: () => Navigator.of(sheet).pop(i),
         ),

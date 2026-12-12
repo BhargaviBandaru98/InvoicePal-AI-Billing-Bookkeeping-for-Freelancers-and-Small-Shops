@@ -102,6 +102,8 @@ function bill(
       stateCode: '36',
       gstType,
       gstin: gstType === 'unregistered' ? null : '36ABCDE1234F1Z5',
+      phone: '9876543210',
+      line: 'FSSAI 12345678901234',
     },
     customerId: 'c',
     customer: { name: 'Ravi', gstin: null, stateCode: place, address: null },
@@ -128,7 +130,9 @@ describe('invoice template (Rule 46 / Rule 49)', () => {
       'INV/2026-27/0001',
       '11-12-2026',
       '18-12-2026',
+      'Phone: 9876543210',
       'GSTIN: 36ABCDE1234F1Z5',
+      'FSSAI 12345678901234',
       'Place of supply: Telangana (36)',
       'Reverse charge: No',
       '1006',
@@ -152,15 +156,26 @@ describe('invoice template (Rule 46 / Rule 49)', () => {
     expect(html).not.toContain('CGST');
   });
 
-  it('prints a bill of supply with no tax for composition and unregistered shops', () => {
+  it('prints no tax for a composition shop (bill of supply) or one without a GST number (bill, D28)', () => {
     const composition = renderInvoice(bill({ gstType: 'composition' }), 'hi', { kind: 'pdf' });
     expect(composition).toContain('बिल ऑफ़ सप्लाई');
     expect(composition).toContain('कंपोज़िशन करदाता');
     expect(composition).not.toContain('CGST');
-    const unregistered = renderInvoice(bill({ gstType: 'unregistered' }), 'en', { kind: 'pdf' });
-    expect(unregistered).toContain('Bill of Supply');
-    expect(unregistered).not.toContain('GSTIN');
+    const unregistered = renderInvoice(bill({ gstType: 'unregistered' }), 'en', { kind: 'page', pdfUrl: '/x' });
+    expect(unregistered).toContain('<h1>Bill</h1>');
+    expect(unregistered).not.toContain('Bill of Supply');
+    expect(unregistered).not.toContain('GST');
     expect(unregistered).not.toContain('Composition');
+  });
+
+  it('leaves out what the shop does not print: phone, extra line, HSN codes (D28)', () => {
+    const base = bill();
+    const plain = { ...base, seller: { ...base.seller, phone: null, line: null }, lines: base.lines.map((l) => ({ ...l, hsnSac: null })) };
+    const html = renderInvoice(plain, 'en', { kind: 'page', pdfUrl: '/x' });
+    expect(html).not.toContain('Phone');
+    expect(html).not.toContain('FSSAI');
+    expect(html).not.toContain('HSN');
+    expect(html).not.toContain('Discount');
   });
 
   it('stamps a cancelled PDF', () => {

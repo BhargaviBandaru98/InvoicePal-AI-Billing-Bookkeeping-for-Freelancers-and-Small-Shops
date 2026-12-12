@@ -21,6 +21,8 @@ const business: BusinessRecord = {
   stateCode: '36',
   gstType: 'regular',
   gstin: null,
+  billPhone: null,
+  billLine: null,
   invoicePrefix: 'INV',
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },

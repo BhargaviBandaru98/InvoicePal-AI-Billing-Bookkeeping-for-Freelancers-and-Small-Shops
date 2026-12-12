@@ -33,16 +33,36 @@ void main() {
     });
   });
 
-  test('reminder changes send null for the shop\'s schedule, and only the reminders of the business (D25)', () {
+  test('reminder changes send null for the shop\'s schedule (D25); the business goes whole, null where empty (D28)', () {
     final shop = InvoiceReminderChange((b) => b.own = null);
     expect(standardSerializers.serializeWith(InvoiceReminderChange.serializer, shop), {'own': null});
 
     final settings = BusinessUpdate(
       (b) => b
+        ..name = 'Lakshmi Kirana'
+        ..address.line1 = '12-3'
+        ..address.city = 'Hyderabad'
+        ..address.pincode = '500001'
+        ..stateCode = StateCode.n36
+        ..gstType = GstType.unregistered
+        ..gstin = null
+        ..billPhone = null
+        ..billLine = null
+        ..invoicePrefix = 'INV'
+        ..language = Language.te
         ..reminderDefaults.enabled = false
         ..reminderDefaults.daysFromDue.replace([3]),
     );
     expect(standardSerializers.serializeWith(BusinessUpdate.serializer, settings), {
+      'name': 'Lakshmi Kirana',
+      'address': {'line1': '12-3', 'city': 'Hyderabad', 'pincode': '500001'},
+      'stateCode': '36',
+      'gstType': 'unregistered',
+      'gstin': null,
+      'billPhone': null,
+      'billLine': null,
+      'invoicePrefix': 'INV',
+      'language': 'te',
       'reminderDefaults': {
         'enabled': false,
         'daysFromDue': [3],
