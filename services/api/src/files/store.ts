@@ -14,10 +14,10 @@ export interface FileStore {
   get(key: string): Promise<Uint8Array | null>;
   head(key: string): Promise<FileInfo | null>;
   /**
-   * A link the app sends the file to with one PUT and the Content-Type given here, so audio and photos go straight
+   * A link the app sends the file to with one PUT, of the Content-Type and size in bytes given here, so audio and photos go straight
    * to storage without passing through the API (D20). Valid for expiresInSeconds.
    */
-  signPut(key: string, contentType: string, expiresInSeconds: number): Promise<string>;
+  signPut(key: string, contentType: string, size: number, expiresInSeconds: number): Promise<string>;
   /** Only the local folder: stores a file sent to its signed link (development; S3 takes the PUT itself). */
   acceptUpload?(query: Record<string, unknown>, contentType: string | undefined, body: Uint8Array): Promise<boolean>;
 }
@@ -72,9 +72,13 @@ export function createS3FileStore(config: S3Config): FileStore {
         throw err;
       }
     },
-    // The Content-Type is signed: a PUT with another type is refused by storage.
-    signPut: (key, contentType, expiresIn) =>
-      getSignedUrl(client, new PutObjectCommand({ Bucket: config.bucket, Key: key, ContentType: contentType }), { expiresIn }),
+    // Both are named to be signed (the SDK leaves Content-Type out by itself), so storage refuses another type or size.
+    signPut: (key, contentType, size, expiresIn) =>
+      getSignedUrl(
+        client,
+        new PutObjectCommand({ Bucket: config.bucket, Key: key, ContentType: contentType, ContentLength: size }),
+        { expiresIn, signableHeaders: new Set(['host', 'content-type', 'content-length']) },
+      ),
   };
 }
 
@@ -91,8 +95,8 @@ export function createLocalFileStore(root: string, uploads?: LocalUploads): File
     if (!path.startsWith(base + sep)) throw new Error('file key outside the store');
     return path;
   };
-  const signature = (key: string, type: string, expires: string) =>
-    createHmac('sha256', secret).update(`${key}\n${type}\n${expires}`).digest('base64url');
+  const signature = (key: string, type: string, size: string, expires: string) =>
+    createHmac('sha256', secret).update(`${key}\n${type}\n${size}\n${expires}`).digest('base64url');
 
   const store: FileStore = {
     async put(key, body) {
@@ -116,23 +120,23 @@ export function createLocalFileStore(root: string, uploads?: LocalUploads): File
         throw err;
       }
     },
-    async signPut(key, contentType, expiresInSeconds) {
+    async signPut(key, contentType, bytes, expiresInSeconds) {
       if (!uploads) throw new Error('local uploads are not set up');
       pathOf(key);
       const expires = String(clock() + expiresInSeconds * 1000);
-      const query = new URLSearchParams({ key, type: contentType, expires, sig: signature(key, contentType, expires) });
+      const size = String(bytes);
+      const sig = signature(key, contentType, size, expires);
+      const query = new URLSearchParams({ key, type: contentType, size, expires, sig });
       return `${uploads.baseUrl}/dev-uploads?${query.toString()}`;
     },
     async acceptUpload(query, contentType, body) {
-      const { key, type, expires, sig } = query;
-      if (!uploads) return false;
-      if (typeof key !== 'string' || typeof type !== 'string' || typeof expires !== 'string' || typeof sig !== 'string') {
-        return false;
-      }
-      const expected = Buffer.from(signature(key, type, expires));
+      const { key, type, size, expires, sig } = query;
+      if (!uploads || typeof key !== 'string' || typeof type !== 'string' || typeof size !== 'string') return false;
+      if (typeof expires !== 'string' || typeof sig !== 'string') return false;
+      const expected = Buffer.from(signature(key, type, size, expires));
       const given = Buffer.from(sig);
       if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false;
-      if (Number(expires) < clock() || contentType !== type) return false;
+      if (Number(expires) < clock() || contentType !== type || body.length !== Number(size)) return false;
       await store.put(key, body, type);
       return true;
     },

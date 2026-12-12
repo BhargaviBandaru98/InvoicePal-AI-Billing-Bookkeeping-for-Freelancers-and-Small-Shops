@@ -31,6 +31,9 @@ export type CaptureRouteDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLim
 /** Upload links one business may ask for per hour (requirements: rate limits on uploads). */
 const UPLOAD_LIMIT = 60;
 const UPLOAD_WINDOW_SECONDS = 3600;
+/** Captures one business may make per hour; what may use AI is limited further, per day (D19). */
+const CAPTURE_LIMIT = 120;
+const CAPTURE_WINDOW_SECONDS = 3600;
 
 type Res = Response<unknown, WithBusiness>;
 
@@ -87,9 +90,9 @@ export function captureRoutes(deps: CaptureRouteDeps): Router {
       res.setHeader('retry-after', String(wait));
       return sendError(res, 429, 'rate_limited', 'Too many uploads; try again later', req.id);
     }
-    const { kind, contentType } = body.data;
+    const { kind, contentType, size } = body.data;
     const fileKey = captureFileKey(businessId(res), kind, contentType);
-    const uploadUrl = await deps.files.signPut(fileKey, contentType, UPLOAD_LINK_SECONDS);
+    const uploadUrl = await deps.files.signPut(fileKey, contentType, size, UPLOAD_LINK_SECONDS);
     res.status(201).json({
       fileKey,
       uploadUrl,
@@ -107,6 +110,11 @@ export function captureRoutes(deps: CaptureRouteDeps): Router {
     }
     const body = captureCreateSchema.safeParse(req.body);
     if (!body.success) return invalid(req, res, body.error);
+    const wait = await deps.rateLimit(`capture:${businessId(res)}`, CAPTURE_LIMIT, CAPTURE_WINDOW_SECONDS);
+    if (wait > 0) {
+      res.setHeader('retry-after', String(wait));
+      return sendError(res, 429, 'rate_limited', 'Too many captures; try again later', req.id);
+    }
     const { kind, intent, text, fileKey } = body.data;
     let input: CaptureInput;
     if (kind === 'text') {

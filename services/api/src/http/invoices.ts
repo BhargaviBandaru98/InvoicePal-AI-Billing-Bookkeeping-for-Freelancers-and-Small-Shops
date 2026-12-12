@@ -18,7 +18,7 @@ import {
 } from './invoice-validation.js';
 import { invalid, recordId, requireBusiness, type WithBusiness } from './masters.js';
 
-export type InvoiceDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
+export type InvoiceDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> & {
   masters: MasterStore;
   invoices: InvoiceStore;
   pdfQueue: PdfQueue;

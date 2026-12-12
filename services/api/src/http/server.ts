@@ -45,7 +45,7 @@ try {
     accounts: {
       verifier: createFirebaseVerifier(env.FIREBASE_PROJECT_ID),
       store: createMongoAccountStore(),
-      rateLimit: createRedisRateLimiter(redis),
+      rateLimit: createRedisRateLimiter(redis, (err) => logger.warn({ err }, 'rate limit not checked')),
       staffEmails: new Set(env.STAFF_EMAILS),
     },
     masters: createMongoMasterStore(),

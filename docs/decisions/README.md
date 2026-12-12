@@ -39,3 +39,4 @@ changes only by editing both, with the new reason and the date.
 | [D32](D32-stock-by-hand.md) | Stock by hand and the low-stock alert | Decided 2026-12-12 |
 | [D33](D33-monthly-summary.md) | Monthly summary, its files for the CA, and top sellers | Decided 2026-12-12 |
 | [D34](D34-report-month-start.md) | The day a month starts in the reports | Decided 2026-12-12 |
+| [D35](D35-security-review.md) | Security review before launch | Reviewed 2026-12-12 |

@@ -16,6 +16,9 @@ export type AccountDeps = {
 /** Sign-in attempts allowed per Firebase account per window (NFR: rate limits on sign-in). */
 const SESSION_LIMIT = 30;
 const SESSION_WINDOW_SECONDS = 600;
+/** Requests of one account per minute on all routes together (D35): far above what the app sends, polling included. */
+const USER_LIMIT = 300;
+const USER_WINDOW_SECONDS = 60;
 
 /** verifiedEmail comes from the sign-in token, never from our database. */
 export type Authed = { user: UserRecord; verifiedEmail: string | null };
@@ -53,8 +56,8 @@ const sessionJson = (user: UserRecord, business: BusinessRecord | null, staff: b
   staff,
 });
 
-/** Verifies `Authorization: Bearer <Firebase ID token>` and loads (or creates) the user. */
-export function requireUser(deps: Pick<AccountDeps, 'verifier' | 'store'>) {
+/** Verifies `Authorization: Bearer <Firebase ID token>`, loads (or creates) the user and limits their requests. */
+export function requireUser(deps: Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'>) {
   return async (req: Request, res: Response<unknown, Authed>, next: NextFunction) => {
     const header = req.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
@@ -69,6 +72,12 @@ export function requireUser(deps: Pick<AccountDeps, 'verifier' | 'store'>) {
       // The reason (expired, wrong project, forged) is logged; the token itself never is.
       req.log.info({ reason: err instanceof Error ? err.message : 'unknown' }, 'ID token rejected');
       sendError(res, 401, 'unauthorized', 'Sign-in token is invalid or expired', req.id);
+      return;
+    }
+    const wait = await deps.rateLimit(`user:${identity.uid}`, USER_LIMIT, USER_WINDOW_SECONDS);
+    if (wait > 0) {
+      res.setHeader('retry-after', String(wait));
+      sendError(res, 429, 'rate_limited', 'Too many requests; try again in a minute', req.id);
       return;
     }
     res.locals.user = await deps.store.ensureUser(identity);

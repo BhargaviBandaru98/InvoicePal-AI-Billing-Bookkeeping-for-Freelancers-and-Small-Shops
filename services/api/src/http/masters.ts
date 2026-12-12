@@ -15,7 +15,7 @@ import {
 } from './master-validation.js';
 import { toDetails } from './validation.js';
 
-export type MasterDeps = Pick<AccountDeps, 'verifier' | 'store'> & { masters: MasterStore };
+export type MasterDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> & { masters: MasterStore };
 
 export type WithBusiness = Authed & { business: BusinessRecord };
 type Res = Response<unknown, WithBusiness>;

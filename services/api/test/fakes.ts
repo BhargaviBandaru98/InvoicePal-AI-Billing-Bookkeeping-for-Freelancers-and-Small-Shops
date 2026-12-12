@@ -624,8 +624,8 @@ export function memoryFiles(): FileStore & { files: Map<string, Uint8Array>; typ
       const body = files.get(key);
       return body ? { size: body.length, contentType: types.get(key) ?? null } : null;
     },
-    async signPut(key, contentType, expiresInSeconds) {
-      return `https://files.test/${key}?type=${encodeURIComponent(contentType)}&expires=${expiresInSeconds}`;
+    async signPut(key, contentType, size, expiresInSeconds) {
+      return `https://files.test/${key}?type=${encodeURIComponent(contentType)}&size=${size}&expires=${expiresInSeconds}`;
     },
   };
 }

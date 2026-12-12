@@ -2,7 +2,21 @@
 
 _Last updated: 2026-12-12_
 
-## Current phase: Phase 5 — Expenses, summary and insights (in progress)
+## Current phase: Phase 6 — Production hardening and web launch (in progress)
+
+### Done in Phase 6 (branch `phase-6/security`, D35)
+- Security review (OWASP Top 10), data-isolation tests over every route of the contract, and limits on every route.
+  What was found and fixed is in D35; tests in `services/api/test/unit/security.test.ts`.
+- Checks: lint, typecheck, 426 API unit tests; signed uploads tried against the real B2 bucket (wrong size and wrong
+  type refused, test file deleted). **Not run here:** the integration tests (CI).
+
+### Still to do for Phase 6
+- **Waiting for a host that needs no credit card (D8):** load test, backups and restore drill, production set-up,
+  monitoring and alerts.
+- Data export and account deletion on request (D35), once the CA confirms how long bills must be kept.
+- The pilot needs real shops, and before it the open checks: CA, Hindi and Telugu speakers, a real Firebase project.
+
+## Phase 5 — Expenses, summary and insights (built; PRs open)
 
 ### Done in Phase 5 (branch `phase-5/expenses`, FR-6.1 by form, FR-6.2, FR-6.3 without the AI, D27)
 - Contract first: `GET`/`POST /v1/expenses` (one month with its totals), `GET`/`PUT`/`DELETE /v1/expenses/:id`,
