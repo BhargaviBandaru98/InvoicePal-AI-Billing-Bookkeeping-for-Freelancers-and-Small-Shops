@@ -1,3 +1,4 @@
+import type { PhotoReading } from '../../src/agents/extractor/photo.js';
 import { DelayedError, type Job } from 'bullmq';
 import type { Express } from 'express';
 import { pino } from 'pino';
@@ -150,7 +151,7 @@ describe('the capture job (D18)', () => {
       expect.objectContaining({
         businessId,
         agent: 'extractor',
-        version: '4',
+        version: '5',
         step: 'extract',
         captureId: body.id,
         jobId: body.id,
@@ -548,7 +549,17 @@ describe('reading a voice note (D4, D20)', () => {
   });
 });
 
-describe('reading a photo (D20)', () => {
+describe('reading a photo (D20, D29)', () => {
+  /** What a model copies from a photo: the same bill as aiReading, its row amount before 5% GST. */
+  const photoReading: PhotoReading = {
+    language: 'en',
+    party: { name: 'Ravi Kumar', confidence: 0.9 },
+    items: [{ name: 'Sona Masoori Rice', quantity: 2, unit: 'kg', rate: 50, amount: 100, confidence: 0.9 }],
+    taxAdded: 5,
+    discount: null,
+    total: 105,
+    notes: null,
+  };
   const photoAi = (visionModel: string | null, trainsOnData = false) => {
     const calls: ModelCall[] = [];
     const provider: Provider = {
@@ -558,7 +569,7 @@ describe('reading a photo (D20)', () => {
       perDay: 100,
       trainsOnData,
       visionModel,
-      adapter: { call: async (call) => (calls.push(call), { text: JSON.stringify(aiReading), tokens: 900 }) },
+      adapter: { call: async (call) => (calls.push(call), { text: JSON.stringify(photoReading), tokens: 900 }) },
     };
     const ai: AiSettings = { ...noAi(), router: createAiRouter({ providers: [provider], quota: memoryProviderQuota(), clock: () => NOW }) };
     return { ai, calls };
@@ -571,7 +582,9 @@ describe('reading a photo (D20)', () => {
     expect(await processCapture({ ...deps(), ai, clock: () => NOW }, target)).toEqual({ status: 'ready', sure: true });
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({ model: 'vision-model', image: { contentType: 'image/jpeg', bytes: new Uint8Array([9, 9]) } });
-    expect(await stores.captures.get(businessId, body.id)).toMatchObject({ extractedBy: 'ai', extraction: { party: { name: 'Ravi Kumar' } } });
+    expect(await stores.captures.get(businessId, body.id)).toMatchObject({ extractedBy: 'ai',
+      extraction: { party: { name: 'Ravi Kumar' }, items: [{ quantity: 2, rate: 52.5 }], statedTotal: 105 },
+    });
     expect(runs.runs.map((r) => [r.step, r.model])).toEqual([
       ['readPhoto', 'groq:vision-model'],
       ['match', null],
@@ -619,7 +632,7 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
       totals: { taxablePaise: 11429, cgstPaise: 286, sgstPaise: 286, totalPaise: 12000 },
     });
     expect(runs.runs.map((r) => [r.agent, r.version, r.step])).toEqual([
-      ['extractor', '4', 'extract'],
+      ['extractor', '5', 'extract'],
       ['ledger', '2', 'match'],
       ['ledger', '2', 'draft'],
     ]);

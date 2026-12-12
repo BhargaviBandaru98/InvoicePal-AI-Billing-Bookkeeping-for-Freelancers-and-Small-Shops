@@ -79,7 +79,13 @@ typedef PickedPhoto = ({Uint8List bytes, String? contentType});
 /// The camera or the photo library; null when the owner closed it. Widget tests replace it.
 final photoPickerProvider = Provider<Future<PickedPhoto?> Function({required bool camera})>(
   (ref) => ({required bool camera}) async {
-    final file = await ImagePicker().pickImage(source: camera ? ImageSource.camera : ImageSource.gallery);
+    final file = await ImagePicker().pickImage(
+      source: camera ? ImageSource.camera : ImageSource.gallery,
+      // Shrunk on the phone: sharp enough to read a bill, and quick to send on mobile data (D29).
+      maxWidth: 2000,
+      maxHeight: 2000,
+      imageQuality: 85,
+    );
     if (file == null) return null;
     final name = file.name.toLowerCase();
     final type =
