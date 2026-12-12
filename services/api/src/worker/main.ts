@@ -1,7 +1,8 @@
 import { Worker } from 'bullmq';
-import { providersFromEnv } from '../ai/providers.js';
+import { providersFromEnv, speechProvidersFromEnv } from '../ai/providers.js';
 import { createRedisAiUsage, createRedisProviderQuota } from '../ai/quota.js';
 import { createAiRouter } from '../ai/router.js';
+import { createSpeechRouter } from '../ai/speech.js';
 import { loadEnv, s3Config } from '../config/env.js';
 import { createMongoAgentRunStore } from '../data/agent-runs.js';
 import { createMongoCaptureStore } from '../data/captures.js';
@@ -33,8 +34,12 @@ try {
   const redis = createRedis(env.REDIS_URL);
   await redis.connect();
   const providers = providersFromEnv(env);
+  const speechProviders = speechProvidersFromEnv(env);
+  const quota = createRedisProviderQuota(redis);
+  const files = createFileStore(s3Config(env), env.FILES_DIR);
   const ai = {
-    router: createAiRouter({ providers, quota: createRedisProviderQuota(redis) }),
+    router: createAiRouter({ providers, quota }),
+    speech: createSpeechRouter({ providers: speechProviders, quota }),
     usage: createRedisAiUsage(redis),
     enabled: env.AI_CAPTURE_ENABLED,
     dailyLimit: env.AI_DAILY_CAPTURE_LIMIT,
@@ -45,7 +50,7 @@ try {
       QUEUE.pdf,
       pdfProcessor({
         invoices: createMongoInvoiceStore(),
-        files: createFileStore(s3Config(env), env.FILES_DIR),
+        files,
         maker,
       }),
       // One browser; a few pages at a time is enough for a small shop's bills.
@@ -57,6 +62,7 @@ try {
         captures: createMongoCaptureStore(),
         masters: createMongoMasterStore(),
         runs: createMongoAgentRunStore(),
+        files,
         ai,
       }),
       { ...base, concurrency: 5 },
@@ -78,7 +84,8 @@ try {
     {
       queues: workers.map((w) => w.name),
       version: env.APP_VERSION,
-      aiProviders: providers.map((p) => `${p.name}:${p.model}`),
+      aiProviders: providers.map((p) => `${p.name}:${p.model}${p.visionModel ? ` (photos: ${p.visionModel})` : ''}`),
+      speechProviders: speechProviders.map((p) => `${p.name}:${p.model}`),
       aiCapture: env.AI_CAPTURE_ENABLED,
     },
     'worker ready',

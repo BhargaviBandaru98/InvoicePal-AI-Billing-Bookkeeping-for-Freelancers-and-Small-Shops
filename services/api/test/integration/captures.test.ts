@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProviderLimited, type ModelAdapter } from '../../src/ai/model.js';
 import { createRedisAiUsage, createRedisProviderQuota } from '../../src/ai/quota.js';
 import { createAiRouter } from '../../src/ai/router.js';
+import { createSpeechRouter } from '../../src/ai/speech.js';
 import { createMongoAgentRunStore } from '../../src/data/agent-runs.js';
 import { createMongoCaptureStore } from '../../src/data/captures.js';
 import { createMongoMasterStore } from '../../src/data/masters.js';
@@ -16,6 +17,7 @@ import { connectMongo, disconnectMongo } from '../../src/data/mongo.js';
 import { createCaptureQueue, QUEUE, queueBase, type CaptureJobData } from '../../src/queue/queues.js';
 import { createRedis } from '../../src/queue/redis.js';
 import { captureProcessor, type AiSettings } from '../../src/worker/processors/capture.js';
+import { memoryFiles } from '../fakes.js';
 
 let mongo: StartedMongoDBContainer;
 let redisC: StartedRedisContainer;
@@ -160,8 +162,10 @@ describe('AI quotas in Redis', () => {
   });
 });
 
+const noQuota = { waitMs: async () => 0, take: async () => {}, coolDown: async () => {}, failed: async () => {}, succeeded: async () => {} };
 const noProviders = (): AiSettings => ({
-  router: createAiRouter({ providers: [], quota: { waitMs: async () => 0, take: async () => {}, coolDown: async () => {}, failed: async () => {}, succeeded: async () => {} } }),
+  router: createAiRouter({ providers: [], quota: noQuota }),
+  speech: createSpeechRouter({ providers: [], quota: noQuota }),
   usage: { claim: async () => true, used: async () => 0 },
   enabled: true,
   dailyLimit: 20,
@@ -173,7 +177,7 @@ describe('the capture job on a real worker', () => {
     const queue = createCaptureQueue(base);
     const reader = new Queue<CaptureJobData>(QUEUE.capture, base);
     const events = new QueueEvents(QUEUE.capture, base);
-    const deps = { captures, masters, runs, ai: noProviders() };
+    const deps = { captures, masters, runs, files: memoryFiles(), ai: noProviders() };
     const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor(deps), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
@@ -192,7 +196,7 @@ describe('the capture job on a real worker', () => {
         .find({ businessId: new Types.ObjectId(shopA), captureId: new Types.ObjectId(capture.id) })
         .lean();
       expect(saved).toHaveLength(1);
-      expect(saved[0]).toMatchObject({ agent: 'extractor', version: '2', step: 'extract', jobId: capture.id, error: null });
+      expect(saved[0]).toMatchObject({ agent: 'extractor', version: '3', step: 'extract', jobId: capture.id, error: null });
     } finally {
       await worker.close();
       await events.close();
@@ -224,14 +228,15 @@ describe('the capture job on a real worker', () => {
         return { text: JSON.stringify(extraction), tokens: 120 };
       },
     };
-    const provider = { name: 'groq' as const, model: 'test-model', perMinute: 30, perDay: 100, trainsOnData: false, adapter };
+    const provider = { name: 'groq' as const, model: 'test-model', perMinute: 30, perDay: 100, trainsOnData: false, visionModel: null, adapter };
     const ai: AiSettings = {
       router: createAiRouter({ providers: [provider], quota: createRedisProviderQuota(redis) }),
+      speech: createSpeechRouter({ providers: [], quota: createRedisProviderQuota(redis) }),
       usage: createRedisAiUsage(redis),
       enabled: true,
       dailyLimit: 20,
     };
-    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, runs, ai }), base);
+    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, runs, files: memoryFiles(), ai }), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
       // Our parser cannot tell whether 100 is the rate or the line amount, so it is not sure.

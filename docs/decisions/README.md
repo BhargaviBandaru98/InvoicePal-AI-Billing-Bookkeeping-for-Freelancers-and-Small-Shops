@@ -24,3 +24,4 @@ changes only by editing both, with the new reason and the date.
 | [D17](D17-bill-parser-matching.md) | Our own bill parser and name matching | Decided 2026-12-11 |
 | [D18](D18-capture-runtime.md) | Capture runtime: captures, jobs and the agent runner | Decided 2026-12-12 |
 | [D19](D19-ai-router.md) | AI router: free providers, masking, quotas, daily limit and switch | Decided 2026-12-12 |
+| [D20](D20-uploads-speech-photos.md) | Voice notes and photos: signed uploads, speech-to-text and photo reading | Decided 2026-12-12 |

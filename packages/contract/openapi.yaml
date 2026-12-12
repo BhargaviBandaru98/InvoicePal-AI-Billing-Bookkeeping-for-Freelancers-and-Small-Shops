@@ -971,15 +971,51 @@ paths:
           $ref: '#/components/responses/SetupRequired'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /uploads:
+    post:
+      tags: [captures]
+      operationId: createUpload
+      summary: A short-lived link to upload a voice note or photo straight to file storage (FR-1.1, D20)
+      description: >-
+        The app PUTs the file to uploadUrl with the headers given, then creates a capture with the fileKey. The link
+        works for 15 minutes; the file must be of the type and no larger than the size given here.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadCreate'
+      responses:
+        '201':
+          description: Where to upload the file.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /captures:
     post:
       tags: [captures]
       operationId: createCapture
-      summary: Save a typed bill for the agents to read (FR-1.1, FR-1.2)
+      summary: Save a typed bill, voice note or photo for the agents to read (FR-1.1, FR-1.2)
       description: >-
-        Saved with status queued and returned at once; a worker job reads it (D18). Typed text only for now;
-        voice and photos join with uploads. A repeat with the same Idempotency-Key returns the capture made the
-        first time.
+        Saved with status queued and returned at once; a worker job reads it (D18). A voice note or photo is
+        uploaded first (POST /uploads) and named by its fileKey (D20). A repeat with the same Idempotency-Key returns
+        the capture made the first time.
       security:
         - firebaseIdToken: []
       parameters:
@@ -2258,18 +2294,21 @@ components:
     CaptureError:
       type: string
       description: >-
-        extraction_failed: the bill could not be read; processing_failed: the server could not finish it. The
-        owner then makes the bill by hand.
-      enum: [extraction_failed, processing_failed]
+        extraction_failed: the bill could not be read; transcription_failed: the voice note could not be turned
+        into text; ai_unavailable: a voice note needs AI, which is switched off, not set up or used up for today;
+        processing_failed: the server could not finish it. The owner then makes the bill by hand.
+      enum: [extraction_failed, transcription_failed, ai_unavailable, processing_failed]
+    CaptureKind:
+      type: string
+      enum: [text, audio, image]
     CaptureCreate:
       type: object
-      required: [kind, intent, text]
+      required: [kind, intent]
       additionalProperties: false
+      description: kind text needs text; kind audio or image needs the fileKey of an upload of that kind.
       properties:
         kind:
-          type: string
-          description: Typed text only for now; audio and image join with uploads.
-          enum: [text]
+          $ref: '#/components/schemas/CaptureKind'
         intent:
           $ref: '#/components/schemas/CaptureIntent'
         text:
@@ -2277,6 +2316,47 @@ components:
           minLength: 1
           maxLength: 1000
           description: The bill as typed, in English, Hindi or Telugu, e.g. "Ravi ko 2 kilo chawal 120".
+        fileKey:
+          type: string
+          maxLength: 200
+          description: From POST /uploads, after the file was uploaded.
+    UploadKind:
+      type: string
+      enum: [audio, image]
+    UploadCreate:
+      type: object
+      required: [kind, contentType, size]
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/UploadKind'
+        contentType:
+          type: string
+          description: >-
+            audio/webm, audio/ogg, audio/mp4, audio/mpeg or audio/wav for a voice note (up to 2 minutes);
+            image/jpeg or image/png for a photo.
+        size:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+          description: Bytes; at most 10 MB (FR-1.1).
+    Upload:
+      type: object
+      required: [fileKey, uploadUrl, headers, expiresAt]
+      properties:
+        fileKey:
+          type: string
+        uploadUrl:
+          type: string
+          description: PUT the file's bytes here.
+        headers:
+          type: object
+          description: Headers the PUT must send, exactly as given.
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
     ExtractionParty:
       type: object
       required: [name, confidence]
@@ -2339,13 +2419,12 @@ components:
           type: ['string', 'null']
     Capture:
       type: object
-      required: [id, kind, intent, status, step, text, extraction, sure, aiBusyUntil, error, createdAt, updatedAt]
+      required: [id, kind, intent, status, step, text, fileKey, transcript, extraction, sure, aiBusyUntil, error, createdAt, updatedAt]
       properties:
         id:
           type: string
         kind:
-          type: string
-          enum: [text]
+          $ref: '#/components/schemas/CaptureKind'
         intent:
           $ref: '#/components/schemas/CaptureIntent'
         status:
@@ -2358,8 +2437,16 @@ components:
         text:
           type: ['string', 'null']
           description: The typed bill.
+        fileKey:
+          type: ['string', 'null']
+          description: The voice note or photo, kept with the capture for audit (FR-1.6).
+        transcript:
+          type: ['string', 'null']
+          description: What the voice note said; null until the transcribing step is done.
         extraction:
-          description: What was read; null until the extracting step is done.
+          description: >-
+            What was read; null until the extracting step is done, and null on a ready photo that no provider could
+            read, which the owner then enters by hand.
           oneOf:
             - $ref: '#/components/schemas/Extraction'
             - type: 'null'

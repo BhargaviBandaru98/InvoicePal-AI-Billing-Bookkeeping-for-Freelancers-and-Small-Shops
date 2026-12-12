@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 import { mask, type MaskOptions } from './mask.js';
-import { ProviderLimited } from './model.js';
+import { ProviderLimited, type CallImage } from './model.js';
 import type { Provider, ProviderName } from './providers.js';
 import { DEFAULT_COOL_DOWN_MS, type ProviderQuota } from './quota.js';
 
@@ -14,6 +14,8 @@ export type RouteCall = {
   input: string;
   jsonSchema: Record<string, unknown>;
   mask: Omit<MaskOptions, 'names'>;
+  /** A photo of the bill (D20): only providers that do not use our data and have a vision model get it. */
+  image?: CallImage;
   /** The step's own deadline; when it fires the whole route stops. */
   signal: AbortSignal;
 };
@@ -21,15 +23,20 @@ export type RouteCall = {
 /** A provider call that did not give a good reply, for the agentRuns record. */
 export type FailedCall = { provider: ProviderName; model: string; durationMs: number; error: string };
 
+/** Every provider that is not off is out of quota or cooling down; the earliest time one is free again. */
+export type Busy = { kind: 'busy'; until: number };
+export type Failed = { kind: 'failed'; error: string };
+
 export type RouteResult<T> =
   | { kind: 'ok'; output: T; provider: ProviderName; model: string; tokens: number | null }
-  /** Every provider that is not off is out of quota or cooling down; the earliest time one is free again. */
-  | { kind: 'busy'; until: number }
-  | { kind: 'failed'; error: string };
+  | Busy
+  | Failed;
 
 export interface AiRouter {
   /** False when no provider has a key. */
   readonly available: boolean;
+  /** Whether any provider may read a photo: one that does not use our data, with a vision model (D20). */
+  readonly readsPhotos: boolean;
   route<T>(schema: z.ZodType<T>, call: RouteCall, onFailedCall: (call: FailedCall) => Promise<void>): Promise<RouteResult<T>>;
 }
 
@@ -62,62 +69,107 @@ function restoreAll(value: unknown, restore: (s: string) => string): unknown {
   return value;
 }
 
+/** One way to call one provider, with the counters it is limited by. */
+export type Attempt = { provider: ProviderName; model: string; quota: { name: string; perMinute: number; perDay: number } };
+
+export type FallbackOptions = { quota: ProviderQuota; clock: () => number; callTimeoutMs: number };
+
+/**
+ * The fallback every AI task shares (text, photos, speech): the first attempt that is not off, out of quota or
+ * cooling down is called with its own time-out; a failure is recorded and the next one tried.
+ */
+export async function tryInOrder<A extends Attempt, T>(
+  attempts: readonly A[],
+  options: FallbackOptions,
+  signal: AbortSignal,
+  call: (attempt: A, signal: AbortSignal) => Promise<T>,
+  onFailedCall: (call: FailedCall) => Promise<void>,
+): Promise<{ kind: 'ok'; value: T; attempt: A } | Busy | Failed> {
+  const { quota, clock } = options;
+  let until = Infinity;
+  let lastError = 'no provider';
+  for (const attempt of attempts) {
+    const now = clock();
+    const wait = await quota.waitMs(attempt.quota, now);
+    if (wait === 'off') continue;
+    if (wait > 0) {
+      until = Math.min(until, now + wait);
+      continue;
+    }
+    // The step's time is up: no further provider is counted or called.
+    signal.throwIfAborted();
+    await quota.take(attempt.quota.name, now);
+    const timeout = AbortSignal.timeout(options.callTimeoutMs);
+    const started = clock();
+    try {
+      const value = await call(attempt, AbortSignal.any([signal, timeout]));
+      await quota.succeeded(attempt.quota.name);
+      return { kind: 'ok', value, attempt };
+    } catch (err) {
+      // The step's time is up: stop here, the runner records it.
+      if (signal.aborted) throw err;
+      lastError = `${attempt.provider}: ${failureReason(err, timeout.aborted)}`;
+      if (err instanceof ProviderLimited) {
+        const ms = err.retryAfterMs ?? DEFAULT_COOL_DOWN_MS;
+        await quota.coolDown(attempt.quota.name, ms);
+        until = Math.min(until, clock() + ms);
+      } else {
+        await quota.failed(attempt.quota.name);
+      }
+      await onFailedCall({ provider: attempt.provider, model: attempt.model, durationMs: clock() - started, error: lastError });
+    }
+  }
+  return until < Infinity ? { kind: 'busy', until } : { kind: 'failed', error: lastError };
+}
+
 export function createAiRouter(options: {
   providers: readonly Provider[];
   quota: ProviderQuota;
   clock?: () => number;
   callTimeoutMs?: number;
 }): AiRouter {
-  const { providers, quota } = options;
-  const clock = options.clock ?? Date.now;
-  const callTimeoutMs = options.callTimeoutMs ?? CALL_TIMEOUT_MS;
+  const { providers } = options;
+  const fallback: FallbackOptions = {
+    quota: options.quota,
+    clock: options.clock ?? Date.now,
+    callTimeoutMs: options.callTimeoutMs ?? CALL_TIMEOUT_MS,
+  };
+  // An image cannot be masked, so photos go only to providers that do not use our data (requirements section 7).
+  const photoReaders = providers.filter((p) => !p.trainsOnData && p.visionModel !== null);
 
   return {
     available: providers.length > 0,
+    readsPhotos: photoReaders.length > 0,
 
     async route(schema, call, onFailedCall) {
-      let until = Infinity;
-      let lastError = 'no provider';
-      for (const provider of providers) {
-        const now = clock();
-        const wait = await quota.waitMs(provider, now);
-        if (wait === 'off') continue;
-        if (wait > 0) {
-          until = Math.min(until, now + wait);
-          continue;
-        }
-        // The step's time is up: no further provider is counted or called.
-        call.signal.throwIfAborted();
-        await quota.take(provider.name, now);
-        const masked = mask(call.input, { ...call.mask, names: provider.trainsOnData });
-        const timeout = AbortSignal.timeout(callTimeoutMs);
-        const started = clock();
-        try {
-          const reply = await provider.adapter.call({
-            model: provider.model,
+      const attempts = (call.image ? photoReaders : providers).map((p) => ({
+        provider: p.name,
+        model: call.image ? (p.visionModel ?? p.model) : p.model,
+        quota: p,
+        adapter: p.adapter,
+        trainsOnData: p.trainsOnData,
+      }));
+      const result = await tryInOrder(
+        attempts,
+        fallback,
+        call.signal,
+        async (attempt, signal) => {
+          const masked = mask(call.input, { ...call.mask, names: attempt.trainsOnData });
+          const reply = await attempt.adapter.call({
+            model: attempt.model,
             instructions: call.instructions,
             input: masked.text,
             jsonSchema: call.jsonSchema,
-            signal: AbortSignal.any([call.signal, timeout]),
+            ...(call.image ? { image: call.image } : {}),
+            signal,
           });
-          const output = schema.parse(restoreAll(JSON.parse(reply.text), masked.restore));
-          await quota.succeeded(provider.name);
-          return { kind: 'ok', output, provider: provider.name, model: provider.model, tokens: reply.tokens };
-        } catch (err) {
-          // The step's time is up: stop here, the runner records it.
-          if (call.signal.aborted) throw err;
-          lastError = `${provider.name}: ${failureReason(err, timeout.aborted)}`;
-          if (err instanceof ProviderLimited) {
-            const ms = err.retryAfterMs ?? DEFAULT_COOL_DOWN_MS;
-            await quota.coolDown(provider.name, ms);
-            until = Math.min(until, clock() + ms);
-          } else {
-            await quota.failed(provider.name);
-          }
-          await onFailedCall({ provider: provider.name, model: provider.model, durationMs: clock() - started, error: lastError });
-        }
-      }
-      return until < Infinity ? { kind: 'busy', until } : { kind: 'failed', error: lastError };
+          return { output: schema.parse(restoreAll(JSON.parse(reply.text), masked.restore)), tokens: reply.tokens };
+        },
+        onFailedCall,
+      );
+      if (result.kind !== 'ok') return result;
+      const { output, tokens } = result.value;
+      return { kind: 'ok', output, provider: result.attempt.provider, model: result.attempt.model, tokens };
     },
   };
 }

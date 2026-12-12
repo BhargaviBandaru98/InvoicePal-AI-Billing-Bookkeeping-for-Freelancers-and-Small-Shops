@@ -13,6 +13,7 @@
     "dev:api": "npm run dev:api --workspace services/api",
     "dev:worker": "npm run dev:worker --workspace services/api",
     "ai:check": "npm run ai:check --workspace services/api",
+    "storage:cors": "npm run storage:cors --workspace services/api --",
     "lint": "npm run lint --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",

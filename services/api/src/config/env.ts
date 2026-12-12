@@ -69,6 +69,11 @@ const EnvSchema = z
     OPENROUTER_MODEL: optional,
     GEMINI_API_KEY: optional,
     GEMINI_MODEL: optional,
+    /** Speech-to-text model on Groq (D4); default whisper-large-v3-turbo. */
+    GROQ_SPEECH_MODEL: optional,
+    /** Models that read photos (D20), on providers that do not use our data; none by default. */
+    GROQ_VISION_MODEL: optional,
+    OPENROUTER_VISION_MODEL: optional,
     /** The AI capture switch (D19): false sends no capture to a model; our own parser and manual billing still work. */
     AI_CAPTURE_ENABLED: z
       .enum(['true', 'false'])

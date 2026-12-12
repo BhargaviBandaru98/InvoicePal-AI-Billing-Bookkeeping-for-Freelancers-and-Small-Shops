@@ -45,7 +45,8 @@ try {
     invoices: createMongoInvoiceStore(),
     ledger: createMongoLedgerStore(),
     pdfQueue,
-    files: createFileStore(s3Config(env), env.FILES_DIR),
+    // Without S3 (development), upload links point at the API's own /dev-uploads route.
+    files: createFileStore(s3Config(env), env.FILES_DIR, { baseUrl: publicBaseUrl(env) }),
     captures: createMongoCaptureStore(),
     captureQueue,
     ai: {

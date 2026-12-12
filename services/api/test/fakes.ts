@@ -2,6 +2,7 @@
 import type { Identity, TokenVerifier } from '../src/auth/verifier.js';
 import { ERRORS_BEFORE_OFF, type AiUsage, type ProviderQuota } from '../src/ai/quota.js';
 import { createAiRouter } from '../src/ai/router.js';
+import { createSpeechRouter } from '../src/ai/speech.js';
 import type { AiSettings } from '../src/worker/processors/capture.js';
 import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
 import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
@@ -387,7 +388,11 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
       if (first) return { capture: strip(first), created: false };
       const at = clock();
       const row = {
-        ...input,
+        kind: input.kind,
+        intent: input.intent,
+        text: input.kind === 'text' ? input.text : null,
+        fileKey: input.kind === 'text' ? null : input.fileKey,
+        transcript: null,
         id: (0xc0000 + next++).toString(16).padStart(24, '0'),
         businessId,
         key,
@@ -411,6 +416,7 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
     startStep: (businessId, id, step) => change(businessId, id, { status: 'processing', step }),
     saveExtraction: (businessId, id, extraction, sure, by) =>
       change(businessId, id, { extraction: structuredClone(extraction), sure, extractedBy: by, aiBusyUntil: null }),
+    saveTranscript: (businessId, id, transcript) => change(businessId, id, { transcript, aiBusyUntil: null }),
     waitForAi: (businessId, id, until) => change(businessId, id, { aiBusyUntil: until }),
     finish: (businessId, id) => change(businessId, id, { status: 'ready', step: null, aiBusyUntil: null }),
     fail: (businessId, id, error) => change(businessId, id, { status: 'failed', step: null, aiBusyUntil: null, error }),
@@ -471,6 +477,7 @@ export function memoryAiUsage(): AiUsage {
 /** No AI provider has a key: captures are read by our parser only. */
 export const noAi = (): AiSettings => ({
   router: createAiRouter({ providers: [], quota: memoryProviderQuota() }),
+  speech: createSpeechRouter({ providers: [], quota: memoryProviderQuota() }),
   usage: memoryAiUsage(),
   enabled: true,
   dailyLimit: 20,
@@ -487,16 +494,26 @@ export function memoryRuns(): AgentRunStore & { runs: (AgentRunInput & { busines
   };
 }
 
-/** Files in memory. */
-export function memoryFiles(): FileStore & { files: Map<string, Uint8Array> } {
+/** Files in memory; signed links are recorded, not followed. */
+export function memoryFiles(): FileStore & { files: Map<string, Uint8Array>; types: Map<string, string> } {
   const files = new Map<string, Uint8Array>();
+  const types = new Map<string, string>();
   return {
     files,
-    async put(key, body) {
+    types,
+    async put(key, body, contentType) {
       files.set(key, body);
+      types.set(key, contentType);
     },
     async get(key) {
       return files.get(key) ?? null;
+    },
+    async head(key) {
+      const body = files.get(key);
+      return body ? { size: body.length, contentType: types.get(key) ?? null } : null;
+    },
+    async signPut(key, contentType, expiresInSeconds) {
+      return `https://files.test/${key}?type=${encodeURIComponent(contentType)}&expires=${expiresInSeconds}`;
     },
   };
 }
