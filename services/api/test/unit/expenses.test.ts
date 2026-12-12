@@ -21,6 +21,7 @@ const fields = {
   ownCategory: null,
   mode: 'upi',
   note: null,
+  captureId: null,
 };
 const add = (over: object = {}, k = key()) =>
   request(app).post('/v1/expenses').set(as('a')).set('Idempotency-Key', k).send({ ...fields, ...over });

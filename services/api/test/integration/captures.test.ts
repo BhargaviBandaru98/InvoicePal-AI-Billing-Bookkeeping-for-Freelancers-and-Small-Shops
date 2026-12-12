@@ -12,6 +12,7 @@ import { createAiRouter } from '../../src/ai/router.js';
 import { createSpeechRouter } from '../../src/ai/speech.js';
 import { createMongoAgentRunStore } from '../../src/data/agent-runs.js';
 import { createMongoCaptureStore } from '../../src/data/captures.js';
+import { createMongoExpenseStore } from '../../src/data/expenses.js';
 import { createMongoInvoiceStore } from '../../src/data/invoices.js';
 import { createMongoMasterStore } from '../../src/data/masters.js';
 import { connectMongo, disconnectMongo } from '../../src/data/mongo.js';
@@ -42,6 +43,7 @@ const shopA = new Types.ObjectId().toString();
 const shopB = new Types.ObjectId().toString();
 const captures = createMongoCaptureStore();
 const masters = createMongoMasterStore();
+const expenses = createMongoExpenseStore();
 const runs = createMongoAgentRunStore();
 const invoices = createMongoInvoiceStore();
 // The Ledger agent reads the business by its ID (D21); the account store has its own integration test.
@@ -64,6 +66,16 @@ const key = () => `capture-key-${String(++keys).padStart(8, '0')}`;
 const text = (t: string) => ({ kind: 'text' as const, intent: 'sale' as const, text: t });
 
 describe('MongoDB capture store', () => {
+  it('keeps what was read from the photo of an expense (D30)', async () => {
+    const fileKey = `captures/${shopA}/image/${'0'.repeat(36)}.jpg`;
+    const { capture } = await captures.create(shopA, key(), { kind: 'image', intent: 'expense', fileKey });
+    expect(capture.expense).toBeNull();
+    const expense = { date: null, vendor: 'Sri Traders', amountPaise: 105_000, gstPaise: 5_000, category: 'stock_purchase' as const };
+    expect(await captures.saveExpense(shopB, capture.id, expense, true)).toBe(false);
+    expect(await captures.saveExpense(shopA, capture.id, expense, false)).toBe(true);
+    expect(await captures.get(shopA, capture.id)).toMatchObject({ expense, sure: false, extractedBy: 'ai', extraction: null });
+  });
+
   it('makes one capture for a repeated key, even at the same moment', async () => {
     const k = key();
     const results = await Promise.all([1, 2, 3].map(() => captures.create(shopA, k, text('2 kg chawal'))));
@@ -196,7 +208,7 @@ describe('the capture job on a real worker', () => {
     const queue = createCaptureQueue(base);
     const reader = new Queue<CaptureJobData>(QUEUE.capture, base);
     const events = new QueueEvents(QUEUE.capture, base);
-    const deps = { captures, masters, runs, files: memoryFiles(), accounts, invoices, ai: noProviders() };
+    const deps = { captures, masters, expenses, runs, files: memoryFiles(), accounts, invoices, ai: noProviders() };
     const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor(deps), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
@@ -220,7 +232,7 @@ describe('the capture job on a real worker', () => {
         ['ledger', 'match', null],
         ['ledger', 'draft', null],
       ]);
-      expect(saved[0]).toMatchObject({ version: '5', jobId: capture.id });
+      expect(saved[0]).toMatchObject({ version: '6', jobId: capture.id });
       // One draft, linked both ways, however often the job was asked for.
       const ready = await captures.get(shopA, capture.id);
       const draft = await invoices.get(shopA, ready!.invoiceId!);
@@ -265,7 +277,7 @@ describe('the capture job on a real worker', () => {
       enabled: true,
       dailyLimit: 20,
     };
-    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, runs, files: memoryFiles(), accounts, invoices, ai }), base);
+    const worker = new Worker<CaptureJobData>(QUEUE.capture, captureProcessor({ captures, masters, expenses, runs, files: memoryFiles(), accounts, invoices, ai }), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
       // Our parser cannot tell whether 100 is the rate or the line amount, so it is not sure.

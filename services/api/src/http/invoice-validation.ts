@@ -8,7 +8,7 @@ import { MAX_LINES } from '../domain/invoice.js';
 // Mirrors InvoiceDraft, InvoiceLineInput, InvoiceCancel and the list parameters in
 // packages/contract/openapi.yaml.
 
-const recordId = z.string().regex(/^[0-9a-f]{24}$/, 'Not a record ID');
+export const recordId = z.string().regex(/^[0-9a-f]{24}$/, 'Not a record ID');
 export const optionalText = (max: number) =>
   z
     .string()

@@ -1409,6 +1409,32 @@ paths:
           $ref: '#/components/responses/NotFound'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /captures/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [captures]
+      operationId: getCapturePhoto
+      summary: The bill photo of a capture (FR-6.1, D30)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The photo as it was uploaded.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /ai/usage:
     get:
       tags: [captures]
@@ -2867,7 +2893,7 @@ components:
       description: The categories of FR-6.2; the app names them in the owner's language.
     ExpenseFields:
       type: object
-      required: [date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note]
+      required: [date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note, captureId]
       additionalProperties: false
       properties:
         date:
@@ -2894,9 +2920,14 @@ components:
         note:
           type: ['string', 'null']
           maxLength: 200
+        captureId:
+          type: ['string', 'null']
+          description: >-
+            The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
+            an expense with no photo.
     Expense:
       type: object
-      required: [id, date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note]
+      required: [id, date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note, captureId]
       properties:
         id:
           type: string
@@ -2924,6 +2955,11 @@ components:
         note:
           type: ['string', 'null']
           maxLength: 200
+        captureId:
+          type: ['string', 'null']
+          description: >-
+            The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
+            an expense with no photo.
     ExpenseCategoryTotal:
       type: object
       required: [category, ownCategory, amountPaise, count]
@@ -3149,10 +3185,40 @@ components:
           description: A total the owner said or wrote, in rupees; null if none.
         notes:
           type: ['string', 'null']
+    CaptureExpense:
+      type: object
+      required: [date, vendor, amountPaise, gstPaise, category]
+      description: >-
+        What was read from the photo of a purchase bill (D30), for the owner to check and save as an expense. Null where
+        it could not be read.
+      properties:
+        date:
+          description: The date on the bill; null also when it is after today in India.
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
+        vendor:
+          type: ['string', 'null']
+          maxLength: 100
+          description: Who gave the bill, in the spelling of the shop's earlier expenses when it is one of them.
+        amountPaise:
+          description: The final total of the bill, GST included.
+          oneOf:
+            - $ref: '#/components/schemas/Amount'
+            - type: 'null'
+        gstPaise:
+          type: integer
+          minimum: 0
+          description: CGST and SGST, or IGST, of the whole bill; 0 when none was read.
+        category:
+          description: The AI's suggestion (FR-6.3). The category last used for the vendor comes first.
+          oneOf:
+            - $ref: '#/components/schemas/ExpenseCategory'
+            - type: 'null'
     Capture:
       type: object
-      required: [id, kind, intent, status, step, text, fileKey, transcript, extraction, sure, aiBusyUntil, invoiceId, flags, error,
-        createdAt, updatedAt]
+      required: [id, kind, intent, status, step, text, fileKey, transcript, extraction, expense, sure, aiBusyUntil, invoiceId,
+        flags, error, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -3183,11 +3249,19 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Extraction'
             - type: 'null'
+        expense:
+          description: >-
+            What was read from the photo of an expense (D30), which has no extraction. Null until then, for every other
+            capture, and on a ready photo that could not be read.
+          oneOf:
+            - $ref: '#/components/schemas/CaptureExpense'
+            - type: 'null'
         sure:
           type: ['boolean', 'null']
           description: >-
             Whether every part was read and matched with confidence; when false the owner finishes the draft
-            by hand (D17, D18). Null until the extracting step is done.
+            by hand (D17, D18). For the photo of an expense: the date, vendor and amount were all read with confidence
+            (D30). Null until the extracting step is done.
         aiBusyUntil:
           type: ['string', 'null']
           format: date-time
@@ -3198,7 +3272,7 @@ components:
           type: ['string', 'null']
           description: >-
             The draft invoice the Ledger agent made from a sale's reading (D21): matched customer and items, HSN,
-            GST rate and split. Null until then, for an expense (Phase 5) and when there is no reading to draft.
+            GST rate and split. Null until then, for an expense and when there is no reading to draft.
         flags:
           type: array
           description: What the owner must check on the draft before issuing it (FR-1.4); empty when nothing.

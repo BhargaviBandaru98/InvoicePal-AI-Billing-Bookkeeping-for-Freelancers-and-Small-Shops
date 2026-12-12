@@ -10,8 +10,10 @@ import type { SpeechRouter } from '../../ai/speech.js';
 import type { AccountStore } from '../../data/accounts.js';
 import type { AgentRunStore } from '../../data/agent-runs.js';
 import type { CaptureStore } from '../../data/captures.js';
+import type { ExpenseStore } from '../../data/expenses.js';
 import type { MasterStore } from '../../data/masters.js';
 import type { InvoiceStore } from '../../data/invoices.js';
+import { indiaDate } from '../../domain/invoice.js';
 import type { FileStore } from '../../files/store.js';
 import { CAPTURE_JOB_ATTEMPTS, type CaptureJobData } from '../../queue/queues.js';
 
@@ -26,6 +28,8 @@ export type CaptureDeps = {
   /** For the Ledger agent's draft invoice (D21). */
   accounts: Pick<AccountStore, 'getBusiness'>;
   invoices: Pick<InvoiceStore, 'createDraft'>;
+  /** Who the shop has paid before, to name a vendor as it already does (D30). */
+  expenses: Pick<ExpenseStore, 'vendors'>;
   ai: AiSettings;
   clock?: () => number;
 };
@@ -74,7 +78,7 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
 
   /**
    * The Ledger agent (D21) on a sale's final reading: match by code, by a model only for names code could not match,
-   * then the draft invoice. Expenses wait for the expense log (Phase 5). A step that fails leaves the capture ready
+   * then the draft invoice. An expense gets no draft (D30). A step that fails leaves the capture ready
    * with its reading, for the owner to bill by hand. False when the capture was finished elsewhere meanwhile.
    */
   const draftSale = async (extraction: Extraction | null): Promise<boolean> => {
@@ -100,6 +104,27 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     if (drafted.ok) await deps.captures.saveDraft(businessId, captureId, drafted.output.invoiceId, drafted.output.flags);
     return true;
   };
+
+  // The photo of a purchase bill (D30): its date, vendor, total and GST, for the owner to check and save. Not read:
+  // the owner enters the expense, and it keeps the photo.
+  if (capture.kind === 'image' && capture.intent === 'expense') {
+    let sure = capture.sure === true;
+    if (capture.expense === null && (await mayUseAi(deps.ai, deps.ai.router.readsPhotos, businessId, captureId, clock()))) {
+      const step = extractor.steps.readExpense;
+      if (!(await startStep(step))) return { skipped: 'done' };
+      const vendors = (await deps.expenses.vendors(businessId)).map((v) => v.name);
+      const input = { fileKey: capture.fileKey, vendors, today: indiaDate(new Date(clock())) };
+      const outcome = await runStep(extractor, step, input, target, deps.runs, clock);
+      if (outcome.ok) {
+        const read = outcome.output;
+        if (read.kind === 'busy') return wait(read.until);
+        await deps.captures.saveExpense(businessId, captureId, read.expense, read.sure);
+        sure = read.sure;
+      }
+    }
+    await deps.captures.finish(businessId, captureId);
+    return { status: 'ready', sure };
+  }
 
   // A photo (D20): a model that reads images, on a provider that does not use our data; otherwise the owner enters
   // the bill from the photo.

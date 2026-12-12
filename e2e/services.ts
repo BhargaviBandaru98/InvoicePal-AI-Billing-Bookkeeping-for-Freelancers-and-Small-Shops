@@ -18,9 +18,13 @@ function backendEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...fromFile, ...process.env };
 
   const uri = env.E2E_MONGODB_URI ?? withDatabase(env.MONGODB_URI, 'invoicepal_e2e');
-  for (const key of ['S3_ENDPOINT', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_BUCKET']) delete env[key];
+  // Files stay in a local folder, and no model reads photos, so a run never depends on a free quota.
+  const unset = ['S3_ENDPOINT', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_BUCKET', 'GROQ_VISION_MODEL', 'OPENROUTER_VISION_MODEL'];
+  for (const key of unset) delete env[key];
   return {
     ...env,
+    // The app offers photos only when AI is on, and CI has no key. No model is called with this one.
+    GROQ_API_KEY: env.GROQ_API_KEY || 'no-key',
     NODE_ENV: 'development',
     LOG_LEVEL: env.E2E_LOG_LEVEL ?? 'warn',
     PORT: String(PORTS.api),

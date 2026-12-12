@@ -139,6 +139,19 @@ export function captureRoutes(deps: CaptureRouteDeps): Router {
     res.json(toJson(capture));
   });
 
+  // Through the API, not a link to storage: only the business's own sign-in opens a bill's photo (D30).
+  router.get('/captures/:id/photo', async (req: Request, res: Res) => {
+    const id = recordId(req, res);
+    if (!id) return;
+    const capture = await deps.captures.get(businessId(res), id);
+    const named = capture?.kind === 'image' && capture.fileKey !== null ? readCaptureFileKey(capture.fileKey) : null;
+    const data = named && capture?.fileKey ? await deps.files.get(capture.fileKey) : null;
+    if (!named || !data) return sendError(res, 404, 'not_found', 'No such photo', req.id);
+    res.setHeader('cache-control', 'private, no-store');
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.type(named.contentType).send(Buffer.from(data));
+  });
+
   router.get('/ai/usage', async (_req: Request, res: Res) => {
     const { enabled, dailyLimit } = deps.ai;
     const used = await deps.ai.usage.used(businessId(res), (deps.ai.clock ?? Date.now)());

@@ -45,10 +45,29 @@ const _fixed = [
 ];
 const CategoryChoice _other = (ExpenseCategory.other, null);
 
-/// Adds an expense, or changes or deletes [expense] (FR-6.1 to FR-6.3). Pops the date of the expense saved or deleted.
+/// Told the date of each expense saved or deleted, so the list shows its month (D30: the form opens in two places).
+class ExpenseChanged extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void on(String date) => state = date;
+
+  /// The same date twice is two changes.
+  @override
+  bool updateShouldNotify(String? previous, String? next) => true;
+}
+
+final expenseChangedProvider = NotifierProvider<ExpenseChanged, String?>(ExpenseChanged.new);
+
+/// Where the chosen category came from: the owner's choice is never replaced (FR-6.3).
+enum _CategoryFrom { owner, vendor, ai }
+
+/// Adds an expense, or changes or deletes [expense] (FR-6.1 to FR-6.3). [capture] is the photo of a purchase bill: what
+/// was read from it fills the form for the owner to check, and the expense keeps the photo (D30).
 class ExpenseForm extends ConsumerStatefulWidget {
-  const ExpenseForm({super.key, this.expense});
+  const ExpenseForm({super.key, this.expense, this.capture});
   final Expense? expense;
+  final Capture? capture;
 
   @override
   ConsumerState<ExpenseForm> createState() => _ExpenseFormState();
@@ -59,23 +78,31 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   // One key per expense the owner enters: a retried Save never records the money twice.
   final _key = newIdempotencyKey();
   late final Expense? _expense = widget.expense;
-  late final _amount = TextEditingController(text: _expense == null ? null : rupeesInput(_expense.amountPaise));
-  late final _gst = TextEditingController(
-    text: _expense == null || _expense.gstPaise == 0 ? null : rupeesInput(_expense.gstPaise),
-  );
-  late final _vendor = TextEditingController(text: _expense?.vendor);
+  late final CaptureExpense? _read = widget.capture?.expense;
+  late final String? _captureId = _expense?.captureId ?? widget.capture?.id;
+  late final _amount = TextEditingController(text: _rupees(_expense?.amountPaise ?? _read?.amountPaise));
+  late final _gst = TextEditingController(text: _rupees(_expense?.gstPaise ?? _read?.gstPaise));
+  late final _vendor = TextEditingController(text: _expense?.vendor ?? _read?.vendor);
   final _vendorFocus = FocusNode();
   final _own = TextEditingController();
   late final _note = TextEditingController(text: _expense?.note);
-  late DateTime _date = _expense == null ? ref.read(nowProvider)().toLocal() : DateTime.parse(_expense.date);
+  late DateTime _date = switch (_expense?.date ?? _read?.date) {
+    final date? => DateTime.parse(date),
+    null => ref.read(nowProvider)().toLocal(),
+  };
   late PaymentMode _mode = _expense?.mode ?? PaymentMode.cash;
-  late CategoryChoice? _category = _expense == null ? null : (_expense.category, _expense.ownCategory);
-
-  /// The category came from the vendor's last expense, not from the owner (FR-6.3).
-  bool _remembered = false;
+  /// The AI's category, for a vendor the shop has not paid before.
+  late final CategoryChoice? _suggested = switch (_read?.category) {
+    final category? => (category, null),
+    null => null,
+  };
+  late CategoryChoice? _category = _expense == null ? _suggested : (_expense.category, _expense.ownCategory);
+  late _CategoryFrom _from = _expense == null ? _CategoryFrom.ai : _CategoryFrom.owner;
   List<ExpenseVendor> _vendors = [];
   List<String> _ownCategories = [];
   bool _saving = false;
+
+  static String? _rupees(int? paise) => paise == null || paise == 0 ? null : rupeesInput(paise);
 
   @override
   void initState() {
@@ -106,14 +133,14 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
     }
   }
 
-  /// Offers the vendor's last category, unless the owner has chosen one.
+  /// Offers the vendor's last category, or else the AI's, unless the owner has chosen one.
   void _vendorChanged(String text) {
-    if (_category != null && !_remembered) return;
+    if (_category != null && _from == _CategoryFrom.owner) return;
     final name = text.trim().toLowerCase();
     final known = _vendors.where((v) => v.name.toLowerCase() == name).firstOrNull;
     setState(() {
-      _category = known == null ? null : (known.category, known.ownCategory);
-      _remembered = known != null;
+      _category = known == null ? _suggested : (known.category, known.ownCategory);
+      _from = known == null ? _CategoryFrom.ai : _CategoryFrom.vendor;
     });
   }
 
@@ -143,7 +170,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
         ..category = category
         ..ownCategory = own
         ..mode = _mode
-        ..note = note.isEmpty ? null : note,
+        ..note = note.isEmpty ? null : note
+        ..captureId = _captureId,
     );
     final api = ref.read(expenseApiProvider);
     await _finish(l.saved, () async {
@@ -185,7 +213,8 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       final date = await change();
       if (!mounted) return;
       showToast(context, done);
-      Navigator.of(context).pop(date);
+      ref.read(expenseChangedProvider.notifier).on(date);
+      Navigator.of(context).pop();
     } catch (_) {
       if (mounted) showToast(context, AppLocalizations.of(context).saveFailed);
     } finally {
@@ -224,6 +253,25 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(expense == null ? l.addExpense : l.editExpense, style: t.titleLarge),
+              if (widget.capture case final capture?) ...[
+                const SizedBox(height: Space.xs),
+                Text(switch (capture) {
+                  Capture(expense: null) => l.expenseNotRead,
+                  Capture(sure: true) => l.expenseRead,
+                  _ => l.expenseReadUnsure,
+                }, style: t.bodyMedium),
+              ],
+              if (_captureId case final id?) ...[
+                const SizedBox(height: Space.sm),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () => showDialog<void>(context: context, builder: (_) => _BillPhoto(id)),
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(l.seeBillPhoto),
+                  ),
+                ),
+              ],
               gap,
               TextFormField(
                 controller: _amount,
@@ -276,13 +324,16 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                       selected: category,
                       onSelected: (choice) => setState(() {
                         _category = choice;
-                        _remembered = false;
+                        _from = _CategoryFrom.owner;
                       }),
                     ),
-                    if (_remembered)
+                    if (category != null && _from != _CategoryFrom.owner)
                       Padding(
                         padding: const EdgeInsets.only(top: Space.xs),
-                        child: Text(l.expenseCategoryRemembered, style: t.bodySmall),
+                        child: Text(
+                          _from == _CategoryFrom.vendor ? l.expenseCategoryRemembered : l.expenseCategorySuggested,
+                          style: t.bodySmall,
+                        ),
                       )
                     else if (field.errorText case final error? when category == null)
                       Padding(
@@ -364,6 +415,53 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The photo kept with an expense, large enough to read and to zoom into.
+class _BillPhoto extends ConsumerStatefulWidget {
+  const _BillPhoto(this.captureId);
+  final String captureId;
+
+  @override
+  ConsumerState<_BillPhoto> createState() => _BillPhotoState();
+}
+
+class _BillPhotoState extends ConsumerState<_BillPhoto> {
+  late final _photo = ref.read(captureApiProvider).photo(widget.captureId);
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Dialog(
+      child: Padding(
+        padding: const EdgeInsets.all(Space.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: FutureBuilder(
+                future: _photo,
+                builder: (context, photo) => switch (photo) {
+                  AsyncSnapshot(hasError: true) => Text(l.photoNotLoaded),
+                  AsyncSnapshot(:final data?) => InteractiveViewer(
+                    maxScale: 6,
+                    child: Image.memory(
+                      data,
+                      semanticLabel: l.seeBillPhoto,
+                      errorBuilder: (_, _, _) => Text(l.photoNotLoaded),
+                    ),
+                  ),
+                  _ => const Padding(padding: EdgeInsets.all(Space.xl), child: CircularProgressIndicator()),
+                },
+              ),
+            ),
+            const SizedBox(height: Space.md),
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(MaterialLocalizations.of(context).closeButtonLabel)),
+          ],
         ),
       ),
     );

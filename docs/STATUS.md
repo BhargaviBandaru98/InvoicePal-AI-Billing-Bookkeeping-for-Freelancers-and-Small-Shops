@@ -44,15 +44,28 @@ _Last updated: 2026-12-12_
 - Changed since: the photo prompt `photo-1`, the sums in code, and photos shrunk on the phone (checked in Chrome).
   **Not measured yet:** the new version has read one of these bills; the rest wait for the model's free daily limit.
 
+### Done in Phase 5 (branch `phase-5/expense-photo`, FR-6.1 by photo, FR-6.3 with the AI, asked for by the owner, D30)
+- Contract first: `expense` on captures, `captureId` on expenses, `GET /v1/captures/:id/photo`.
+- `src/agents/extractor/expense.ts`: prompt `expense-2` and the checks in code; step `readExpense` of the Extractor (v6).
+- App: Expenses → Snap a bill; the expense form opens filled in, says what to check, and shows the photo.
+- Checks: lint, typecheck, 376 API unit tests, 131 app tests, the agent eval. In Chrome against an API started without
+  Redis: the e2e steps for setup, the expense log and an expense with a photo. **Not run here:** the integration tests
+  and the full e2e suite (CI runs both).
+- **Real bills: only two read so far** (two DMart bills), about 1,500 and 1,800 tokens each. Vendor and total were
+  right on both. On one, the cess was read as IGST; code now leaves that out (a unit test covers it, the bill was
+  not read again). The other was read through the app in Chrome and saved, but its **date was wrong** (August read as
+  June, on a small sideways photo) and the form did not warn. A wrong date that is possible cannot be caught by code.
+
 ### Next
-- Read the same bills with `photo-1` and compare with the table above.
-- The capture part of F6 (D27): an expense by photo, voice or a typed line, the AI's category for a vendor never seen
-  before, and keeping the bill's photo.
+- Read the same bills with `photo-1` and compare with the table above; read the purchase bills with `expense-2`.
+- An expense by voice or a typed line (FR-6.1).
 - Then manual stock adjustment and low-stock alerts (FR-9.1, FR-9.2), the monthly summary with its export (F7) and top
   sellers (FR-9.3).
 
 ### Known issues (Phase 5)
 - Photos: Groq's free plan allows about 58 a day for all shops together (D29).
+- Groq sometimes refuses a photo for a short time with HTTP 403 ("Access denied"), seen while testing at the limit. The
+  step's one retry follows at once and fails too, so the owner gets the blank form with the photo kept.
 - **The free Upstash Redis used for local runs is used up:** 500,000 commands a month, reached on 2026-12-12,
   most likely by idle workers asking for jobs all day (not measured). Until it resets, or a Redis runs on this machine, the API and worker do not start
   here, so PDFs, capture and the full e2e suite cannot be run locally. CI has its own Redis, and the planned server

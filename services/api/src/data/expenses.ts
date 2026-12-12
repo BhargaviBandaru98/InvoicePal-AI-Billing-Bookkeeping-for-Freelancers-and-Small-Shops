@@ -13,6 +13,8 @@ export type ExpenseFields = {
   ownCategory: string | null;
   mode: PaymentMode;
   note: string | null;
+  /** The expense capture whose bill photo this expense keeps (D30). */
+  captureId: string | null;
 };
 export type ExpenseRecord = ExpenseFields & { id: string };
 export type ExpenseVendor = CategoryChoice & { name: string };
@@ -40,7 +42,9 @@ export interface ExpenseStore {
   ownCategories(businessId: string): Promise<string[]>;
 }
 
-type ExpenseDoc = ExpenseFields & { businessId: Types.ObjectId; idempotencyKey: string };
+type ExpenseDoc = Omit<ExpenseFields, 'captureId'> & {
+  captureId: Types.ObjectId | null;
+  businessId: Types.ObjectId; idempotencyKey: string };
 
 const expenseSchema = new Schema<ExpenseDoc>(
   {
@@ -54,6 +58,7 @@ const expenseSchema = new Schema<ExpenseDoc>(
     ownCategory: { type: String, default: null },
     mode: { type: String, enum: PAYMENT_MODES, required: true },
     note: { type: String, default: null },
+    captureId: { type: Schema.Types.ObjectId, ref: 'Capture', default: null },
   },
   { timestamps: true },
 );
@@ -73,6 +78,13 @@ const toExpense = (doc: ExpenseDoc & { _id: Types.ObjectId }): ExpenseRecord => 
   ownCategory: doc.ownCategory,
   mode: doc.mode,
   note: doc.note,
+  // Expenses saved before D30 have no such field.
+  captureId: doc.captureId?.toString() ?? null,
+});
+
+const toDoc = ({ captureId, ...fields }: ExpenseFields) => ({
+  ...fields,
+  captureId: captureId === null ? null : new Types.ObjectId(captureId),
 });
 
 const DUPLICATE_KEY = 11000;
@@ -90,7 +102,7 @@ export function createMongoExpenseStore(): ExpenseStore {
     async create(businessId, idempotencyKey, fields) {
       const bid = new Types.ObjectId(businessId);
       try {
-        const doc = await Expenses.create({ ...fields, businessId: bid, idempotencyKey });
+        const doc = await Expenses.create({ ...toDoc(fields), businessId: bid, idempotencyKey });
         return { expense: toExpense(doc.toObject()), created: true };
       } catch (err) {
         if (!isDuplicateKey(err)) throw err;
@@ -108,7 +120,7 @@ export function createMongoExpenseStore(): ExpenseStore {
     async save(businessId, id, fields) {
       const doc = await Expenses.findOneAndUpdate(
         one(businessId, id),
-        { $set: fields },
+        { $set: toDoc(fields) },
         { returnDocument: 'after', lean: true, runValidators: true },
       );
       return doc ? toExpense(doc) : null;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EXPENSE_CATEGORIES } from '../domain/expenses.js';
 
 /**
  * What the Extractor returns, from our own parser or from a model (requirements, section 7). Amounts are rupees as
@@ -26,6 +27,16 @@ export const Extraction = z.object({
 });
 export type Extraction = z.infer<typeof Extraction>;
 export type ExtractionItem = Extraction['items'][number];
+
+/** What was read from the photo of a purchase bill (D30); the contract's CaptureExpense. Null: not read. */
+export const CaptureExpense = z.object({
+  date: z.string().nullable(),
+  vendor: z.string().nullable(),
+  amountPaise: z.number().int().positive().nullable(),
+  gstPaise: z.number().int().nonnegative(),
+  category: z.enum(EXPENSE_CATEGORIES).nullable(),
+});
+export type CaptureExpense = z.infer<typeof CaptureExpense>;
 
 /** Below this a field is highlighted for the owner (FR-1.4, D17). */
 export const LOW_CONFIDENCE = 0.75;

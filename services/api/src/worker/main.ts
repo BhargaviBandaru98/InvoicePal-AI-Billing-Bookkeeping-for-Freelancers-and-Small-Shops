@@ -8,6 +8,7 @@ import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoAgentRunStore } from '../data/agent-runs.js';
 import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoDeviceStore } from '../data/devices.js';
+import { createMongoExpenseStore } from '../data/expenses.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoMasterStore } from '../data/masters.js';
 import { createMongoReminderStore } from '../data/reminders.js';
@@ -92,6 +93,7 @@ try {
       captureProcessor({
         captures: createMongoCaptureStore(),
         masters: createMongoMasterStore(),
+        expenses: createMongoExpenseStore(),
         runs: createMongoAgentRunStore(),
         files,
         accounts,

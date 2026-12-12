@@ -2,7 +2,7 @@
 
 **Decision (2026-12-12):**
 - **Where it runs.** In the same capture job, after the Extractor (D18 to D20), for a **sale** whose reading is
-  saved, whether from our parser, a model or a photo. An expense waits for the expense log (F6, Phase 5); a photo
+  saved, whether from our parser, a model or a photo. An expense gets no draft, its photo fills the expense form (D30); a photo
   with no reading gets no draft. The draft is made before the capture is marked ready, so the owner opens it from
   the capture (FR-1.2) and always ends at Confirm and Issue.
 - **Matching, cheapest first** (requirements, section 7). Code matches the customer and each item to the business's

@@ -417,6 +417,7 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
         status: 'queued' as const,
         step: null,
         extraction: null,
+        expense: null,
         sure: null,
         extractedBy: null,
         aiBusyUntil: null,
@@ -437,6 +438,8 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
     saveExtraction: (businessId, id, extraction, sure, by) =>
       change(businessId, id, { extraction: structuredClone(extraction), sure, extractedBy: by, aiBusyUntil: null }),
     saveTranscript: (businessId, id, transcript) => change(businessId, id, { transcript, aiBusyUntil: null }),
+    saveExpense: (businessId, id, expense, sure) =>
+      change(businessId, id, { expense: structuredClone(expense), sure, extractedBy: 'ai', aiBusyUntil: null }),
     waitForAi: (businessId, id, until) => change(businessId, id, { aiBusyUntil: until }),
     saveDraft: (businessId, id, invoiceId, flags) => change(businessId, id, { invoiceId, flags: structuredClone(flags) }),
     finish: (businessId, id) => change(businessId, id, { status: 'ready', step: null, aiBusyUntil: null }),

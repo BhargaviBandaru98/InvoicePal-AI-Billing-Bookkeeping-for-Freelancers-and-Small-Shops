@@ -34,3 +34,4 @@ changes only by editing both, with the new reason and the date.
 | [D27](D27-expense-log.md) | The expense log: categories, remembered vendors, one month at a time | Decided 2026-12-12 |
 | [D28](D28-shop-details-gst-choice.md) | Shop details on the bill, and whether the shop charges GST | Decided 2026-12-12 |
 | [D29](D29-photo-reading.md) | Reading the photo of a bill: the model copies, code adds up | Decided 2026-12-12 |
+| [D30](D30-expense-from-photo.md) | An expense from the photo of a purchase bill | Decided 2026-12-12 |

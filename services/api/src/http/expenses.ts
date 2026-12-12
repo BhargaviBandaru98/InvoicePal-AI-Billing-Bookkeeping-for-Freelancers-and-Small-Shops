@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express';
+import type { CaptureStore } from '../data/captures.js';
 import type { ExpenseFields, ExpenseStore } from '../data/expenses.js';
 import { expenseTotals, sameSpelling } from '../domain/expenses.js';
 import { indiaDate } from '../domain/invoice.js';
@@ -8,7 +9,11 @@ import { expenseMonthSchema, expenseSchema } from './expense-validation.js';
 import { idempotencyKeySchema } from './invoice-validation.js';
 import { invalid, recordId, requireBusiness, type WithBusiness } from './masters.js';
 
-export type ExpenseDeps = Pick<AccountDeps, 'verifier' | 'store'> & { expenses: ExpenseStore; now?: () => Date };
+export type ExpenseDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
+  expenses: ExpenseStore;
+  captures: Pick<CaptureStore, 'get'>;
+  now?: () => Date;
+};
 
 type Res = Response<unknown, WithBusiness>;
 
@@ -33,7 +38,14 @@ export function expenseRoutes(deps: ExpenseDeps): Router {
       badField(req, res, 'date', 'The date is today or earlier');
       return null;
     }
-    const { ownCategory } = body.data;
+    const { ownCategory, captureId } = body.data;
+    if (captureId !== null) {
+      const capture = await deps.captures.get(businessId(res), captureId);
+      if (capture?.kind !== 'image' || capture.intent !== 'expense') {
+        badField(req, res, 'captureId', 'No such photo of an expense');
+        return null;
+      }
+    }
     if (ownCategory === null) return body.data;
     return { ...body.data, ownCategory: sameSpelling(ownCategory, await deps.expenses.ownCategories(businessId(res))) };
   }

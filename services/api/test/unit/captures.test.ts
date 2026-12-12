@@ -1,3 +1,4 @@
+import type { ExpenseReading } from '../../src/agents/extractor/expense.js';
 import type { PhotoReading } from '../../src/agents/extractor/photo.js';
 import { DelayedError, type Job } from 'bullmq';
 import type { Express } from 'express';
@@ -57,6 +58,7 @@ const capture = (text: string, k = key(), uid = 'a', over: object = {}) =>
 const deps = () => ({
   captures: stores.captures,
   masters: stores.masters,
+  expenses: stores.expenses,
   runs,
   files,
   accounts: accounts.store,
@@ -81,6 +83,7 @@ describe('POST /v1/captures (D18)', () => {
       fileKey: null,
       transcript: null,
       extraction: null,
+      expense: null,
       sure: null,
       aiBusyUntil: null,
       invoiceId: null,
@@ -151,7 +154,7 @@ describe('the capture job (D18)', () => {
       expect.objectContaining({
         businessId,
         agent: 'extractor',
-        version: '5',
+        version: '6',
         step: 'extract',
         captureId: body.id,
         jobId: body.id,
@@ -560,7 +563,7 @@ describe('reading a photo (D20, D29)', () => {
     total: 105,
     notes: null,
   };
-  const photoAi = (visionModel: string | null, trainsOnData = false) => {
+  const photoAi = (visionModel: string | null, trainsOnData = false, reading: PhotoReading | ExpenseReading = photoReading) => {
     const calls: ModelCall[] = [];
     const provider: Provider = {
       name: 'groq',
@@ -569,7 +572,7 @@ describe('reading a photo (D20, D29)', () => {
       perDay: 100,
       trainsOnData,
       visionModel,
-      adapter: { call: async (call) => (calls.push(call), { text: JSON.stringify(photoReading), tokens: 900 }) },
+      adapter: { call: async (call) => (calls.push(call), { text: JSON.stringify(reading), tokens: 900 }) },
     };
     const ai: AiSettings = { ...noAi(), router: createAiRouter({ providers: [provider], quota: memoryProviderQuota(), clock: () => NOW }) };
     return { ai, calls };
@@ -605,6 +608,111 @@ describe('reading a photo (D20, D29)', () => {
       expect(await stores.captures.get(businessId, body.id)).toMatchObject({ status: 'ready', extraction: null });
     }
   });
+
+  describe('of a purchase bill, as an expense (FR-6.1, D30)', () => {
+    const expenseReading: ExpenseReading = {
+      vendor: 'SRI  TRADERS',
+      date: '2026-12-10',
+      total: 1050,
+      cgst: 25,
+      sgst: 25,
+      igst: null,
+      category: 'stock_purchase',
+      confidence: 0.9,
+    };
+    const expensePhoto = async () => {
+      const fileKey = await uploaded('image', 'image/jpeg', new Uint8Array([9, 9]));
+      const res = await request(app)
+        .post('/v1/captures')
+        .set(as('a'))
+        .set('Idempotency-Key', key())
+        .send({ kind: 'image', intent: 'expense', fileKey });
+      return { businessId, captureId: res.body.id as string, jobId: null };
+    };
+    const fields = { date: '2026-12-10', amountPaise: 105_000, gstPaise: 0, ownCategory: null, mode: 'cash', note: null };
+    const addExpense = (over: object, uid = 'a') =>
+      request(app)
+        .post('/v1/expenses')
+        .set(as(uid))
+        .set('Idempotency-Key', key())
+        .send({ ...fields, vendor: 'Sri Traders', category: 'rent', captureId: null, ...over });
+
+    it('reads the date, vendor, total and GST for the owner to check, and drafts no bill', async () => {
+      await addExpense({});
+      const target = await expensePhoto();
+      const { ai, calls } = photoAi('vision-model', false, expenseReading);
+      expect(await processCapture({ ...deps(), ai, clock: () => NOW }, target)).toEqual({ status: 'ready', sure: true });
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({ model: 'vision-model', image: { contentType: 'image/jpeg' } });
+      // Names of the shop's own lists never go along with the photo.
+      expect(JSON.stringify([calls[0]?.instructions, calls[0]?.input])).not.toContain('Sri Traders');
+      const { body } = await request(app).get(`/v1/captures/${target.captureId}`).set(as('a'));
+      expect(body).toMatchObject({
+        status: 'ready',
+        sure: true,
+        extraction: null,
+        invoiceId: null,
+        flags: [],
+        // The vendor in the spelling the shop already uses.
+        expense: { date: '2026-12-10', vendor: 'Sri Traders', amountPaise: 105_000, gstPaise: 5_000, category: 'stock_purchase' },
+      });
+      expect(runs.runs.map((r) => [r.step, r.promptVersion])).toEqual([['readExpense', 'expense-2']]);
+    });
+
+    it('is ready without a reading when AI is off, so the owner enters it and the photo is kept', async () => {
+      const target = await expensePhoto();
+      expect(await processCapture(deps(), target)).toEqual({ status: 'ready', sure: false });
+      expect(await stores.captures.get(businessId, target.captureId)).toMatchObject({ status: 'ready', expense: null });
+      expect((await addExpense({ captureId: target.captureId })).body.captureId).toBe(target.captureId);
+    });
+
+    it('waits while every provider is out of quota, and is not read again once read', async () => {
+      const target = await expensePhoto();
+      const { ai, calls } = photoAi('vision-model', false, expenseReading);
+      const busy: AiSettings = {
+        ...ai,
+        router: createAiRouter({
+          providers: [
+            {
+              name: 'groq',
+              model: 'text-model',
+              perMinute: 30,
+              perDay: 100,
+              trainsOnData: false,
+              visionModel: 'vision-model',
+              adapter: { call: async () => Promise.reject(new ProviderLimited(60_000)) },
+            },
+          ],
+          quota: memoryProviderQuota(),
+          clock: () => NOW,
+        }),
+      };
+      expect(await processCapture({ ...deps(), ai: busy, clock: () => NOW }, target)).toMatchObject({ status: 'waiting' });
+      expect((await stores.captures.get(businessId, target.captureId))?.aiBusyUntil).not.toBeNull();
+      await stores.captures.saveExpense(businessId, target.captureId, { ...fields, vendor: null, category: null, date: null }, false);
+      expect(await processCapture({ ...deps(), ai, clock: () => NOW }, target)).toEqual({ status: 'ready', sure: false });
+      expect(calls).toHaveLength(0);
+    });
+
+    it("keeps only an expense photo of the shop's own, and shows it to no one else", async () => {
+      const { captureId } = await expensePhoto();
+      const sale = (await fileCapture('image', await uploaded('image', 'image/jpeg'))).body.id as string;
+      const typed = (await capture('2 kg chawal', key(), 'a', { intent: 'expense' })).body.id as string;
+      for (const id of [sale, typed, 'f'.repeat(24), 'x']) expect((await addExpense({ captureId: id })).status, id).toBe(400);
+      await request(app).post('/v1/business').set(as('b')).send(validSetup());
+      expect((await addExpense({ captureId }, 'b')).status).toBe(400);
+
+      const photo = await request(app).get(`/v1/captures/${captureId}/photo`).set(as('a')).buffer(true);
+      expect(photo.status).toBe(200);
+      expect(photo.headers).toMatchObject({ 'content-type': 'image/jpeg', 'cache-control': 'private, no-store' });
+      expect([...photo.body]).toEqual([9, 9]);
+      expect((await request(app).get(`/v1/captures/${captureId}/photo`).set(as('b'))).status).toBe(404);
+      expect((await request(app).get(`/v1/captures/${captureId}/photo`)).status).toBe(401);
+      expect((await request(app).get(`/v1/captures/${typed}/photo`).set(as('a'))).status).toBe(404);
+      files.files.delete((await stores.captures.get(businessId, captureId))?.fileKey ?? '');
+      expect((await request(app).get(`/v1/captures/${captureId}/photo`).set(as('a'))).status).toBe(404);
+    });
+  });
 });
 
 describe('drafting a sale with the Ledger agent (D21)', () => {
@@ -632,7 +740,7 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
       totals: { taxablePaise: 11429, cgstPaise: 286, sgstPaise: 286, totalPaise: 12000 },
     });
     expect(runs.runs.map((r) => [r.agent, r.version, r.step])).toEqual([
-      ['extractor', '5', 'extract'],
+      ['extractor', '6', 'extract'],
       ['ledger', '2', 'match'],
       ['ledger', '2', 'draft'],
     ]);
@@ -653,7 +761,7 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
     expect(list).toHaveLength(2);
   });
 
-  it('drafts nothing for an expense, which waits for the expense log', async () => {
+  it('drafts no bill for an expense', async () => {
     const { body } = await capture('2 kg chawal 60', key(), 'a', { intent: 'expense' });
     expect(await process(body.id)).toMatchObject({ status: 'ready' });
     expect((await invoiceOf(body.id)).capture).toMatchObject({ invoiceId: null, flags: [] });

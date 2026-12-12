@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:invoicepal_api/invoicepal_api.dart' show CaptureIntent;
 import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/loading_screen.dart';
@@ -132,6 +133,15 @@ GoRouter createRouter({
                               key: ValueKey(state.pathParameters['id']),
                               customerId: state.pathParameters['id']!,
                             ),
+                          ),
+                        ]
+                      // Snap a purchase bill (FR-6.1, D30).
+                      : d.screenId == 'expenses.list'
+                      ? [
+                          GoRoute(
+                            path: 'photo',
+                            name: 'expenses.photo',
+                            builder: (_, _) => const CaptureScreen(how: CaptureHow.photo, intent: CaptureIntent.expense),
                           ),
                         ]
                       // InvoicePal's staff only (D23); the API refuses everyone else too.

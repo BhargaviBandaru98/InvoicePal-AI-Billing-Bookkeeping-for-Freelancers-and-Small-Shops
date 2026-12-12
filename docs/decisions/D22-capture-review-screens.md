@@ -3,8 +3,8 @@
 **Decision (2026-12-12):**
 - **One capture screen, three ways in.** "New bill" offers Speak, Snap and Type (F1); each opens
   `/app/invoices/capture/<voice|photo|text>`. Typing is one line our parser or the AI reads; "Fill in the full form"
-  is on every capture screen and opens the bill editor, so a bill never depends on AI. Only sales for now: the expense
-  choice comes with the expense log (Phase 5).
+  is on every capture screen and opens the bill editor, so a bill never depends on AI. These are for
+  sales; an expense starts from the Expenses page, by photo (D30).
 - **Voice.** At most two minutes (it stops itself), recorded as 16 kHz mono 16-bit sound with the `record` package and
   wrapped as a WAV file in our own code (`wav.dart`, 44 bytes of header). WAV because every browser can make it the same
   way and the speech model takes it; two minutes are about 3.8 MB, under the 10 MB limit.

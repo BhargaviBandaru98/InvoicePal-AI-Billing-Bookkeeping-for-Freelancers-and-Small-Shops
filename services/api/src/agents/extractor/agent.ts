@@ -4,9 +4,10 @@ import type { SpeechRouter } from '../../ai/speech.js';
 import { readCaptureFileKey } from '../../files/capture-files.js';
 import type { FileStore } from '../../files/store.js';
 import { UNITS } from '../../data/masters.js';
-import { Extraction } from '../extraction.js';
+import { CaptureExpense, Extraction } from '../extraction.js';
 import { defineAgent, defineStep, type StepContext, type StepResult } from '../runtime.js';
 import { checkExtraction, doubtLineAmounts } from './check.js';
+import { EXPENSE_JSON_SCHEMA, EXPENSE_PROMPT_VERSION, expenseInstructions, ExpenseReading, expenseOfReading } from './expense.js';
 import { parseBill } from './parser.js';
 import { PHOTO_JSON_SCHEMA, PHOTO_PROMPT_VERSION, PhotoReading, photoInstructions, readingOfPhoto } from './photo.js';
 import { EXTRACTION_JSON_SCHEMA, extractInstructions, PROMPT_VERSION } from './prompt.js';
@@ -25,6 +26,8 @@ export type ExtractInput = z.infer<typeof ExtractInput>;
 
 export const PhotoInput = Lists.extend({ fileKey: z.string().min(1) });
 export const FileInput = z.object({ fileKey: z.string().min(1) });
+/** vendors: who the shop has paid before; today in India (YYYY-MM-DD), as a bill is never from a later day (D30). */
+export const ExpensePhotoInput = FileInput.extend({ vendors: z.array(z.string()), today: z.string() });
 
 export const ExtractOutput = z.object({
   extraction: Extraction,
@@ -42,6 +45,11 @@ export const TranscribeOutput = z.discriminatedUnion('kind', [
   BusyOutput,
 ]);
 
+export const ReadExpenseOutput = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('read'), expense: CaptureExpense, sure: z.boolean() }),
+  BusyOutput,
+]);
+
 type ReadResult = StepResult<z.infer<typeof ReadWithAiOutput>>;
 
 /** A voice note or photo from storage, with the type its key names (D20). */
@@ -56,30 +64,21 @@ async function loadFile(files: FileStore, fileKey: string) {
 /** What a note and a photo are read with: the schema a model's reply must follow, and how it becomes the reading. */
 type Reader<T> = { schema: z.ZodType<T>; promptVersion: string; toExtraction: (reply: T) => Extraction };
 
-/** Sends one reading to the AI router and checks the reply against the business's lists. */
-async function readWithRouter<T>(
+/** Sends one reading to the AI router. What a reply becomes is up to the step; out of quota, the job waits (D19). */
+async function askRouter<T, O>(
   router: AiRouter,
-  input: z.infer<typeof Lists>,
-  { schema, promptVersion, toExtraction }: Reader<T>,
-  call: Omit<RouteCall, 'mask' | 'signal'>,
+  { schema, promptVersion }: Pick<Reader<T>, 'schema' | 'promptVersion'>,
+  call: Omit<RouteCall, 'signal'>,
   context: StepContext,
-): Promise<ReadResult> {
-  const result: RouteResult<T> = await router.route(
-    schema,
-    {
-      ...call,
-      mask: { customerNames: input.customers.flatMap((c) => c.names), itemNames: input.items.flatMap((i) => i.names) },
-      signal: context.signal,
-    },
-    (failed) => context.recordCall({ model: `${failed.provider}:${failed.model}`, durationMs: failed.durationMs, error: failed.error }),
+  toOutput: (reply: T) => O,
+): Promise<StepResult<O | z.infer<typeof BusyOutput>>> {
+  const result: RouteResult<T> = await router.route(schema, { ...call, signal: context.signal }, (failed) =>
+    context.recordCall({ model: `${failed.provider}:${failed.model}`, durationMs: failed.durationMs, error: failed.error }),
   );
   if (result.kind === 'failed') throw new Error(result.error);
   if (result.kind === 'busy') return { output: result, model: null, promptVersion, tokens: null, costPaise: 0 };
-  // The owner chose sale or expense; the model does not change it.
-  const extraction = doubtLineAmounts({ ...toExtraction(result.output), intent: input.intent }, input.items);
-  const { sure, unsure } = checkExtraction(extraction, input.customers, input.items);
   return {
-    output: { kind: 'read' as const, extraction, sure, unsure },
+    output: toOutput(result.output),
     model: `${result.provider}:${result.model}`,
     promptVersion,
     tokens: result.tokens,
@@ -88,16 +87,32 @@ async function readWithRouter<T>(
   };
 }
 
+/** Reads a bill and checks the reply against the business's lists. */
+const readWithRouter = <T>(
+  router: AiRouter,
+  input: z.infer<typeof Lists>,
+  reader: Reader<T>,
+  call: Omit<RouteCall, 'mask' | 'signal'>,
+  context: StepContext,
+): Promise<ReadResult> => {
+  const mask = { customerNames: input.customers.flatMap((c) => c.names), itemNames: input.items.flatMap((i) => i.names) };
+  return askRouter(router, reader, { ...call, mask }, context, (reply) => {
+    // The owner chose sale or expense; the model does not change it.
+    const extraction = doubtLineAmounts({ ...reader.toExtraction(reply), intent: input.intent }, input.items);
+    return { kind: 'read' as const, extraction, ...checkExtraction(extraction, input.customers, input.items) };
+  });
+};
+
 /**
  * The Extractor (D17 to D20). A voice note is turned into text first; our own parser reads the text, and only a bill
  * it is not sure of goes to a model through the AI router. A photo goes to a model that reads images, on a provider
- * that does not use our data. Every reply is checked by a schema; a model never gets tools or phone numbers.
+ * that does not use our data; for an expense it copies only the date, vendor, total and GST (D30). Every reply is checked by a schema; a model never gets tools or phone numbers.
  */
 export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; files: FileStore }) {
   const { router, speech, files } = deps;
   return defineAgent({
     name: 'extractor',
-    version: '5',
+    version: '6',
     steps: {
       transcribe: defineStep({
         name: 'transcribe',
@@ -172,6 +187,30 @@ export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; 
               image: { bytes, contentType },
             },
             context,
+          );
+        },
+      }),
+      readExpense: defineStep({
+        name: 'readExpense',
+        captureStep: 'extracting',
+        input: ExpensePhotoInput,
+        output: ReadExpenseOutput,
+        timeoutMs: 60_000,
+        retries: 1,
+        async run(input, context) {
+          const { bytes, contentType } = await loadFile(files, input.fileKey);
+          return askRouter(
+            router,
+            { schema: ExpenseReading, promptVersion: EXPENSE_PROMPT_VERSION },
+            {
+              instructions: expenseInstructions(context.retryReason),
+              jsonSchema: EXPENSE_JSON_SCHEMA,
+              input: 'Read the bill in this photo.',
+              image: { bytes, contentType },
+              mask: { customerNames: [], itemNames: [] },
+            },
+            context,
+            (reply) => ({ kind: 'read' as const, ...expenseOfReading(reply, input.vendors, input.today) }),
           );
         },
       }),
