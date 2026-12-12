@@ -379,6 +379,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/SearchQuery'
         - $ref: '#/components/parameters/IncludeArchived'
+        - name: lowStock
+          in: query
+          description: Only items whose stock is tracked and at or below their low-stock level (FR-9.2).
+          schema:
+            type: boolean
+            default: false
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
       responses:
@@ -460,7 +466,7 @@ paths:
       summary: Save a item (the whole record; archiving too)
       description: >-
         Send every field; null clears an optional one. Archived items stay on past invoices
-        (FR-3.3). Stock quantity is not part of an edit: it is set once at creation and later changed only by stock adjustments (decision D6, Phase 5).
+        (FR-3.3). Stock quantity is not part of an edit: it is set once at creation and later changed only by bills and stock adjustments (D6, D32).
       security:
         - firebaseIdToken: []
       requestBody:
@@ -472,6 +478,44 @@ paths:
       responses:
         '200':
           description: The saved item.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /items/{id}/stock-adjust:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [masters]
+      operationId: adjustStock
+      summary: Change an item's stock by hand (FR-9.1, D32)
+      description: >-
+        Adds what came in, takes away what was lost or used, or sets what was counted. Each change is kept as a stock
+        movement. Refused with invalid_state when the item's stock is not tracked.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjust'
+      responses:
+        '200':
+          description: The item with its new stock. A repeat with the same key changes nothing more.
           headers:
             x-request-id:
               $ref: '#/components/headers/RequestId'
@@ -2330,7 +2374,7 @@ components:
           type: boolean
         stockQty:
           type: integer
-          description: Current stock in thousandths of the unit. Can go below zero after sales (Phase 5).
+          description: Current stock in thousandths of the unit. Can go below zero after sales (D13).
         lowStockAt:
           oneOf:
             - $ref: '#/components/schemas/Quantity'
@@ -2404,6 +2448,21 @@ components:
             - type: 'null'
         archived:
           type: boolean
+    StockAction:
+      type: string
+      enum: [add, remove, count]
+      description: add what came in, remove what went out other than by a bill, count to set what is on the shelf.
+    StockAdjust:
+      type: object
+      required: [action, qty]
+      additionalProperties: false
+      properties:
+        action:
+          $ref: '#/components/schemas/StockAction'
+        qty:
+          description: Above zero to add or remove; a count may be zero.
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
     ItemPage:
       type: object
       required: [data, nextOffset]
@@ -2740,7 +2799,7 @@ components:
           format: uri
     Dashboard:
       type: object
-      required: [today, todaySalesPaise, todayBillCount, receivablePaise, overduePaise, overdueBillCount]
+      required: [today, todaySalesPaise, todayBillCount, receivablePaise, overduePaise, overdueBillCount, lowStockCount]
       properties:
         today:
           $ref: '#/components/schemas/IndiaDate'
@@ -2757,6 +2816,9 @@ components:
           description: Left to pay on bills past their due date.
         overdueBillCount:
           type: integer
+        lowStockCount:
+          type: integer
+          description: Items at or below their low-stock level (FR-9.2).
     PartyCustomer:
       type: object
       required: [name, gstin, stateCode, address]

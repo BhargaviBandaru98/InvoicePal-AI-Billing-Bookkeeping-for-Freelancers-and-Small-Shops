@@ -64,6 +64,13 @@ _Last updated: 2026-12-12_
 - Checks: lint, typecheck, 393 API unit tests, 133 app tests, the agent eval. Trial on 15 invented notes: see D31.
   **Not run:** the integration tests and e2e (CI), and no real voice note has been tried.
 
+### Done in Phase 5 (branch `phase-5/stock`, FR-9.1 by hand and FR-9.2, D32)
+- Contract first: `POST /items/{id}/stock-adjust`, `lowStock` on `GET /items`, `lowStockCount` on `GET /dashboard`.
+- `src/data/stock-movements.ts` (moved out of `invoices.ts`): an adjustment has a key and no bill. `adjustStock` and
+  `countLowStock` in the master store.
+- App: Change stock in an item's form (`stock_dialog.dart`), a low-stock card on the dashboard, `/app/items/low`.
+- Checks: lint, typecheck, 396 API unit tests, 136 app tests. **Not run:** the integration test of the transaction (CI).
+
 ### Next
 - Read the same bills with `photo-1` and compare with the table above; read the purchase bills with `expense-2`.
 - Manual stock adjustment and low-stock alerts (FR-9.1, FR-9.2), the monthly summary with its export (F7) and top

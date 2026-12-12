@@ -3,12 +3,15 @@ import type { BusinessRecord } from '../data/accounts.js';
 import type { MasterStore } from '../data/masters.js';
 import { requireUser, type AccountDeps, type Authed } from './accounts.js';
 import { sendError } from './errors.js';
+import { idempotencyKeySchema } from './invoice-validation.js';
 import {
   customerCreateSchema,
   customerUpdateSchema,
   itemCreateSchema,
+  itemListQuerySchema,
   itemUpdateSchema,
   listQuerySchema,
+  stockAdjustSchema,
 } from './master-validation.js';
 import { toDetails } from './validation.js';
 
@@ -82,7 +85,7 @@ export function masterRoutes(deps: MasterDeps): Router {
   });
 
   router.get('/items', async (req, res: Res) => {
-    const query = listQuerySchema.safeParse(req.query);
+    const query = itemListQuerySchema.safeParse(req.query);
     if (!query.success) return invalid(req, res, query.error);
     res.json(await deps.masters.listItems(businessId(res), query.data));
   });
@@ -109,6 +112,24 @@ export function masterRoutes(deps: MasterDeps): Router {
     const item = await deps.masters.saveItem(businessId(res), id, body.data);
     if (!item) return sendError(res, 404, 'not_found', 'No such item', req.id);
     res.json(item);
+  });
+
+  // Stock added, taken away or counted by hand (FR-9.1, D32).
+  router.post('/items/:id/stock-adjust', async (req, res: Res) => {
+    const id = recordId(req, res);
+    if (!id) return;
+    const key = idempotencyKeySchema.safeParse(req.get('idempotency-key'));
+    if (!key.success) {
+      return sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, [
+        { path: 'Idempotency-Key', message: key.error.issues[0]?.message ?? 'Missing' },
+      ]);
+    }
+    const body = stockAdjustSchema.safeParse(req.body);
+    if (!body.success) return invalid(req, res, body.error);
+    const item = await deps.masters.adjustStock(businessId(res), id, key.data, body.data);
+    if (item) return res.json(item);
+    if (!(await deps.masters.getItem(businessId(res), id))) return sendError(res, 404, 'not_found', 'No such item', req.id);
+    sendError(res, 409, 'invalid_state', 'Stock is not tracked for this item', req.id);
   });
 
   return router;

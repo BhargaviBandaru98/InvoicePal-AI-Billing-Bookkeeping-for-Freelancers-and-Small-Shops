@@ -29,6 +29,16 @@ class LedgerChanges extends Notifier<int> {
 
 final ledgerChangesProvider = NotifierProvider<LedgerChanges, int>(LedgerChanges.new);
 
+/// Counts items saved and stock changed by hand (D32), so the dashboard asks for its low-stock figure again.
+class StockChanges extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void changed() => state++;
+}
+
+final stockChangesProvider = NotifierProvider<StockChanges, int>(StockChanges.new);
+
 final paymentApiProvider = Provider<PaymentApi>((ref) => GeneratedPaymentApi(ref.watch(authServiceProvider)));
 
 /// Counts changes to reminders (D25): one sent or skipped, or a schedule or customer changed. Screens that show

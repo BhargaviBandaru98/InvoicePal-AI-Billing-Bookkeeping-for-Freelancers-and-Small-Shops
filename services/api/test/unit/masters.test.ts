@@ -225,6 +225,49 @@ describe('items (FR-3.2)', () => {
   });
 });
 
+describe('stock by hand and the low-stock alert (FR-9.1, FR-9.2, D32)', () => {
+  let keys = 0;
+  const adjust = (id: string, body: object, key = `stock-key-${String(++keys).padStart(8, '0')}`, uid = 'a') =>
+    request(app).post(`/v1/items/${id}/stock-adjust`).set(as(uid)).set('Idempotency-Key', key).send(body);
+  const add = async (over: object) => (await request(app).post('/v1/items').set(as('a')).send({ ...rice(), ...over })).body.id as string;
+  const low = async () => ({
+    count: (await request(app).get('/v1/dashboard').set(as('a'))).body.lowStockCount as number,
+    names: ((await request(app).get('/v1/items?lowStock=true').set(as('a'))).body.data as { name: string }[]).map((i) => i.name),
+  });
+
+  it('adds, takes away and counts; a retry changes nothing more', async () => {
+    const id = await add({ trackStock: true, stockQty: 5000 });
+    expect((await adjust(id, { action: 'add', qty: 2500 }, 'same-key-00000001')).body).toMatchObject({ id, stockQty: 7500 });
+    expect((await adjust(id, { action: 'add', qty: 2500 }, 'same-key-00000001')).body.stockQty).toBe(7500);
+    // Below zero is allowed, as a sale may go below zero too (D13).
+    expect((await adjust(id, { action: 'remove', qty: 8000 })).body.stockQty).toBe(-500);
+    expect((await adjust(id, { action: 'count', qty: 0 })).body.stockQty).toBe(0);
+  });
+
+  it('checks the key, the quantity, the item and whose it is', async () => {
+    const id = await add({ trackStock: true });
+    const untracked = await add({ name: 'Loose' });
+    expect((await request(app).post(`/v1/items/${id}/stock-adjust`).set(as('a')).send({ action: 'add', qty: 1 })).status).toBe(400);
+    for (const body of [{ action: 'add', qty: 0 }, { action: 'remove', qty: -1 }, { action: 'set', qty: 1 }, { qty: 1 }, { action: 'add', qty: 1.5 }]) {
+      expect((await adjust(id, body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await adjust(untracked, { action: 'add', qty: 1000 })).body.error.code).toBe('invalid_state');
+    expect((await adjust('f'.repeat(24), { action: 'add', qty: 1000 })).status).toBe(404);
+    await request(app).post('/v1/business').set(as('b')).send(validSetup());
+    expect((await adjust(id, { action: 'add', qty: 1000 }, undefined, 'b')).status).toBe(404);
+  });
+
+  it('counts and lists items at or below their level, and no others', async () => {
+    const id = await add({ trackStock: true, stockQty: 2000, lowStockAt: 2000 });
+    await add({ name: 'Dal', trackStock: true, stockQty: 2001, lowStockAt: 2000 });
+    await add({ name: 'No level', trackStock: true, stockQty: 0 });
+    await add({ name: 'Not tracked', lowStockAt: 5000 });
+    expect(await low()).toEqual({ count: 1, names: ['Rice'] });
+    await adjust(id, { action: 'add', qty: 1 });
+    expect(await low()).toEqual({ count: 0, names: [] });
+  });
+});
+
 describe('one business never sees another', () => {
   it('keeps customers and items per business', async () => {
     await request(app).post('/v1/business').set(as('b')).send({ ...validSetup(), name: 'Other Shop' });

@@ -336,6 +336,7 @@ describe('GET /v1/dashboard', () => {
       receivablePaise: 2 * BILL - 1000 + 500,
       overduePaise: 0,
       overdueBillCount: 0,
+      lowStockCount: 0,
     });
     now = new Date('2026-12-12T05:00:00Z');
     const tomorrow = await request(app).get('/v1/dashboard').set(as('a'));

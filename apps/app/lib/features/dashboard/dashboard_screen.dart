@@ -63,6 +63,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final phone = screenSizeOf(context) == ScreenSize.phone;
     ref.listen(ledgerChangesProvider, (_, _) => _load());
     ref.listen(remindersChangedProvider, (_, _) => _load());
+    ref.listen(stockChangesProvider, (_, _) => _load());
     final figures = _figures;
     final recent = _recent;
     return SingleChildScrollView(
@@ -103,6 +104,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     subtitle: Text(l.dashRemindersHint),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/app/invoices/reminders'),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+              ],
+              if (figures.lowStockCount > 0) ...[
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: Icon(Icons.inventory_2_outlined, color: c.due),
+                    title: Text(l.dashLowStock(figures.lowStockCount)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push('/app/items/low'),
                   ),
                 ),
                 const SizedBox(height: Space.lg),

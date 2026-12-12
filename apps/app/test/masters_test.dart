@@ -256,6 +256,62 @@ void main() {
     });
   });
 
+  for (final size in [desktop, phone]) {
+    testWidgets('low stock: the dashboard warns, the owner adds what came in (D32, ${size.width})', (tester) async {
+      final api = FakeMasterApi()
+        ..items.add(rice())
+        ..items.add(rice().rebuild((b) => b
+          ..id = 'b' * 24
+          ..name = 'Dal'
+          ..stockQty = 9000));
+      await pumpApp(tester, size: size, saved: en, masters: api);
+      await tapText(tester, '1 item is low on stock');
+      expect(find.text('Rice'), findsOneWidget);
+      expect(find.text('Dal'), findsNothing);
+      expect(find.text('Show archived'), findsNothing);
+
+      await tapText(tester, 'Rice');
+      await enter(tester, 'Price (₹)', '62');
+      await tapText(tester, 'Change stock');
+      await tapText(tester, 'Save');
+      expect(find.text('Enter a number with up to 3 decimals'), findsOneWidget);
+      expect(api.stockKeys, isEmpty);
+
+      // A failed save is tried again with the same key.
+      await tester.enterText(find.widgetWithText(TextField, 'Quantity (kg)'), '3.5');
+      api.failWith = const ApiError('network');
+      await tapText(tester, 'Save');
+      expect(api.items.first.stockQty, 2500);
+      await tapText(tester, 'Save');
+      expect(api.items.first.stockQty, 6000);
+      expect(find.text('Stock now: 6 kg'), findsOneWidget);
+      // What was typed in the item form is still there.
+      expect(find.text('62'), findsOneWidget);
+
+      await tapText(tester, 'Cancel');
+      expect(find.text('Nothing is low on stock'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('stock can go out or be counted, down to nothing left (D32)', (tester) async {
+    final api = FakeMasterApi()..items.add(rice());
+    await pumpApp(tester, size: phone, saved: en, location: '/app/items', masters: api);
+    await tapText(tester, 'Rice');
+    await tapText(tester, 'Change stock');
+    await tapText(tester, 'Went out');
+    expect(find.textContaining('Bills lower stock on their own.'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Quantity (kg)'), '0.5');
+    await tapText(tester, 'Save');
+    expect(find.text('Stock now: 2 kg'), findsOneWidget);
+    await tapText(tester, 'Change stock');
+    await tapText(tester, 'I counted');
+    await tester.enterText(find.widgetWithText(TextField, 'Quantity (kg)'), '0');
+    await tapText(tester, 'Save');
+    expect(find.text('Stock now: 0 kg'), findsOneWidget);
+    expect(api.stockKeys.toSet(), hasLength(2));
+  });
+
   testWidgets('a shop that does not charge GST is never asked about it (D28)', (tester) async {
     final api = FakeMasterApi()..items.add(rice());
     await pumpApp(tester, size: phone, saved: en, location: '/app/items', masters: api);

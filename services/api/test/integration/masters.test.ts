@@ -5,6 +5,7 @@ import mongoose, { Types } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMongoMasterStore, type ItemCreateFields } from '../../src/data/masters.js';
 import { connectMongo, disconnectMongo } from '../../src/data/mongo.js';
+import { StockMovementModel, type StockMovementDoc } from '../../src/data/stock-movements.js';
 
 let mongo: StartedMongoDBContainer;
 
@@ -99,5 +100,30 @@ describe('MongoDB master store', () => {
     const saved = await store.saveItem(shopA, id, { ...fields, ratePaise: 4800, lowStockAt: null });
     expect(saved).toMatchObject({ ratePaise: 4800, lowStockAt: null, stockQty: 25_500 });
     expect(stockQty).toBe(25_500);
+  });
+
+  it('changes stock by hand once per key, even at the same moment, and keeps each change (D32)', async () => {
+    const shop = new Types.ObjectId().toString();
+    const rice = await store.createItem(shop, item('Rice', { trackStock: true, stockQty: 5000, lowStockAt: 2000 }));
+    const loose = await store.createItem(shop, item('Loose'));
+    expect((await store.adjustStock(shop, rice.id, 'key-add', { action: 'add', qty: 3000 }))?.stockQty).toBe(8000);
+    expect((await store.adjustStock(shop, rice.id, 'key-add', { action: 'add', qty: 3000 }))?.stockQty).toBe(8000);
+    await Promise.all(['k1', 'k1', 'k2'].map((k) => store.adjustStock(shop, rice.id, k, { action: 'remove', qty: 1000 })));
+    expect((await store.getItem(shop, rice.id))?.stockQty).toBe(6000);
+    expect(await store.countLowStock(shop)).toBe(0);
+    expect((await store.adjustStock(shop, rice.id, 'key-count', { action: 'count', qty: 2000 }))?.stockQty).toBe(2000);
+    const rows = await (StockMovementModel as mongoose.Model<StockMovementDoc>).find({ itemId: rice.id }).sort({ qtyChange: 1 }).lean();
+    expect(rows.map((r) => [r.qtyChange, r.reason, r.refId])).toEqual([
+      [-4000, 'manual', null],
+      [-1000, 'manual', null],
+      [-1000, 'manual', null],
+      [3000, 'manual', null],
+    ]);
+
+    expect(await store.adjustStock(shop, loose.id, 'key-loose', { action: 'add', qty: 1000 })).toBeNull();
+    expect(await store.adjustStock(shopB, rice.id, 'key-other', { action: 'add', qty: 1000 })).toBeNull();
+    expect(await store.countLowStock(shop)).toBe(1);
+    expect((await store.listItems(shop, { ...all, lowStock: true })).data.map((i) => i.name)).toEqual(['Rice']);
+    expect((await store.listItems(shop, { ...all, q: 'loose', lowStock: true })).data).toEqual([]);
   });
 });

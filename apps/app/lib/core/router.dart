@@ -135,6 +135,11 @@ GoRouter createRouter({
                             ),
                           ),
                         ]
+                      // Items at or below their low-stock level (FR-9.2).
+                      : d.screenId == 'items.list'
+                      ? [
+                          GoRoute(path: 'low', name: 'items.low', builder: (_, _) => const ItemsScreen(lowStock: true)),
+                        ]
                       // Speak, snap or type an expense (FR-6.1, D30, D31): /app/expenses/voice, photo or text.
                       : d.screenId == 'expenses.list'
                       ? [

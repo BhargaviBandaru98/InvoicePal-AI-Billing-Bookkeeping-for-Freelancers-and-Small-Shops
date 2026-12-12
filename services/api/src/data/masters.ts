@@ -1,6 +1,7 @@
 import mongoose, { Schema, Types } from 'mongoose';
 import { STATE_CODES, type StateCode } from '../domain/gst.js';
 import { LANGUAGES, type Address, type Language } from './accounts.js';
+import { StockMovementModel, type StockMovementDoc } from './stock-movements.js';
 
 /** Units as GST Unit Quantity Codes (UQC), decision D12. OTH covers services and anything else. */
 export const UNITS = ['PCS', 'KGS', 'GMS', 'QTL', 'LTR', 'MLT', 'MTR', 'BOX', 'PAC', 'DOZ', 'BAG', 'BTL', 'SET', 'PRS', 'OTH'] as const;
@@ -36,6 +37,14 @@ export type ItemCreateFields = ItemFields & { stockQty: number };
 export type ItemSave = ItemFields & { archived: boolean };
 export type ItemRecord = ItemSave & { id: string; stockQty: number };
 
+/** Stock added, taken away, or counted on the shelf (D32). */
+export const STOCK_ACTIONS = ['add', 'remove', 'count'] as const;
+export type StockAdjustment = { action: (typeof STOCK_ACTIONS)[number]; qty: number };
+
+/** By how much an adjustment changes the stock. */
+export const stockChange = ({ action, qty }: StockAdjustment, stockQty: number): number =>
+  action === 'count' ? qty - stockQty : action === 'add' ? qty : -qty;
+
 export type ListQuery = { q?: string | undefined; includeArchived: boolean; limit: number; offset: number };
 export type Page<T> = { data: T[]; nextOffset: number | null };
 /** What the parser matches spoken names against (D17): every customer and item not archived. */
@@ -53,11 +62,18 @@ export interface MasterStore {
   getCustomer(businessId: string, id: string): Promise<CustomerRecord | null>;
   createCustomer(businessId: string, fields: CustomerFields): Promise<CustomerRecord>;
   saveCustomer(businessId: string, id: string, fields: CustomerSave): Promise<CustomerRecord | null>;
-  listItems(businessId: string, query: ListQuery): Promise<Page<ItemRecord>>;
+  listItems(businessId: string, query: ListQuery & { lowStock?: boolean }): Promise<Page<ItemRecord>>;
   getItem(businessId: string, id: string): Promise<ItemRecord | null>;
   createItem(businessId: string, fields: ItemCreateFields): Promise<ItemRecord>;
   /** Saves everything except the stock quantity, which only stock adjustments change (D6). */
   saveItem(businessId: string, id: string, fields: ItemSave): Promise<ItemRecord | null>;
+  /**
+   * Changes the stock by hand and records it as a movement, in one transaction (D32). A repeat with the same key
+   * changes nothing more. Null: no such item, or its stock is not tracked.
+   */
+  adjustStock(businessId: string, id: string, idempotencyKey: string, adjustment: StockAdjustment): Promise<ItemRecord | null>;
+  /** How many items are at or below their low-stock level (FR-9.2). */
+  countLowStock(businessId: string): Promise<number>;
   namesForMatching(businessId: string): Promise<MatchNames>;
 }
 
@@ -165,6 +181,13 @@ const listFilter = (businessId: string, query: ListQuery, searchFields: (q: stri
   ...(query.q ? { $or: searchFields(query.q) } : {}),
 });
 
+/** Items whose stock is tracked and at or below the level the owner set. */
+const LOW_STOCK = { trackStock: true, lowStockAt: { $ne: null }, $expr: { $lte: ['$stockQty', '$lowStockAt'] } };
+
+const DUPLICATE_KEY = 11000;
+const isDuplicateKey = (err: unknown) =>
+  typeof err === 'object' && err !== null && 'code' in err && err.code === DUPLICATE_KEY;
+
 /** Fetches one extra row to know whether another page follows. */
 function page<T>(rows: T[], query: ListQuery): Page<T> {
   const more = rows.length > query.limit;
@@ -174,6 +197,7 @@ function page<T>(rows: T[], query: ListQuery): Page<T> {
 export function createMongoMasterStore(): MasterStore {
   const Customers = mongoose.model<CustomerDoc>('Customer');
   const Items = mongoose.model<ItemDoc>('Item');
+  const Movements: mongoose.Model<StockMovementDoc> = StockMovementModel;
   const scoped = (businessId: string, id: string) => ({
     _id: new Types.ObjectId(id),
     businessId: new Types.ObjectId(businessId),
@@ -214,10 +238,11 @@ export function createMongoMasterStore(): MasterStore {
     },
 
     async listItems(businessId, query) {
-      const filter = listFilter(businessId, query, (q) => {
+      const search = listFilter(businessId, query, (q) => {
         const match = new RegExp(escapeRegex(q), 'i');
         return [{ name: match }, { aliases: match }];
       });
+      const filter = query.lowStock ? { ...search, ...LOW_STOCK } : search;
       const rows = await Items.find(filter)
         .collation(BY_NAME)
         .sort({ name: 1, _id: 1 })
@@ -246,6 +271,37 @@ export function createMongoMasterStore(): MasterStore {
       });
       return doc ? toItem(doc) : null;
     },
+
+    async adjustStock(businessId, id, idempotencyKey, adjustment) {
+      const bid = new Types.ObjectId(businessId);
+      try {
+        return await mongoose.connection.transaction(async (session) => {
+          const tracked = { ...scoped(businessId, id), trackStock: true };
+          const before = await Items.findOne(tracked, null, { session }).lean();
+          if (!before) return null;
+          if (await Movements.exists({ businessId: bid, idempotencyKey }).session(session)) return toItem(before);
+          const qtyChange = stockChange(adjustment, before.stockQty);
+          // A bill issued at the same moment changes the same item: one of the two transactions is run again.
+          const doc = await Items.findOneAndUpdate(
+            tracked,
+            { $inc: { stockQty: qtyChange } },
+            { returnDocument: 'after', lean: true, session },
+          );
+          await Movements.create(
+            [{ businessId: bid, itemId: before._id, qtyChange, reason: 'manual', refId: null, idempotencyKey }],
+            { session },
+          );
+          return doc ? toItem(doc) : null;
+        });
+      } catch (err) {
+        // Two requests with one key at the same moment: the other one made the change.
+        if (isDuplicateKey(err)) return this.getItem(businessId, id);
+        throw err;
+      }
+    },
+
+    countLowStock: (businessId) =>
+      Items.countDocuments({ businessId: new Types.ObjectId(businessId), archived: false, ...LOW_STOCK }),
 
     async namesForMatching(businessId) {
       const filter = { businessId: new Types.ObjectId(businessId), archived: false };

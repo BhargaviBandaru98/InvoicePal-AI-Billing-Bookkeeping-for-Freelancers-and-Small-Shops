@@ -138,7 +138,7 @@
   "trackStock": "स्टॉक का हिसाब रखें",
   "openingStock": "शुरुआती स्टॉक",
   "stockNow": "अभी स्टॉक: {qty}",
-  "stockChangeLater": "स्टॉक, स्टॉक एडजस्टमेंट से बदलेगा, यह जल्द आ रहा है।",
+  "stockChangeLater": "पहले सामान सेव करें, फिर उसे खोलकर स्टॉक डालें।",
   "lowStockAt": "स्टॉक इतना रह जाए तो बताएँ (वैकल्पिक)",
   "lowStock": "स्टॉक कम",
   "inStock": "स्टॉक में {qty}",
@@ -428,5 +428,13 @@
   "expenseAiOff": "अभी AI से पढ़ना उपलब्ध नहीं है। फ़ॉर्म भरें।",
   "expenseNoteRead": "आपके नोट से भरा गया। जाँच कर सेव करें।",
   "expenseNoteUnsure": "हमें पक्का नहीं कि नोट सही पढ़ा गया। रकम और तारीख़ जाँच लें।",
-  "expenseNoteNotRead": "हम नोट पढ़ नहीं पाए। ख़र्च ख़ुद भरें।"
+  "expenseNoteNotRead": "हम नोट पढ़ नहीं पाए। ख़र्च ख़ुद भरें।",
+  "changeStock": "स्टॉक बदलें",
+  "stockCameIn": "आया",
+  "stockWentOut": "गया",
+  "stockCounted": "मैंने गिना",
+  "stockWentOutHelp": "ख़राब, लौटाया या दुकान में इस्तेमाल हुआ। बिल से स्टॉक अपने आप घटता है।",
+  "stockQuantity": "मात्रा ({unit})",
+  "dashLowStock": "{count, plural, =1{1 सामान का स्टॉक कम है} other{{count} सामानों का स्टॉक कम है}}",
+  "noLowStock": "किसी सामान का स्टॉक कम नहीं है"
 }
