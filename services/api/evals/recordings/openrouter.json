@@ -1,0 +1,156 @@
+{
+  "provider": "openrouter",
+  "model": "meta/muse-ember-1.1:free",
+  "replies": {
+    "ddc1f8b48794f658": {
+      "input": "2 bags ACC cement 420 each, loading charges 100, Venkatesh Rao",
+      "text": "{\"intent\":\"sale\",\"language\":\"en\",\"party\":{\"name\":\"Venkatesh Rao\",\"confidence\":0.95},\"items\":[{\"name\":\"ACC cement\",\"quantity\":2,\"unit\":\"bags\",\"rate\":420,\"discount\":null,\"confidence\":0.95},{\"name\":\"loading charges\",\"quantity\":1,\"unit\":null,\"rate\":100,\"discount\":null,\"confidence\":0.85}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2411,
+      "ms": 5429
+    },
+    "9f95dab3e1462bcf": {
+      "input": "3 cotton sarees at 800 each less 100 discount for Anjali Sharma",
+      "text": "{\"intent\":\"sale\",\"language\":\"en\",\"party\":{\"name\":\"Anjali Sharma\",\"confidence\":0.99},\"items\":[{\"name\":\"cotton sarees\",\"quantity\":3,\"unit\":null,\"rate\":800,\"discount\":100,\"confidence\":0.99}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 1901,
+      "ms": 3579
+    },
+    "3134868e36257c37": {
+      "input": "tea powder 1 packet 165, milk 2 litres 112 for Sita",
+      "text": "{\"intent\":\"sale\",\"language\":\"en\",\"party\":{\"name\":\"Sita\",\"confidence\":0.95},\"items\":[{\"name\":\"tea powder\",\"quantity\":1,\"unit\":\"packet\",\"rate\":165,\"discount\":null,\"confidence\":0.9},{\"name\":\"milk\",\"quantity\":2,\"unit\":\"litres\",\"rate\":112,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2103,
+      "ms": 3597
+    },
+    "4a2e6c16cf49f287": {
+      "input": "2 kg tomatoes 40 per kg, 1 kg onion 35",
+      "text": "{\"intent\":\"sale\",\"language\":\"en\",\"party\":{\"name\":null,\"confidence\":1},\"items\":[{\"name\":\"tomatoes\",\"quantity\":2,\"unit\":\"kg\",\"rate\":40,\"discount\":null,\"confidence\":1},{\"name\":\"onion\",\"quantity\":1,\"unit\":\"kg\",\"rate\":35,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 1780,
+      "ms": 3358
+    },
+    "434e5e5fd6d97165": {
+      "input": "3 curd packets, 2 litre milk, 1 bread 45 for Venkatesh",
+      "text": "{\"intent\": \"sale\", \"language\": \"en\", \"party\": {\"name\": \"Venkatesh\", \"confidence\": 1.0}, \"items\": [{\"name\": \"curd\", \"quantity\": 3, \"unit\": \"packets\", \"rate\": null, \"discount\": null, \"confidence\": 1.0}, {\"name\": \"milk\", \"quantity\": 2, \"unit\": \"litre\", \"rate\": null, \"discount\": null, \"confidence\": 1.0}, {\"name\": \"bread\", \"quantity\": 1, \"unit\": null, \"rate\": 45, \"discount\": null, \"confidence\": 0.6}], \"statedTotal\": null, \"notes\": null}",
+      "tokens": 2373,
+      "ms": 3904
+    },
+    "9363d1a2976f75ee": {
+      "input": "Lakshmi Devi will pay later: 1 kg basmati 140",
+      "text": "{\"intent\":\"sale\",\"language\":\"en\",\"party\":{\"name\":\"Lakshmi Devi\",\"confidence\":1.0},\"items\":[{\"name\":\"basmati\",\"quantity\":1,\"unit\":\"kg\",\"rate\":140,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":\"will pay later\"}",
+      "tokens": 2040,
+      "ms": 3201
+    },
+    "5354f92402c6933c": {
+      "input": "aadha kilo arhar dal aur ek pav ghee Sita Reddy ko",
+      "text": "{\"intent\": \"sale\", \"language\": \"hi\", \"party\": {\"name\": \"Sita Reddy\", \"confidence\": 0.95}, \"items\": [{\"name\": \"arhar dal\", \"quantity\": 0.5, \"unit\": \"kilo\", \"rate\": null, \"discount\": null, \"confidence\": 0.95}, {\"name\": \"ghee\", \"quantity\": 1, \"unit\": \"pav\", \"rate\": null, \"discount\": null, \"confidence\": 0.9}], \"statedTotal\": null, \"notes\": null}",
+      "tokens": 5244,
+      "ms": 12667
+    },
+    "bda3939ec0670bcb": {
+      "input": "Irfan bhai ko dhai kilo basmati chawal 350 rupaye mein",
+      "text": "{\"intent\":\"sale\",\"language\":\"hi\",\"party\":{\"name\":\"Irfan bhai\",\"confidence\":0.95},\"items\":[{\"name\":\"basmati chawal\",\"quantity\":2.5,\"unit\":\"kilo\",\"rate\":350,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 4064,
+      "ms": 10064
+    },
+    "f394e71bec13fbd3": {
+      "input": "सीता रेड्डी के लिए 3 सूती साड़ी 850 रुपये वाली",
+      "text": "{\"intent\":\"sale\",\"language\":\"hi\",\"party\":{\"name\":\"सीता रेड्डी\",\"confidence\":0.95},\"items\":[{\"name\":\"सूती साड़ी\",\"quantity\":3,\"unit\":null,\"rate\":850,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 3232,
+      "ms": 6971
+    },
+    "5bed35ccf647ae43": {
+      "input": "दस अंडे सत्तर रुपये",
+      "text": "{\"intent\":\"sale\",\"language\":\"hi\",\"party\":{\"name\":null,\"confidence\":1.0},\"items\":[{\"name\":\"अंडे\",\"quantity\":10,\"unit\":null,\"rate\":70,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2149,
+      "ms": 3751
+    },
+    "5e52215ec730ed9b": {
+      "input": "1 किलो टमाटर 40, 1 किलो प्याज 35, इरफान",
+      "text": "{\"intent\":\"sale\",\"language\":\"hi\",\"party\":{\"name\":\"इरफान\",\"confidence\":0.95},\"items\":[{\"name\":\"टमाटर\",\"quantity\":1,\"unit\":\"किलो\",\"rate\":40,\"discount\":null,\"confidence\":0.6},{\"name\":\"प्याज\",\"quantity\":1,\"unit\":\"किलो\",\"rate\":35,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2204,
+      "ms": 4748
+    },
+    "0b6eeebaf3fced19": {
+      "input": "श्रीनिवास को 4 कॉपी 240 रुपये, छूट 20 रुपये",
+      "text": "{\"intent\":\"sale\",\"language\":\"hi\",\"party\":{\"name\":\"श्रीनिवास\",\"confidence\":0.95},\"items\":[{\"name\":\"कॉपी\",\"quantity\":4,\"unit\":null,\"rate\":240,\"discount\":20,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2069,
+      "ms": 4925
+    },
+    "cdcdec42de46626d": {
+      "input": "रवि को बारह अंडे और एक लीटर दूध 56 रुपये",
+      "text": "{\"intent\":\"sale\",\"language\":\"hi\",\"party\":{\"name\":\"रवि\",\"confidence\":0.95},\"items\":[{\"name\":\"अंडे\",\"quantity\":12,\"unit\":null,\"rate\":null,\"discount\":null,\"confidence\":0.95},{\"name\":\"दूध\",\"quantity\":1,\"unit\":\"लीटर\",\"rate\":56,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":\"56 रुपये written after both items; may be combined amount, not called total\"}",
+      "tokens": 5194,
+      "ms": 13271
+    },
+    "a4e41d1095d8b275": {
+      "input": "इरफान को 5 किलो आटा 230 रुपये",
+      "text": "{\"intent\":\"sale\",\"language\":\"hi\",\"party\":{\"name\":\"इरफान\",\"confidence\":0.95},\"items\":[{\"name\":\"आटा\",\"quantity\":5,\"unit\":\"किलो\",\"rate\":230,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 1921,
+      "ms": 5612
+    },
+    "196f1655f063a050": {
+      "input": "రమేష్‌కు డజను గుడ్లు 84 రూపాయలు",
+      "text": "{\"intent\":\"sale\",\"language\":\"te\",\"party\":{\"name\":\"రమేష్\",\"confidence\":0.95},\"items\":[{\"name\":\"గుడ్లు\",\"quantity\":1,\"unit\":\"డజను\",\"rate\":84,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 3602,
+      "ms": 9434
+    },
+    "6b9346c7d0f8e236": {
+      "input": "రెండు ప్యాకెట్లు ఉప్పు 28, మూడు సబ్బులు 35",
+      "text": "{\"intent\":\"sale\",\"language\":\"te\",\"party\":{\"name\":null,\"confidence\":1.0},\"items\":[{\"name\":\"ఉప్పు\",\"quantity\":2,\"unit\":\"ప్యాకెట్లు\",\"rate\":28,\"discount\":null,\"confidence\":0.6},{\"name\":\"సబ్బులు\",\"quantity\":3,\"unit\":null,\"rate\":35,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2720,
+      "ms": 5488
+    },
+    "da45bd06bc0deecd": {
+      "input": "అంజలికి 2 కిలోల ఉల్లిపాయలు 70, 3 కిలోల బంగాళాదుంపలు 90",
+      "text": "{\"intent\":\"sale\",\"language\":\"te\",\"party\":{\"name\":\"అంజలి\",\"confidence\":0.95},\"items\":[{\"name\":\"ఉల్లిపాయలు\",\"quantity\":2,\"unit\":\"కిలోల\",\"rate\":70,\"discount\":null,\"confidence\":0.6},{\"name\":\"బంగాళాదుంపలు\",\"quantity\":3,\"unit\":\"కిలోల\",\"rate\":90,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2289,
+      "ms": 6800
+    },
+    "bf1fed03e5c65ca6": {
+      "input": "ఇర్ఫాన్‌కు రెండున్నర కిలోల బాస్మతి బియ్యం 350 రూపాయలు",
+      "text": "{\"intent\":\"sale\",\"language\":\"te\",\"party\":{\"name\":\"ఇర్ఫాన్\",\"confidence\":0.95},\"items\":[{\"name\":\"బాస్మతి బియ్యం\",\"quantity\":2.5,\"unit\":\"కిలోల\",\"rate\":350,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2313,
+      "ms": 11236
+    },
+    "bb3bd0c7a8791d6d": {
+      "input": "సురేష్ బాబుకు పది బస్తాల సిమెంట్ బస్తా 410 రూపాయలు",
+      "text": "{\"intent\":\"sale\",\"language\":\"te\",\"party\":{\"name\":\"సురేష్ బాబు\",\"confidence\":0.95},\"items\":[{\"name\":\"సిమెంట్\",\"quantity\":10,\"unit\":\"బస్తాల\",\"rate\":410,\"discount\":null,\"confidence\":0.9}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2722,
+      "ms": 5222
+    },
+    "3d7c9a89d03f6624": {
+      "input": "శ్రీనివాస్‌కు 4 నోట్‌బుక్‌లు ఒక్కోటి 60 రూపాయలు",
+      "text": "{\"intent\": \"sale\", \"language\": \"te\", \"party\": {\"name\": \"శ్రీనివాస్\", \"confidence\": 0.95}, \"items\": [{\"name\": \"నోట్‌బుక్‌లు\", \"quantity\": 4, \"unit\": null, \"rate\": 60, \"discount\": null, \"confidence\": 0.95}], \"statedTotal\": null, \"notes\": null}",
+      "tokens": 1975,
+      "ms": 3458
+    },
+    "20bc00ec072499b8": {
+      "input": "Lakshmi ki iravai guddlu 140 rupayalu",
+      "text": "{\"intent\":\"sale\",\"language\":\"te\",\"party\":{\"name\":\"Lakshmi\",\"confidence\":0.95},\"items\":[{\"name\":\"guddlu\",\"quantity\":20,\"unit\":null,\"rate\":140,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2575,
+      "ms": 5887
+    },
+    "c1319eff5a4b92f9": {
+      "input": "10 kilola bellam kilo 60, Anjali ki",
+      "text": "{\"intent\":\"sale\",\"language\":\"mixed\",\"party\":{\"name\":\"Anjali\",\"confidence\":0.95},\"items\":[{\"name\":\"bellam\",\"quantity\":10,\"unit\":\"kilo\",\"rate\":60,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 3266,
+      "ms": 7256
+    },
+    "528853e88ccd05e1": {
+      "input": "Suresh Naidu ki moodu cheeralu okkoti 850",
+      "text": "{\"intent\":\"sale\",\"language\":\"mixed\",\"party\":{\"name\":\"Suresh Naidu\",\"confidence\":0.95},\"items\":[{\"name\":\"cheeralu\",\"quantity\":3,\"unit\":null,\"rate\":850,\"discount\":null,\"confidence\":0.9}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2060,
+      "ms": 3367
+    },
+    "3479c18fc0cd96e0": {
+      "input": "Anjali ki mudu kilola bangaladumpa 90",
+      "text": "{\"intent\":\"sale\",\"language\":\"mixed\",\"party\":{\"name\":\"Anjali\",\"confidence\":0.95},\"items\":[{\"name\":\"bangaladumpa\",\"quantity\":3,\"unit\":\"kilo\",\"rate\":90,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2722,
+      "ms": 5385
+    },
+    "2879cef402ad4d2c": {
+      "input": "రమేష్‌కు పదిహేను గుడ్లు, రెండు సబ్బులు 70 రూపాయలు",
+      "text": "{\"intent\":\"sale\",\"language\":\"te\",\"party\":{\"name\":\"రమేష్\",\"confidence\":0.95},\"items\":[{\"name\":\"గుడ్లు\",\"quantity\":15,\"unit\":null,\"rate\":null,\"discount\":null,\"confidence\":0.95},{\"name\":\"సబ్బులు\",\"quantity\":2,\"unit\":null,\"rate\":70,\"discount\":null,\"confidence\":0.6}],\"statedTotal\":null,\"notes\":null}",
+      "tokens": 2922,
+      "ms": 5351
+    }
+  }
+}

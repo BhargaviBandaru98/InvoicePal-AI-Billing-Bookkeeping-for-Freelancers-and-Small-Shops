@@ -28,6 +28,8 @@ jobs:
       - run: npm run typecheck --workspace services/api
       - name: Unit tests
         run: npm test --workspace services/api
+      - name: Agent eval (D24, from the recorded model replies)
+        run: npm run eval:agents
       - name: Integration tests (real MongoDB and Redis in Docker)
         run: npm run test:integration --workspace services/api
       - name: Docker image builds

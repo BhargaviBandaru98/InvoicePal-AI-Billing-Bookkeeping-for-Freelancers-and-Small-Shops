@@ -6,7 +6,7 @@ import type { FileStore } from '../../files/store.js';
 import { UNITS } from '../../data/masters.js';
 import { Extraction } from '../extraction.js';
 import { defineAgent, defineStep, type StepContext, type StepResult } from '../runtime.js';
-import { checkExtraction } from './check.js';
+import { checkExtraction, doubtLineAmounts } from './check.js';
 import { parseBill } from './parser.js';
 import { EXTRACTION_JSON_SCHEMA, extractInstructions, PROMPT_VERSION } from './prompt.js';
 
@@ -72,7 +72,7 @@ async function readWithRouter(
   if (result.kind === 'failed') throw new Error(result.error);
   if (result.kind === 'busy') return { output: result, model: null, promptVersion: PROMPT_VERSION, tokens: null, costPaise: 0 };
   // The owner chose sale or expense; the model does not change it.
-  const extraction = { ...result.output, intent: input.intent };
+  const extraction = doubtLineAmounts({ ...result.output, intent: input.intent }, input.items);
   const { sure, unsure } = checkExtraction(extraction, input.customers, input.items);
   return {
     output: { kind: 'read' as const, extraction, sure, unsure },
@@ -93,7 +93,7 @@ export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; 
   const { router, speech, files } = deps;
   return defineAgent({
     name: 'extractor',
-    version: '3',
+    version: '4',
     steps: {
       transcribe: defineStep({
         name: 'transcribe',

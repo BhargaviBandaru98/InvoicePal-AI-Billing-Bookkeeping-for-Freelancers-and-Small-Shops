@@ -122,11 +122,38 @@ describe('our own bill parser (D17)', () => {
     expect(result.extraction.items[0]).toMatchObject({ rate: 500, confidence: 0.6 });
   });
 
-  it('is not sure about an item that is not in the list, or only partly matches', () => {
+  it('is not sure about an item that is not in the list, and knows one by part of its name', () => {
     expect(parse('2 kg mangoes 100').unsure).toContain('item not in the list');
     const partly = parse('2 kg rice 121');
+    // Read right, so no model is asked; the draft highlights the match for the owner (D24).
     expect(partly.matches[0]).toMatchObject({ id: 'rice', how: 'part' });
-    expect(partly.sure).toBe(false);
+    expect(partly.sure).toBe(true);
+  });
+
+  it.each([
+    ['Ravi Kumar 2 kg chawal 60', 'ravi'],
+    ['2 kg chawal 60 for Lakshmi', 'lakshmi'],
+    ['2 kg chawal 60 Ramesh', 'ramesh'],
+    ['Bill for Ramesh: 2 kg chawal 60', 'ramesh'],
+    ['do kilo chawal 60 Ravi bhai ko', 'ravi'],
+    ['Ramesh ku rendu kilola chawal kilo 60', 'ramesh'],
+    ['రమేష్\u200cకు 2 కిలోల బియ్యం కిలో 60 రూపాయలు', 'ramesh'],
+  ])('finds the customer wherever the name is: %s', (text, customer) => {
+    const result = parse(text);
+    expect(result).toMatchObject({ sure: true, party: { id: customer } });
+    expect(result.extraction.items).toMatchObject([{ quantity: 2, unit: 'KGS', rate: 60 }]);
+  });
+
+  it('reads one of a unit, parts of a unit and where the money is, and never a phone number', () => {
+    const items = (text: string) => parse(text).extraction.items;
+    expect(items('kilo cheeni 45, paav kilo chawal')).toMatchObject([
+      { quantity: 1, unit: 'KGS', rate: 45 },
+      { quantity: 0.25, unit: 'KGS', rate: null },
+    ]);
+    expect(items('one and a half kg sugar at 44')).toMatchObject([{ quantity: 1.5, rate: 44 }]);
+    expect(items('2 lux soap rs 35')).toMatchObject([{ quantity: 2, rate: 35 }]);
+    expect(items('500 ml tel for 80 rupees')).toMatchObject([{ quantity: 0.5, unit: 'LTR', rate: 160 }]);
+    expect(items('2 kg sugar 90, call 9876543210')).toMatchObject([{ quantity: 2, rate: 45 }]);
   });
 
   it('is not sure about an unknown customer, a discount, left-over numbers or no quantity', () => {

@@ -100,6 +100,30 @@ describe('planning the draft (D21)', () => {
     ]);
   });
 
+  it('gives the line in the item\'s own unit, whatever unit was said', () => {
+    const eggs: ItemRecord = { ...rice, id: 'i2', name: 'Eggs', unit: 'PCS', ratePaise: 700 };
+    const lists = { customer: ravi, items: new Map([['i1', rice], ['i2', eggs]]) };
+    const line = (id: string, x: Partial<Extraction['items'][number]>) =>
+      planDraft(reading({ items: [{ ...reading().items[0]!, ...x }] }), { customer: sure('c1'), items: [sure(id)] }, lists, 'd');
+    expect(line('i2', { quantity: 1, unit: 'dozen', rate: 84 })).toMatchObject({ input: { lines: [{ unit: 'PCS', qty: 12_000, ratePaise: 700 }] }, flags: [] });
+    // A price said with grams is the kilo's, or the whole line's: never a price for one gram.
+    expect(line('i1', { quantity: 250, unit: 'g', rate: 60 }).input.lines[0]).toMatchObject({ unit: 'KGS', qty: 250, ratePaise: 6000 });
+    expect(line('i1', { quantity: 250, unit: 'g', rate: 15 }).input.lines[0]).toMatchObject({ unit: 'KGS', qty: 250, ratePaise: 6000 });
+    expect(line('i1', { quantity: 250, unit: 'g', rate: null }).input.lines[0]).toMatchObject({ unit: 'KGS', ratePaise: 6050 });
+  });
+
+  it('takes a price it doubts as the amount for the line when the list price says so (D24)', () => {
+    const plan = (confidence: number) =>
+      planDraft(
+        reading({ items: [{ name: 'chawal', quantity: 2, unit: 'kg', rate: 120, discount: null, confidence }] }),
+        { customer: sure('c1'), items: [sure('i1')] },
+        records,
+        'd',
+      );
+    expect(plan(0.6)).toMatchObject({ input: { lines: [{ ratePaise: 6000 }] }, flags: [{ code: 'low_confidence', line: 0 }] });
+    expect(plan(0.95)).toMatchObject({ input: { lines: [{ ratePaise: 12_000 }] }, flags: [] });
+  });
+
   it('keeps an item not in the list as said, at GST 0, and highlights everything unsure', () => {
     const r = reading({
       party: { name: 'Ravi', confidence: 0.5 },

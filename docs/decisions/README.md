@@ -28,3 +28,4 @@ changes only by editing both, with the new reason and the date.
 | [D21](D21-ledger-agent.md) | The Ledger agent: a sale's reading becomes a draft invoice | Decided 2026-12-12 |
 | [D22](D22-capture-review-screens.md) | App screens for capture and review | Decided 2026-12-12 |
 | [D23](D23-staff-agent-runs.md) | Who is staff, and the Agent runs page | Decided 2026-12-12 |
+| [D24](D24-agent-eval.md) | The agent eval and its accuracy bars | Decided 2026-12-12 |

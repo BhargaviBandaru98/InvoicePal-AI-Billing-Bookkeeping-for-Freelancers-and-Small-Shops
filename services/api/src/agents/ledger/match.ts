@@ -1,3 +1,4 @@
+import { HONORIFICS } from '../extractor/words.js';
 import { foldKey } from '../script.js';
 
 /** A customer or item to match against: its main name first, then its saved aliases. */
@@ -9,8 +10,14 @@ export type Match = { id: string; score: number; how: MatchHow };
 /** At or above: a match. From LOW_MATCH up to it: a match shown highlighted. Below LOW_MATCH: unmatched (D17). */
 export const SURE_MATCH = 0.85;
 export const LOW_MATCH = 0.7;
-/** One word of a longer name: matched, but highlighted. */
+/** Some words of a longer name: matched, but highlighted. */
 const PART_MATCH = 0.8;
+
+/**
+ * Whether the name itself was read right, so asking a model to read the bill again would not help (D24): a sure
+ * match, or whole words of a longer name ("Ravi" for "Ravi Kumar"), which the draft highlights for the owner.
+ */
+export const readRight = (match: Match): boolean => match.score >= SURE_MATCH || match.how === 'part';
 
 /** Edit distance (insert, delete, change one letter). */
 function distance(a: string, b: string): number {
@@ -34,6 +41,11 @@ export function similarity(a: string, b: string): number {
 
 const words = (text: string) => text.split(/\s+/).map(foldKey).filter(Boolean);
 
+/** Whether the spoken words are some of a longer name's: "surf excel" of "Surf Excel 1kg", "notebooks" of "Notebook 200 pages". */
+function isPart(spoken: string[], name: string[]): boolean {
+  return spoken.length > 0 && spoken.length < name.length && spoken.every((s) => name.some((n) => similarity(s, n) >= SURE_MATCH));
+}
+
 /** How well one spoken name fits one candidate, and why. */
 function score(spoken: string, candidate: Candidate): { score: number; how: MatchHow } {
   const plain = spoken.trim().toLowerCase();
@@ -47,8 +59,8 @@ function score(spoken: string, candidate: Candidate): { score: number; how: Matc
     // Same key: the same name in another script or spelling; a hair below an exact match.
     const spelled = key === foldKey(name) ? 0.97 : similarity(key, foldKey(name));
     if (spelled > best.score) best = { score: spelled, how: 'spelling' };
-    // One word of a longer name ("Ravi" for "Ravi Kumar", "rice" for "Sona Masoori Rice"): a highlighted match.
-    if (best.score < PART_MATCH && words(name).length > 1 && words(name).includes(key)) {
+    // "Ravi" for "Ravi Kumar", "rice" for "Sona Masoori Rice": a highlighted match.
+    if (best.score < PART_MATCH && isPart(words(spoken), words(name))) {
       best = { score: PART_MATCH, how: 'part' };
     }
   });
@@ -70,3 +82,7 @@ export function matchName(spoken: string, candidates: readonly Candidate[]): Mat
   if (second && first.score - second.score < 0.05) return { ...first, score: Math.min(first.score, LOW_MATCH) };
   return first;
 }
+
+/** A customer's name as said, without words of respect: "Irfan bhai", "Anjali ji", "రవి గారు". */
+export const matchCustomer = (spoken: string, customers: readonly Candidate[]): Match | null =>
+  matchName(spoken.split(/\s+/).filter((word) => !HONORIFICS.has(word.toLowerCase())).join(' '), customers);

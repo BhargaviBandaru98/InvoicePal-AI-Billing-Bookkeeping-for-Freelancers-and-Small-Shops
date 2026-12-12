@@ -13,6 +13,7 @@
     "test": "vitest run test/unit",
     "worker:ping": "tsx --env-file=../../.env scripts/ping.ts",
     "ai:check": "tsx --env-file=../../.env scripts/ai-check.ts",
+    "eval:agents": "tsx evals/main.ts",
     "storage:cors": "tsx --env-file=../../.env scripts/storage-cors.ts",
     "test:integration": "vitest run test/integration"
   },
