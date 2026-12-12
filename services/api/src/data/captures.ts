@@ -1,5 +1,5 @@
 import mongoose, { Schema, Types } from 'mongoose';
-import { Extraction } from '../agents/extraction.js';
+import { CaptureExpense, Extraction } from '../agents/extraction.js';
 
 export const CAPTURE_INTENTS = ['sale', 'expense'] as const;
 export type CaptureIntent = (typeof CAPTURE_INTENTS)[number];
@@ -52,7 +52,9 @@ export type CaptureRecord = {
   /** What the voice note said; null until transcribed. */
   transcript: string | null;
   extraction: Extraction | null;
-  /** Whether the extraction was read with confidence (D17); null until extracted. */
+  /** What was read from the photo of an expense (D30), which has no extraction; null until then. */
+  expense: CaptureExpense | null;
+  /** Whether the reading is one to trust (D17, D30); null until extracted. */
   sure: boolean | null;
   /** Internal: lets a job that runs again skip the AI when it already answered. */
   extractedBy: ExtractedBy | null;
@@ -81,6 +83,8 @@ export interface CaptureStore {
   saveTranscript(businessId: string, id: string, transcript: string): Promise<boolean>;
   /** Saves a reading of the bill, so a job that runs again does not read it twice; clears aiBusyUntil. */
   saveExtraction(businessId: string, id: string, extraction: Extraction, sure: boolean, by: ExtractedBy): Promise<boolean>;
+  /** Saves what was read from the photo of an expense (D30); clears aiBusyUntil. */
+  saveExpense(businessId: string, id: string, expense: CaptureExpense, sure: boolean): Promise<boolean>;
   /** Every AI provider is out of quota: the job waits until then; false if already ready or failed. */
   waitForAi(businessId: string, id: string, until: Date): Promise<boolean>;
   /** Links the draft invoice the Ledger agent made and what the owner must check on it (D21). */
@@ -102,6 +106,7 @@ export type CaptureDoc = {
   fileKey: string | null;
   transcript: string | null;
   extraction: unknown;
+  expense: unknown;
   sure: boolean | null;
   extractedBy: ExtractedBy | null;
   aiBusyUntil: Date | null;
@@ -123,8 +128,9 @@ const captureSchema = new Schema<CaptureDoc>(
     text: { type: String, default: null },
     fileKey: { type: String, default: null },
     transcript: { type: String, default: null },
-    // Checked against the Extraction schema before it is saved and when it is read.
+    // Each is checked against its schema before it is saved and when it is read.
     extraction: { type: Schema.Types.Mixed, default: null },
+    expense: { type: Schema.Types.Mixed, default: null },
     sure: { type: Boolean, default: null },
     extractedBy: { type: String, enum: [...EXTRACTED_BY, null], default: null },
     aiBusyUntil: { type: Date, default: null },
@@ -159,6 +165,8 @@ const toCapture = (doc: CaptureDoc & { _id: Types.ObjectId }): CaptureRecord => 
   fileKey: doc.fileKey ?? null,
   transcript: doc.transcript ?? null,
   extraction: doc.extraction === null || doc.extraction === undefined ? null : Extraction.parse(doc.extraction),
+  // Captures saved before D30 have no such field.
+  expense: doc.expense === null || doc.expense === undefined ? null : CaptureExpense.parse(doc.expense),
   sure: doc.sure,
   // Captures saved before D19 have neither field.
   extractedBy: doc.extractedBy ?? null,
@@ -201,6 +209,7 @@ export function createMongoCaptureStore(): CaptureStore {
           status: 'queued',
           step: null,
           extraction: null,
+          expense: null,
           sure: null,
           extractedBy: null,
           aiBusyUntil: null,
@@ -231,6 +240,9 @@ export function createMongoCaptureStore(): CaptureStore {
 
     saveExtraction: (businessId, id, extraction, sure, by) =>
       changed(businessId, id, { extraction: Extraction.parse(extraction), sure, extractedBy: by, aiBusyUntil: null }),
+
+    saveExpense: (businessId, id, expense, sure) =>
+      changed(businessId, id, { expense: CaptureExpense.parse(expense), sure, extractedBy: 'ai', aiBusyUntil: null }),
 
     waitForAi: (businessId, id, until) => changed(businessId, id, { aiBusyUntil: until }),
 

@@ -2,7 +2,7 @@ import type { ModelAdapter } from '../src/ai/model.js';
 import type { Provider } from '../src/ai/providers.js';
 import { createAiRouter, type AiRouter } from '../src/ai/router.js';
 import { processCapture } from '../src/worker/processors/capture.js';
-import { memoryFiles, memoryMasters, memoryInvoices, memoryCaptures, memoryProviderQuota, memoryRuns, noAi } from '../test/fakes.js';
+import { memoryExpenses, memoryFiles, memoryMasters, memoryInvoices, memoryCaptures, memoryProviderQuota, memoryRuns, noAi } from '../test/fakes.js';
 import { CUSTOMERS, ITEMS, type Bill, type CustomerKey, type ItemKey } from './bills.js';
 import type { Drafted } from './score.js';
 
@@ -52,7 +52,7 @@ export async function runBill(bill: Bill, models: Models | null): Promise<{ draf
   }
   await processCapture(
     {
-      ...{ captures, masters, invoices, runs, files: memoryFiles(), ai, clock: () => CAPTURED_AT },
+      ...{ captures, masters, expenses: memoryExpenses(), invoices, runs, files: memoryFiles(), ai, clock: () => CAPTURED_AT },
       accounts: {
         getBusiness: async () => ({
           ...{ id: BUSINESS, name: 'Eval Kirana', address: { line1: '1 Main Road', city: 'Hyderabad', pincode: '500001' } },

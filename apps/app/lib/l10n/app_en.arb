@@ -1900,5 +1900,37 @@
   "setItemGstRates": "Saved. Now set the GST rate on each of your items.",
   "@setItemGstRates": {
     "description": "After a shop starts charging GST: its items still have rate 0"
+  },
+  "expensePhotoHowTo": "A clear photo of a bill you paid, with the shop's name, the date and the total.",
+  "@expensePhotoHowTo": {
+    "description": "How to snap a purchase bill"
+  },
+  "stepReadingExpense": "Reading the shop, date and total",
+  "@stepReadingExpense": {
+    "description": "Progress step while the photo of an expense is read"
+  },
+  "expenseRead": "Read from your photo. Check it, then save.",
+  "@expenseRead": {
+    "description": "On the expense form, filled from a photo that was read well"
+  },
+  "expenseReadUnsure": "Some of the bill was hard to read. Check the amount, the date and the shop with your bill.",
+  "@expenseReadUnsure": {
+    "description": "On the expense form, filled from a photo that was hard to read"
+  },
+  "expenseNotRead": "We could not read this bill. Fill it in yourself; the photo is kept with it.",
+  "@expenseNotRead": {
+    "description": "On the expense form, when the photo could not be read"
+  },
+  "expenseCategorySuggested": "Our guess from the bill. Change it if needed.",
+  "@expenseCategorySuggested": {
+    "description": "Under the category that AI suggested"
+  },
+  "seeBillPhoto": "See the bill photo",
+  "@seeBillPhoto": {
+    "description": "Opens the photo kept with an expense"
+  },
+  "photoNotLoaded": "The photo could not be loaded.",
+  "@photoNotLoaded": {
+    "description": "When the photo of a bill cannot be shown"
   }
 }

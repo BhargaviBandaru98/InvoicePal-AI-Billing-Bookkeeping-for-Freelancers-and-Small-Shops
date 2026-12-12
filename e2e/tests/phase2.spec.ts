@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { alert, choose, dialog, enableSemantics, type } from './flutter.ts';
 
 // One new shop goes through the main flows in order (D16): set up, masters, bill, share, payments, ledger,
-// dashboard, expenses. The bill: 1 kg rice at ₹60.50 including 5% GST, same state → total ₹61.00 after round-off.
+// dashboard, expenses, one of them with a photo. The bill: 1 kg rice at ₹60.50 including 5% GST, same state →
+// total ₹61.00 after round-off.
 test.describe.configure({ mode: 'serial' });
 
 let page: Page;
@@ -200,5 +201,26 @@ test('keeps the expense log and remembers the vendor (F6)', async () => {
   await type(page, 'Paid to (optional)', 'sri traders');
   await expect(page.getByRole('group', { name: /Same as the last time you paid them/ })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Stock purchase' }).last()).toBeChecked();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('snaps a purchase bill and keeps its photo with the expense (F6, D30)', async () => {
+  await page.getByRole('button', { name: 'Snap a bill' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose photo' }).click();
+  // No model reads photos here (services.ts), so the owner fills in the form.
+  await (await chooser).setFiles('../apps/app/web/icons/Icon-192.png');
+  await expect(page.getByText('We could not read this bill')).toBeVisible({ timeout: 60_000 });
+  await type(page, 'Amount paid, with GST (₹)', '80');
+  await type(page, 'Paid to (optional)', 'Auto Anna');
+  await page.getByRole('checkbox', { name: 'Transport' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await page.getByRole('button', { name: /Auto Anna/ }).click();
+  const photo = page.waitForResponse(/\/v1\/captures\/[0-9a-f]{24}\/photo$/);
+  await page.getByRole('button', { name: 'See the bill photo' }).click();
+  expect((await photo).headers()['content-type']).toMatch(/^image\//);
+  await expect(page.getByRole('img', { name: 'See the bill photo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
 });

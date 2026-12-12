@@ -25,5 +25,5 @@ categories live, or how a correction is remembered.
 **Cost:** the month's list has no pages, and the choices read the shop's expenses (at most 200 vendors are returned).
 That is small for the shops this is for; if it gets slow, pages are the first step.
 
-**Next:** adding an expense by photo, voice or a typed line, the AI's category for a vendor never seen before, and
-keeping the bill's photo come with the capture part of F6.
+**Next:** an expense from a photo, the AI's category for a vendor never seen before, and keeping the bill's photo are in
+[D30](D30-expense-from-photo.md). By voice or a typed line is still to come.

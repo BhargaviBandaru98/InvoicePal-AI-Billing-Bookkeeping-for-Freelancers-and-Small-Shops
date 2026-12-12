@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { PAYMENT_MODES } from '../data/ledger.js';
 import { EXPENSE_CATEGORIES } from '../domain/expenses.js';
-import { amountSchema, indiaDateSchema, optionalText } from './invoice-validation.js';
+import { amountSchema, indiaDateSchema, optionalText, recordId } from './invoice-validation.js';
 
 // Mirrors ExpenseFields and the month parameter in packages/contract/openapi.yaml (D27).
 
@@ -18,6 +18,7 @@ export const expenseSchema = z
     ownCategory: optionalName(40),
     mode: z.enum(PAYMENT_MODES),
     note: optionalText(200),
+    captureId: recordId.nullable(),
   })
   .refine((e) => e.gstPaise < e.amountPaise, {
     message: 'The GST is included in the amount, so it is less than the amount',

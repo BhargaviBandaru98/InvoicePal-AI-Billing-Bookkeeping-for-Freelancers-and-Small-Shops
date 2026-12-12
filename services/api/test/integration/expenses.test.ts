@@ -32,6 +32,7 @@ const fields = (over: Partial<ExpenseFields> = {}): ExpenseFields => ({
   ownCategory: null,
   mode: 'upi',
   note: null,
+  captureId: null,
   ...over,
 });
 
@@ -62,7 +63,7 @@ describe('the expense store', () => {
     expect((await store.vendors(shop)).map((v) => v.name)).toEqual(['Sri Traders', 'Auto Anna']);
     expect(await store.ownCategories(shop)).toEqual(['Gifts', 'Tea']);
 
-    const changed = fields({ vendor: 'AUTO ANNA', category: 'transport', note: 'market' });
+    const changed = fields({ vendor: 'AUTO ANNA', category: 'transport', note: 'market', captureId: new Types.ObjectId().toString() });
     expect(await store.save(shop, expense.id, changed)).toEqual({ ...changed, id: expense.id });
     expect(await store.get(shop, expense.id)).toEqual({ ...changed, id: expense.id });
     expect(await store.vendors(shop)).toEqual([

@@ -122,6 +122,9 @@ abstract class CaptureApi {
   Future<Capture> create(String idempotencyKey, CaptureCreate capture);
   Future<Capture> get(String id);
 
+  /// The bill photo of capture [id] (D30).
+  Future<Uint8List> photo(String id);
+
   /// The business's AI captures today (D19).
   Future<AiUsage> usage();
 }
@@ -351,6 +354,9 @@ class GeneratedCaptureApi implements CaptureApi {
 
   @override
   Future<Capture> get(String id) => _call(() => _api.getCapture(id: id));
+
+  @override
+  Future<Uint8List> photo(String id) => _call(() => _api.getCapturePhoto(id: id));
 
   @override
   Future<AiUsage> usage() => _call(() => _api.getAiUsage());

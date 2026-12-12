@@ -201,7 +201,7 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
 
-  v1.use(expenseRoutes({ ...deps.accounts, expenses: deps.expenses, ...(deps.now ? { now: deps.now } : {}) }));
+  v1.use(expenseRoutes({ ...deps.accounts, expenses: deps.expenses, captures: deps.captures, ...(deps.now ? { now: deps.now } : {}) }));
 
   v1.use(staffRoutes({ ...deps.accounts, staff: deps.staff }));
 

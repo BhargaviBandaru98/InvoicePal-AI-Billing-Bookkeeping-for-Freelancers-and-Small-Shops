@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show base64Decode;
 import 'dart:typed_data';
 
 import 'package:invoicepal_api/invoicepal_api.dart';
@@ -768,7 +769,8 @@ class FakeExpenseApi implements ExpenseApi {
       ..category = f.category
       ..ownCategory = f.ownCategory
       ..mode = f.mode
-      ..note = f.note,
+      ..note = f.note
+      ..captureId = f.captureId,
   );
 
   void _check() {
@@ -902,6 +904,17 @@ class FakeCaptureApi implements CaptureApi {
     return testCapture(kind: capture.kind, text: capture.text, fileKey: capture.fileKey);
   }
 
+  /// A photo of one pixel.
+  @override
+  Future<Uint8List> photo(String id) async {
+    photos.add(id);
+    return base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    );
+  }
+
+  final photos = <String>[];
+
   @override
   Future<Capture> get(String id) async {
     gets++;
@@ -925,6 +938,8 @@ Capture testCapture({
   List<CaptureFlag> flags = const [],
   CaptureError? error,
   DateTime? aiBusyUntil,
+  CaptureExpense? expense,
+  bool? sure,
 }) => Capture(
   (b) => b
     ..id = id
@@ -956,7 +971,8 @@ Capture testCapture({
             ])
             ..statedTotal = null
             ..notes = null)
-    ..sure = items == null ? null : flags.isEmpty
+    ..expense = expense?.toBuilder()
+    ..sure = sure ?? (items == null ? null : flags.isEmpty)
     ..aiBusyUntil = aiBusyUntil
     ..invoiceId = invoiceId
     ..flags.replace(flags)

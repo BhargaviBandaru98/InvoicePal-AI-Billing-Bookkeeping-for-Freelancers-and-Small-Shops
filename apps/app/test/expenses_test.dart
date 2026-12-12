@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:invoicepal_app/core/api.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_test.dart' show pumpApp;
+import 'capture_test.dart' show poll;
 import 'fakes.dart';
 import 'masters_test.dart' show desktop, en, enter, phone, tapText;
 
@@ -41,7 +44,164 @@ ExpenseVendor _vendor(String name, ExpenseCategory category, [String? own]) => E
 ChoiceChip _chip(WidgetTester tester, String label) =>
     tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label).last);
 
+/// What the server read from the photo of a purchase bill (D30).
+CaptureExpense _read({String? vendor = 'Sri Traders', String? date = '2026-11-30', int? paise = 105000, int gst = 5000}) =>
+    CaptureExpense(
+      (b) => b
+        ..date = date
+        ..vendor = vendor
+        ..amountPaise = paise
+        ..gstPaise = gst
+        ..category = ExpenseCategory.supplies,
+    );
+
+/// Opens Expenses, takes a photo and shows the server's answer.
+Future<void> _snap(
+  WidgetTester tester,
+  FakeExpenseApi expenses,
+  FakeCaptureApi captures, {
+  Size size = desktop,
+  Map<String, Object> saved = en,
+}) async {
+  await pumpApp(
+    tester,
+    size: size,
+    saved: saved,
+    location: _list,
+    expenses: expenses,
+    captures: captures,
+    photos: ({required camera}) async => (bytes: Uint8List(9), contentType: 'image/jpeg'),
+  );
+  await tester.tap(find.byIcon(Icons.photo_camera_outlined));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.photo_library_outlined));
+  await tester.pump();
+  await poll(tester);
+  await tester.pumpAndSettle();
+}
+
+String _field(WidgetTester tester, String label) =>
+    tester.widget<TextFormField>(find.widgetWithText(TextFormField, label)).controller!.text;
+
 void main() {
+  testWidgets('a snapped bill fills the form; the owner checks and saves it, and the photo is kept (FR-6.1, D30)', (
+    tester,
+  ) async {
+    final expenses = FakeExpenseApi();
+    final captures = FakeCaptureApi()
+      ..answers.add(testCapture(id: 'cap1', kind: CaptureKind.image, status: CaptureStatus.ready, expense: _read(), sure: true));
+    await _snap(tester, expenses, captures);
+    expect(captures.created.single.intent, CaptureIntent.expense);
+    expect(captures.created.single.kind, CaptureKind.image);
+
+    expect(find.text('Read from your photo. Check it, then save.'), findsOneWidget);
+    expect(_field(tester, 'Amount paid, with GST (₹)'), '1050');
+    expect(_field(tester, 'GST in this amount (optional)'), '50');
+    expect(_field(tester, 'Paid to (optional)'), 'Sri Traders');
+    expect(find.text('Date: 30-11-2026'), findsOneWidget);
+    expect(_chip(tester, 'Supplies').selected, isTrue);
+    expect(find.text('Our guess from the bill. Change it if needed.'), findsOneWidget);
+
+    await tapText(tester, 'Stock purchase');
+    expect(find.text('Our guess from the bill. Change it if needed.'), findsNothing);
+    await tapText(tester, 'Save');
+    final made = expenses.expenses.single;
+    expect((made.date, made.vendor, made.amountPaise, made.gstPaise), ('2026-11-30', 'Sri Traders', 105000, 5000));
+    expect((made.category, made.captureId), (ExpenseCategory.stockPurchase, 'cap1'));
+
+    // Back on the list, in the bill's month. Opening the expense shows its photo, and a change keeps it.
+    expect(find.text('November 2026'), findsOneWidget);
+    await tapText(tester, 'Sri Traders');
+    await tapText(tester, 'See the bill photo');
+    expect(find.byType(Image), findsWidgets);
+    expect(captures.photos, ['cap1']);
+    await tapText(tester, 'Close');
+    await enter(tester, 'Note (optional)', 'market');
+    await tapText(tester, 'Save');
+    expect((expenses.expenses.single.note, expenses.expenses.single.captureId), ('market', 'cap1'));
+  });
+
+  testWidgets("a known vendor's category comes before the AI's guess (FR-6.3)", (tester) async {
+    final expenses = FakeExpenseApi(
+      vendors: [_vendor('Sri Traders', ExpenseCategory.other, 'Tea')],
+      own: ['Tea'],
+    );
+    final captures = FakeCaptureApi()
+      ..answers.add(testCapture(kind: CaptureKind.image, status: CaptureStatus.ready, expense: _read(), sure: true));
+    await _snap(tester, expenses, captures);
+    expect(_chip(tester, 'Tea').selected, isTrue);
+    expect(find.text('Same as the last time you paid them. Change it if needed.'), findsOneWidget);
+    // Another vendor: the guess from the bill again.
+    await enter(tester, 'Paid to (optional)', 'Someone else');
+    await tester.pumpAndSettle();
+    expect(_chip(tester, 'Supplies').selected, isTrue);
+  });
+
+  testWidgets('a bill that was hard to read says so; one not read is entered by hand, and keeps the photo', (
+    tester,
+  ) async {
+    final unsure = FakeCaptureApi()
+      ..answers.add(
+        testCapture(
+          kind: CaptureKind.image,
+          status: CaptureStatus.ready,
+          expense: _read(vendor: null, date: null, paise: null, gst: 0),
+          sure: false,
+        ),
+      );
+    await _snap(tester, FakeExpenseApi(), unsure);
+    expect(find.textContaining('Some of the bill was hard to read'), findsOneWidget);
+    expect(_field(tester, 'Amount paid, with GST (₹)'), '');
+    expect(_field(tester, 'GST in this amount (optional)'), '');
+    expect(find.text('Date: 18-12-2026'), findsOneWidget);
+    await tapText(tester, 'Cancel');
+    expect(find.text('No expenses this month'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    final expenses = FakeExpenseApi();
+    final notRead = FakeCaptureApi()
+      ..answers.add(testCapture(id: 'cap2', kind: CaptureKind.image, status: CaptureStatus.ready));
+    await _snap(tester, expenses, notRead);
+    expect(find.textContaining('We could not read this bill'), findsOneWidget);
+    await enter(tester, 'Amount paid, with GST (₹)', '80');
+    await tapText(tester, 'Transport');
+    await tapText(tester, 'Save');
+    expect((expenses.expenses.single.amountPaise, expenses.expenses.single.captureId), (8000, 'cap2'));
+  });
+
+  testWidgets('while AI is busy the owner can fill in the expense, and the photo is kept', (tester) async {
+    final captures = FakeCaptureApi()
+      ..answers.add(
+        testCapture(
+          id: 'cap3',
+          kind: CaptureKind.image,
+          status: CaptureStatus.processing,
+          aiBusyUntil: DateTime.utc(2026, 12, 18, 9),
+        ),
+      );
+    final expenses = FakeExpenseApi();
+    await pumpApp(
+      tester,
+      size: desktop,
+      saved: en,
+      location: '/app/expenses/photo',
+      expenses: expenses,
+      captures: captures,
+      photos: ({required camera}) async => (bytes: Uint8List(9), contentType: 'image/jpeg'),
+    );
+    await tester.tap(find.text('Choose photo'));
+    await tester.pump();
+    await poll(tester);
+    await tester.tap(find.text('Fill in the bill yourself'));
+    await tester.pumpAndSettle();
+    await enter(tester, 'Amount paid, with GST (₹)', '80');
+    await tapText(tester, 'Rent');
+    await tapText(tester, 'Save');
+    expect(expenses.expenses.single.captureId, 'cap3');
+    // The page was opened by its own address; the list under it still shows the new expense.
+    expect(find.text('Rent · ₹80.00'), findsOneWidget);
+  });
+
   testWidgets('a month shows its total and categories; a category filters; the arrows change the month (FR-6.1)', (
     tester,
   ) async {
@@ -218,6 +378,13 @@ void main() {
       await pumpApp(tester, size: phone, saved: {'settings.locale': code}, location: _list, expenses: api);
       expect(tester.takeException(), isNull);
       await tapText(tester, 'Sri Lakshmi Venkateswara Wholesale Traders');
+      expect(find.byType(TextFormField), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+
+      final captures = FakeCaptureApi()
+        ..answers.add(testCapture(kind: CaptureKind.image, status: CaptureStatus.ready, expense: _read(), sure: false));
+      await _snap(tester, FakeExpenseApi(), captures, size: phone, saved: {'settings.locale': code});
       expect(find.byType(TextFormField), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

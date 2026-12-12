@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -62,18 +63,17 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     _load();
   }
 
-  /// The form gives the date of the expense it saved or deleted; its month is shown.
-  Future<void> _open(Expense? expense) async {
-    final date = await showAppSheet<String>(context, builder: (_) => ExpenseForm(expense: expense));
-    if (date == null || !mounted) return;
-    _show(DateTime(int.parse(date.substring(0, 4)), int.parse(date.substring(5, 7))));
-  }
+  void _open(Expense? expense) => showAppSheet<void>(context, builder: (_) => ExpenseForm(expense: expense));
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final t = Theme.of(context).textTheme;
     final phone = screenSizeOf(context) == ScreenSize.phone;
+    // An expense was saved or deleted, on this page or from a photo: its month is shown.
+    ref.listen(expenseChangedProvider, (_, date) {
+      if (date != null) _show(DateTime(int.parse(date.substring(0, 4)), int.parse(date.substring(5, 7))));
+    });
     return SingleChildScrollView(
       padding: EdgeInsets.all(phone ? Space.lg : Space.xxl - 4),
       child: Align(
@@ -90,10 +90,21 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 runSpacing: Space.md,
                 children: [
                   Text(l.navExpenses, style: phone ? t.headlineSmall : t.headlineLarge),
-                  FilledButton.icon(
-                    onPressed: () => _open(null),
-                    icon: const Icon(Icons.add),
-                    label: Text(l.addExpense),
+                  Wrap(
+                    spacing: Space.sm,
+                    runSpacing: Space.sm,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => context.push('/app/expenses/photo'),
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: Text(l.snapBill),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => _open(null),
+                        icon: const Icon(Icons.add),
+                        label: Text(l.addExpense),
+                      ),
+                    ],
                   ),
                 ],
               ),

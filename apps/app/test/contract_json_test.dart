@@ -80,7 +80,8 @@ void main() {
         ..category = ExpenseCategory.stockPurchase
         ..ownCategory = null
         ..mode = PaymentMode.upi
-        ..note = null,
+        ..note = null
+        ..captureId = null,
     );
     expect(standardSerializers.serializeWith(ExpenseFields.serializer, expense), {
       'date': '2026-12-18',
@@ -91,6 +92,7 @@ void main() {
       'ownCategory': null,
       'mode': 'upi',
       'note': null,
+      'captureId': null,
     });
   });
 

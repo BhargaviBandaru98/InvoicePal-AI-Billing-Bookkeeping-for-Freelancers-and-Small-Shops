@@ -11,6 +11,7 @@ import '../../core/session.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
+import '../expenses/expense_form.dart';
 import '../invoices/invoice_common.dart' show chargesGst, currentBusiness, newIdempotencyKey;
 import 'devices.dart';
 
@@ -30,11 +31,12 @@ const pollEvery = Duration(milliseconds: 1500);
 const takingLongAfter = Duration(seconds: 90);
 
 /// Screen ID `capture.new`: speak, snap or type a sale (F1). The API reads it and the Ledger agent drafts the bill
-/// (D18 to D21); the steps tick as the capture moves, and the draft opens for review when it is ready. Expenses
-/// come with the expense log (Phase 5), so this screen makes sales only.
+/// (D18 to D21); the steps tick as the capture moves, and the draft opens for review when it is ready.
+/// Screen ID `expenses.photo`: snap a purchase bill; what was read fills the expense form on this page (D30).
 class CaptureScreen extends ConsumerStatefulWidget {
-  const CaptureScreen({super.key, required this.how});
+  const CaptureScreen({super.key, required this.how, this.intent = CaptureIntent.sale});
   final CaptureHow how;
+  final CaptureIntent intent;
 
   @override
   ConsumerState<CaptureScreen> createState() => _CaptureScreenState();
@@ -61,6 +63,11 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   /// Polls since the capture was made; counted rather than timed, so tests can move time on.
   int _polls = 0;
   Timer? _poll;
+
+  /// The expense form is open, with what was read from the photo, if anything.
+  bool _form = false;
+
+  bool get _expense => widget.intent == CaptureIntent.expense;
 
   CaptureApi get _api => ref.read(captureApiProvider);
 
@@ -155,7 +162,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       () async => CaptureCreate(
         (b) => b
           ..kind = CaptureKind.text
-          ..intent = CaptureIntent.sale
+          ..intent = widget.intent
           ..text = text,
       ),
     );
@@ -174,7 +181,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       return CaptureCreate(
         (b) => b
           ..kind = kind == UploadKind.audio ? CaptureKind.audio : CaptureKind.image
-          ..intent = CaptureIntent.sale
+          ..intent = widget.intent
           ..fileKey = fileKey,
       );
     });
@@ -225,7 +232,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       if (!mounted) return;
       setState(() => _capture = capture);
       if (capture.status == CaptureStatus.ready || capture.status == CaptureStatus.failed) _poll?.cancel();
-      if (capture.status == CaptureStatus.ready && capture.invoiceId != null) {
+      if (capture.status == CaptureStatus.ready && _expense) {
+        setState(() => _form = true);
+      } else if (capture.status == CaptureStatus.ready && capture.invoiceId != null) {
         // The draft replaces this screen, so Back goes to where the owner started.
         context.replace('/app/invoices/${capture.invoiceId}');
       }
@@ -246,7 +255,12 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     });
   }
 
-  void _fillYourself() => context.replace('/app/invoices/new');
+  void _fillYourself() {
+    if (!_expense) return context.replace('/app/invoices/new');
+    // An uploaded photo is kept with the expense, read or not.
+    _poll?.cancel();
+    setState(() => _form = true);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -273,15 +287,20 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
                 spacing: Space.sm,
                 children: [
                   IconButton(
-                    onPressed: () => context.canPop() ? context.pop() : context.go('/app/invoices'),
+                    onPressed: () => context.canPop() ? context.pop() : context.go(_expense ? '/app/expenses' : '/app/invoices'),
                     icon: const BackButtonIcon(),
                     tooltip: l.back,
                   ),
-                  Text(title, style: phone ? t.headlineSmall : t.headlineMedium),
+                  if (!_form) Text(title, style: phone ? t.headlineSmall : t.headlineMedium),
                 ],
               ),
               const SizedBox(height: Space.lg),
-              if (capture == null && !_sending) ..._composer(context) else _progress(context, capture),
+              if (_form)
+                ExpenseForm(capture: capture)
+              else if (capture == null && !_sending)
+                ..._composer(context)
+              else
+                _progress(context, capture),
             ],
           ),
         ),
@@ -308,7 +327,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     return [
       switch (widget.how) {
         CaptureHow.voice => Text(l.voiceHowTo, style: t.bodyLarge),
-        CaptureHow.photo => Text(l.photoHowTo, style: t.bodyLarge),
+        CaptureHow.photo => Text(_expense ? l.expensePhotoHowTo : l.photoHowTo, style: t.bodyLarge),
         CaptureHow.text => Text(l.textHowTo, style: t.bodyLarge),
       },
       const SizedBox(height: Space.lg),
@@ -408,10 +427,14 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     final steps = <(String, int)>[
       if (widget.how != CaptureHow.text) (l.stepUploading, 0),
       if (widget.how == CaptureHow.voice) (l.stepListening, 1),
-      (l.stepReading, 2),
-      (l.stepMatching, 3),
-      (chargesGst(currentBusiness(ref)) ? l.stepGst : l.stepTotals, 4),
-      (l.stepReady, 5),
+      if (_expense)
+        (l.stepReadingExpense, 2)
+      else ...[
+        (l.stepReading, 2),
+        (l.stepMatching, 3),
+        (chargesGst(currentBusiness(ref)) ? l.stepGst : l.stepTotals, 4),
+        (l.stepReady, 5),
+      ],
     ];
     // Where the capture is, on the same scale as the steps above.
     final at = switch (capture) {
