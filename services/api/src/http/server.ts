@@ -5,6 +5,7 @@ import { loadEnv, publicBaseUrl, s3Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoDeviceStore } from '../data/devices.js';
+import { createMongoExpenseStore } from '../data/expenses.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoLedgerStore } from '../data/ledger.js';
 import { createMongoMasterStore } from '../data/masters.js';
@@ -50,6 +51,7 @@ try {
     ledger: createMongoLedgerStore(),
     reminders: createMongoReminderStore(),
     devices: createMongoDeviceStore(),
+    expenses: createMongoExpenseStore(),
     pdfQueue,
     // Without S3 (development), upload links point at the API's own /dev-uploads route.
     files: createFileStore(s3Config(env), env.FILES_DIR, { baseUrl: publicBaseUrl(env) }),

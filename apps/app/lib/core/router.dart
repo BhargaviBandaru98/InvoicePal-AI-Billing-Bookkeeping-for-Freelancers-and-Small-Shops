@@ -8,6 +8,7 @@ import '../features/common/coming_soon_screen.dart';
 import '../features/common/more_screen.dart';
 import '../features/common/not_found_screen.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/expenses/expenses_screen.dart';
 import '../features/invoices/invoice_screen.dart';
 import '../features/invoices/invoices_screen.dart';
 import '../features/masters/customers_screen.dart';
@@ -72,6 +73,7 @@ GoRouter createRouter({
         'invoices.list' => const InvoicesScreen(),
         'customers.list' => const CustomersScreen(),
         'items.list' => const ItemsScreen(),
+        'expenses.list' => const ExpensesScreen(),
         'settings' => const SettingsScreen(),
         'more' => const MoreScreen(),
         _ => Builder(

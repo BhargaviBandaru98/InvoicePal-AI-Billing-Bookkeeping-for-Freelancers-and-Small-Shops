@@ -2,7 +2,36 @@
 
 _Last updated: 2026-12-12_
 
-## Current phase: Phase 4 — Payment reminders (in progress)
+## Current phase: Phase 5 — Expenses, summary and insights (in progress)
+
+### Done in Phase 5 (branch `phase-5/expenses`, FR-6.1 by form, FR-6.2, FR-6.3 without the AI, D27)
+- Contract first: `GET`/`POST /v1/expenses` (one month with its totals), `GET`/`PUT`/`DELETE /v1/expenses/:id`,
+  `GET /v1/expense-choices` (known vendors with their category, and the owner's own categories).
+- `services/api/src/domain/expenses.ts`: the categories and the month's sums (pure code). `src/data/expenses.ts`: the
+  `expenses` collection, always limited to the business. No AI and no job.
+- App: the Expenses page (month arrows, total, GST, categories as a filter, list) and the form to add, change or delete
+  one. A known vendor brings their last category, which the owner can change.
+- Checks: lint, typecheck, 348 API unit tests, 121 app tests. The integration tests of the store
+  (`test/integration/expenses.test.ts`) were run once against Atlas in a database of their own, since dropped.
+- Run in a browser on 2026-12-12: add, remembered vendor, edit form, delete, at desktop width and at 360 px in Telugu.
+- The e2e test has a new expense step. It and the sign-in step passed three runs in a row, against an API started
+  without Redis. **The full e2e suite was not run here** (see known issues); CI runs it.
+
+### Next
+- The capture part of F6 (D27): an expense by photo, voice or a typed line, the AI's category for a vendor never seen
+  before, and keeping the bill's photo.
+- Then manual stock adjustment and low-stock alerts (FR-9.1, FR-9.2), the monthly summary with its export (F7) and top
+  sellers (FR-9.3).
+
+### Known issues (Phase 5)
+- **The free Upstash Redis used for local runs is used up:** 500,000 commands a month, reached on 2026-12-12,
+  most likely by idle workers asking for jobs all day (not measured). Until it resets, or a Redis runs on this machine, the API and worker do not start
+  here, so PDFs, capture and the full e2e suite cannot be run locally. CI has its own Redis, and the planned server
+  (D8) runs its own too.
+- While Redis refuses, the worker tries again at once and logs every refusal (124,000 lines in under 90 minutes).
+- The new Hindi and Telugu strings need the native-speaker review.
+
+## Phase 4 — Payment reminders (built; PRs open)
 
 ### Done in Phase 4 (branch `phase-4/reminders`, FR-4.1 to FR-4.5 except the notification, D25)
 - Contract first: `GET /v1/reminders` (due now), `GET`, `PUT` and `POST /v1/invoices/:id/reminders` (the bill's
@@ -37,9 +66,9 @@ _Last updated: 2026-12-12_
   prefix of their own that were removed after.
 - **Not tested: a notification sent by Firebase itself.** It needs the real project (below); Firebase has no emulator
   for it. The switch was checked only in app tests, as it is hidden with the sign-in emulator.
-- The integration tests for devices and the daily job need Docker and run in CI.
+- The integration tests for devices and the daily job passed in CI on the pull request.
 
-### Next
+### Still to do for Phase 4
 - To turn notifications on (by the developer): a real Firebase project, its web settings and `FIREBASE_VAPID_KEY` in the
   app's build (`apps/app/README.md`), and `FIREBASE_SERVICE_ACCOUNT_FILE` for the worker (`.env.example`). Then send one
   for real.

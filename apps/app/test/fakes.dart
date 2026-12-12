@@ -738,6 +738,92 @@ class FakeReminderApi implements ReminderApi {
   }
 }
 
+/// Expenses without a server: the month's totals are added up as the API does (D27).
+class FakeExpenseApi implements ExpenseApi {
+  FakeExpenseApi({List<Expense> expenses = const [], this.vendors = const [], this.own = const []})
+    : expenses = [...expenses];
+  final List<Expense> expenses;
+  final List<ExpenseVendor> vendors;
+  final List<String> own;
+  final keys = <String>[];
+  ApiError? failWith;
+
+  Expense _expense(String id, ExpenseFields f) => Expense(
+    (b) => b
+      ..id = id
+      ..date = f.date
+      ..vendor = f.vendor
+      ..amountPaise = f.amountPaise
+      ..gstPaise = f.gstPaise
+      ..category = f.category
+      ..ownCategory = f.ownCategory
+      ..mode = f.mode
+      ..note = f.note,
+  );
+
+  void _check() {
+    final error = failWith;
+    failWith = null;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<ExpenseMonth> month(String month) async {
+    _check();
+    final rows = expenses.where((e) => e.date.startsWith(month)).toList()..sort((a, b) => b.date.compareTo(a.date));
+    final sums = <(ExpenseCategory, String?), List<int>>{};
+    for (final e in rows) {
+      (sums[(e.category, e.ownCategory)] ??= []).add(e.amountPaise);
+    }
+    int add(Iterable<int> amounts) => amounts.fold(0, (a, b) => a + b);
+    return ExpenseMonth(
+      (b) => b
+        ..month = month
+        ..totalPaise = add(rows.map((e) => e.amountPaise))
+        ..gstPaise = add(rows.map((e) => e.gstPaise))
+        ..expenses.replace(rows)
+        ..categories.replace([
+          for (final MapEntry(:key, :value) in sums.entries)
+            ExpenseCategoryTotal(
+              (c) => c
+                ..category = key.$1
+                ..ownCategory = key.$2
+                ..amountPaise = add(value)
+                ..count = value.length,
+            ),
+        ]),
+    );
+  }
+
+  @override
+  Future<Expense> create(String idempotencyKey, ExpenseFields expense) async {
+    keys.add(idempotencyKey);
+    _check();
+    final made = _expense('new${expenses.length}', expense);
+    expenses.add(made);
+    return made;
+  }
+
+  @override
+  Future<Expense> save(String id, ExpenseFields expense) async {
+    _check();
+    return expenses[expenses.indexWhere((e) => e.id == id)] = _expense(id, expense);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _check();
+    expenses.removeWhere((e) => e.id == id);
+  }
+
+  @override
+  Future<ExpenseChoices> choices() async => ExpenseChoices(
+    (b) => b
+      ..vendors.replace(vendors)
+      ..ownCategories.replace(own),
+  );
+}
+
 /// Notifications without a browser (D26).
 class FakePush implements PushService {
   FakePush({this.allow = true});

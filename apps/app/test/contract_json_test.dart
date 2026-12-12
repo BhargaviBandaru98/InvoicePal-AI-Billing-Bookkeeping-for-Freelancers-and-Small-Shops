@@ -50,6 +50,30 @@ void main() {
     });
   });
 
+  test('an expense sends every field, null where it is empty (D27)', () {
+    final expense = ExpenseFields(
+      (b) => b
+        ..date = '2026-12-18'
+        ..vendor = null
+        ..amountPaise = 105000
+        ..gstPaise = 0
+        ..category = ExpenseCategory.stockPurchase
+        ..ownCategory = null
+        ..mode = PaymentMode.upi
+        ..note = null,
+    );
+    expect(standardSerializers.serializeWith(ExpenseFields.serializer, expense), {
+      'date': '2026-12-18',
+      'vendor': null,
+      'amountPaise': 105000,
+      'gstPaise': 0,
+      'category': 'stock_purchase',
+      'ownCategory': null,
+      'mode': 'upi',
+      'note': null,
+    });
+  });
+
   test('saving a customer or item sends null for a cleared field (why edits use PUT, D12)', () {
     final customer = CustomerUpdate((b) => b
       ..name = 'Ravi'

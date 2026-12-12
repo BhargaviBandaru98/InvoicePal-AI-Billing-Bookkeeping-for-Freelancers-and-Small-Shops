@@ -24,6 +24,7 @@ Future<SharedPreferences> pumpApp(
   FakePaymentApi? payments,
   FakeReminderApi? reminders,
   FakePush? push,
+  FakeExpenseApi? expenses,
   DateTime? now,
   Future<bool> Function(Uri)? openLink,
   FakeCaptureApi? captures,
@@ -50,6 +51,7 @@ Future<SharedPreferences> pumpApp(
       paymentApiProvider.overrideWithValue(payments ?? FakePaymentApi(bills: invoiceFake, masters: masterFake)),
       reminderApiProvider.overrideWithValue(reminders ?? FakeReminderApi()),
       pushServiceProvider.overrideWithValue(push),
+      expenseApiProvider.overrideWithValue(expenses ?? FakeExpenseApi()),
       // 11 am in India, so reminders can be sent.
       nowProvider.overrideWithValue(() => now ?? DateTime.utc(2026, 12, 18, 5, 30)),
       openLinkProvider.overrideWithValue(openLink ?? (_) async => true),

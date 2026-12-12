@@ -6,6 +6,7 @@ import { createSpeechRouter } from '../src/ai/speech.js';
 import type { AiSettings } from '../src/worker/processors/capture.js';
 import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
 import type { Device, DeviceStore } from '../src/data/devices.js';
+import type { ExpenseRecord, ExpenseStore } from '../src/data/expenses.js';
 import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
 import type { ReminderBill, ReminderStore } from '../src/data/reminders.js';
 import type { ReminderRecord, ReminderSchedule } from '../src/domain/reminders.js';
@@ -830,6 +831,56 @@ export function memoryDevices(): DeviceStore & { rows: (Device & { businessId: s
   return store;
 }
 
+/** Expenses in memory; `saved` orders them by when they were saved last, as updatedAt does in MongoDB. */
+export function memoryExpenses(): ExpenseStore {
+  type Row = ExpenseRecord & { businessId: string; key: string; saved: number };
+  const rows: Row[] = [];
+  let saves = 0;
+  const strip = ({ businessId: _b, key: _k, saved: _s, ...expense }: Row): ExpenseRecord => expense;
+  const find = (businessId: string, id: string) => rows.find((r) => r.businessId === businessId && r.id === id);
+  return {
+    async create(businessId, key, fields) {
+      const first = rows.find((r) => r.businessId === businessId && r.key === key);
+      if (first) return { expense: strip(first), created: false };
+      const row = { ...fields, businessId, key, id: (++saves).toString(16).padStart(24, 'e'), saved: saves };
+      rows.push(row);
+      return { expense: strip(row), created: true };
+    },
+    async get(businessId, id) {
+      const row = find(businessId, id);
+      return row ? strip(row) : null;
+    },
+    async save(businessId, id, fields) {
+      const row = find(businessId, id);
+      return row ? strip(Object.assign(row, fields, { saved: ++saves })) : null;
+    },
+    async remove(businessId, id) {
+      const row = find(businessId, id);
+      if (row) rows.splice(rows.indexOf(row), 1);
+      return row !== undefined;
+    },
+    async ofMonth(businessId, month) {
+      return rows
+        .filter((r) => r.businessId === businessId && r.date.startsWith(`${month}-`))
+        .toReversed()
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(strip);
+    },
+    async vendors(businessId) {
+      const last = new Map<string, Row>();
+      for (const r of rows.filter((x) => x.businessId === businessId).sort((a, b) => b.saved - a.saved)) {
+        const name = r.vendor?.toLowerCase();
+        if (name && !last.has(name)) last.set(name, r);
+      }
+      return [...last.values()].map((r) => ({ name: r.vendor ?? '', category: r.category, ownCategory: r.ownCategory }));
+    },
+    async ownCategories(businessId) {
+      const names = rows.filter((r) => r.businessId === businessId).flatMap((r) => r.ownCategory ?? []);
+      return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+    },
+  };
+}
+
 /** Customers, invoices and the ledger in memory, wired together as the MongoDB stores are. */
 export function memoryStores(clock?: () => Date) {
   const masters = memoryMasters();
@@ -841,6 +892,7 @@ export function memoryStores(clock?: () => Date) {
     ledger,
     reminders: memoryReminders(invoices, masters),
     devices: memoryDevices(),
+    expenses: memoryExpenses(),
     captures: memoryCaptures(clock),
     captureQueue: memoryCaptureQueue(),
     ai: { enabled: true, dailyLimit: 20, usage: memoryAiUsage() },

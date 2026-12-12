@@ -44,6 +44,8 @@ final remindersChangedProvider = NotifierProvider<RemindersChanged, int>(Reminde
 
 final reminderApiProvider = Provider<ReminderApi>((ref) => GeneratedReminderApi(ref.watch(authServiceProvider)));
 
+final expenseApiProvider = Provider<ExpenseApi>((ref) => GeneratedExpenseApi(ref.watch(authServiceProvider)));
+
 /// AI capture. Widget tests replace it with a fake.
 final captureApiProvider = Provider<CaptureApi>((ref) => GeneratedCaptureApi(ref.watch(authServiceProvider)));
 

@@ -9,7 +9,7 @@ import { MAX_LINES } from '../domain/invoice.js';
 // packages/contract/openapi.yaml.
 
 const recordId = z.string().regex(/^[0-9a-f]{24}$/, 'Not a record ID');
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z
     .string()
     .trim()
@@ -82,7 +82,7 @@ export const invoiceListSchema = z.object({
 });
 
 // Mirrors PaymentCreate, UdhaarCreate and LedgerVoid (D15).
-const amountSchema = z.number().int().min(1).max(100_000_000_000);
+export const amountSchema = z.number().int().min(1).max(100_000_000_000);
 
 export const paymentSchema = z
   .strictObject({
