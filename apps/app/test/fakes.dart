@@ -39,7 +39,8 @@ class FakeAuth implements AuthService {
   Future<String?> idToken() async => _user == null ? null : 'test-token';
 }
 
-Session sessionFor({bool withBusiness = true, GstType gstType = GstType.unregistered}) => Session((b) {
+Session sessionFor({bool withBusiness = true, GstType gstType = GstType.unregistered, bool staff = false}) => Session((b) {
+      b.staff = staff;
       b.user
         ..id = 'u1'
         ..name = 'Lakshmi'
@@ -63,8 +64,9 @@ Business testBusiness({GstType gstType = GstType.unregistered}) => Business((b) 
 
 /// The API without a server. Set [failWith] to make the next call fail.
 class FakeAccountApi implements AccountApi {
-  FakeAccountApi({this.hasBusiness = true, this.gstType = GstType.unregistered});
+  FakeAccountApi({this.hasBusiness = true, this.gstType = GstType.unregistered, this.staff = false});
   bool hasBusiness;
+  final bool staff;
   final GstType gstType;
   ApiError? failWith;
   BusinessSetup? lastSetup;
@@ -79,13 +81,13 @@ class FakeAccountApi implements AccountApi {
   }
 
   @override
-  Future<Session> createSession() => _answer(() => sessionFor(withBusiness: hasBusiness, gstType: gstType));
+  Future<Session> createSession() => _answer(() => sessionFor(withBusiness: hasBusiness, gstType: gstType, staff: staff));
 
   @override
   Future<Session> setUpBusiness(BusinessSetup setup) => _answer(() {
         lastSetup = setup;
         hasBusiness = true;
-        return sessionFor(gstType: gstType);
+        return sessionFor(gstType: gstType, staff: staff);
       });
 }
 
@@ -806,4 +808,71 @@ class FakeRecorder implements VoiceRecorder {
 
   @override
   Future<void> dispose() async {}
+}
+
+AgentRun testRun(
+  int n, {
+  String? business = 'Lakshmi Kirana',
+  String step = 'extract',
+  String? model,
+  int? tokens,
+  int durationMs = 4,
+  String? error,
+  String? output,
+}) => AgentRun(
+  (b) => b
+    ..id = 'run$n'
+    ..businessId = 'b1'
+    ..businessName = business
+    ..agent = 'extractor'
+    ..version = '3'
+    ..step = step
+    ..captureId = 'cap1'
+    ..model = model
+    ..promptVersion = model == null ? null : 'extract-3'
+    ..tokens = tokens
+    ..costPaise = 0
+    ..durationMs = durationMs
+    ..error = error
+    ..output = output
+    ..createdAt = DateTime.utc(2026, 12, 12, 6),
+);
+
+/// Agent runs in memory, newest first; opening any of them gives the whole run, oldest first.
+class FakeAgentRunsApi implements AgentRunsApi {
+  FakeAgentRunsApi([this.all = const []]);
+  final List<AgentRun> all;
+  final calls = <(AgentRunFilter, String?, int)>[];
+  bool down = false;
+
+  @override
+  Future<AgentRunPage> runs({required AgentRunFilter show, String? query, int offset = 0}) async {
+    calls.add((show, query, offset));
+    if (down) throw const ApiError('network');
+    final rows = all
+        .where(
+          (r) => switch (show) {
+            AgentRunFilter.failed => r.error != null,
+            AgentRunFilter.slow => r.durationMs >= 10000,
+            _ => true,
+          },
+        )
+        .where((r) => query == null || (r.businessName ?? '').toLowerCase().contains(query.toLowerCase()));
+    return AgentRunPage((b) => b..data.replace(rows));
+  }
+
+  @override
+  Future<AgentRunDetail> run(String id) async {
+    if (down) throw const ApiError('network');
+    return AgentRunDetail(
+      (b) => b
+        ..capture.id = 'cap1'
+        ..capture.kind = CaptureKind.text
+        ..capture.intent = CaptureIntent.sale
+        ..capture.status = CaptureStatus.ready
+        ..capture.input = 'Ravi ko 2 kilo chawal 60'
+        ..capture.createdAt = DateTime.utc(2026, 12, 12, 6)
+        ..runs.replace(all.reversed),
+    );
+  }
 }

@@ -21,6 +21,7 @@ Future<SharedPreferences> pumpApp(
   FakeInvoiceApi? invoices,
   FakePaymentApi? payments,
   FakeCaptureApi? captures,
+  FakeAgentRunsApi? agentRuns,
   VoiceRecorder Function()? recorder,
   Future<PickedPhoto?> Function({required bool camera})? photos,
 }) async {
@@ -42,6 +43,7 @@ Future<SharedPreferences> pumpApp(
       invoiceApiProvider.overrideWithValue(invoiceFake),
       paymentApiProvider.overrideWithValue(payments ?? FakePaymentApi(bills: invoiceFake, masters: masterFake)),
       captureApiProvider.overrideWithValue(captures ?? FakeCaptureApi()),
+      agentRunsApiProvider.overrideWithValue(agentRuns ?? FakeAgentRunsApi()),
       voiceRecorderProvider.overrideWithValue(recorder ?? FakeRecorder.new),
       photoPickerProvider.overrideWithValue(photos ?? ({required bool camera}) async => null),
     ],

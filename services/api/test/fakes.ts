@@ -12,6 +12,7 @@ import type { FileStore } from '../src/files/store.js';
 import type { CaptureJobData, CaptureQueue, PdfJobData, PdfQueue } from '../src/queue/queues.js';
 import type { AgentRunInput, AgentRunStore } from '../src/data/agent-runs.js';
 import type { CaptureRecord, CaptureStore } from '../src/data/captures.js';
+import { SLOW_RUN_MS, type StaffRunDetail, type StaffStore } from '../src/data/staff.js';
 import type { CustomerRecord, ItemRecord, ListQuery, MasterStore, Page } from '../src/data/masters.js';
 import { invoiceNumber } from '../src/domain/invoice.js';
 import type { AccountDeps } from '../src/http/accounts.js';
@@ -23,7 +24,7 @@ export const fakeVerifier: TokenVerifier = {
   async verify(token): Promise<Identity> {
     if (!token.startsWith('valid:')) throw new Error('invalid signature');
     const uid = token.slice('valid:'.length);
-    return { uid, name: `Owner ${uid}`, email: `${uid}@example.com` };
+    return { uid, name: `Owner ${uid}`, email: `${uid}@example.com`, emailVerified: !uid.startsWith('unverified') };
   },
 };
 
@@ -83,6 +84,7 @@ export const fakeAccounts = (overrides: Partial<AccountDeps> = {}): AccountDeps 
   verifier: fakeVerifier,
   store: memoryStore(),
   rateLimit: noRateLimit,
+  staffEmails: new Set(),
   ...overrides,
 });
 
@@ -771,5 +773,25 @@ export function memoryStores(clock?: () => Date) {
     captures: memoryCaptures(clock),
     captureQueue: memoryCaptureQueue(),
     ai: { enabled: true, dailyLimit: 20, usage: memoryAiUsage() },
+    staff: memoryStaff(),
+  };
+}
+
+/** Whole runs in memory for the staff routes, newest first; the tries of each are in order. */
+export function memoryStaff(): StaffStore & { details: StaffRunDetail[] } {
+  const details: StaffRunDetail[] = [];
+  return {
+    details,
+    async listRuns({ show, q, limit, offset }) {
+      const rows = details
+        .flatMap((d) => d.runs.toReversed())
+        .filter((r) => show === 'all' || (show === 'failed' ? r.error !== null : r.durationMs >= SLOW_RUN_MS))
+        .filter((r) => !q || (r.businessName ?? '').toLowerCase().includes(q.toLowerCase()));
+      const data = rows.slice(offset, offset + limit).map(({ output: _left, ...run }) => run);
+      return { data, nextOffset: rows.length > offset + limit ? offset + limit : null };
+    },
+    async openRun(id) {
+      return details.find((d) => d.runs.some((r) => r.id === id)) ?? null;
+    },
   };
 }

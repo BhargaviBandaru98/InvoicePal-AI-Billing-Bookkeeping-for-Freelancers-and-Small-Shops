@@ -7,6 +7,7 @@ export type ErrorCode =
   | 'not_found'
   | 'internal'
   | 'unauthorized'
+  | 'forbidden'
   | 'validation_failed'
   | 'setup_required'
   | 'business_exists'

@@ -5,13 +5,23 @@ import { sendError } from './errors.js';
 import type { RateLimiter } from './rate-limit.js';
 import { businessSchema, setupSchema, toDetails, updateSchema } from './validation.js';
 
-export type AccountDeps = { verifier: TokenVerifier; store: AccountStore; rateLimit: RateLimiter };
+export type AccountDeps = {
+  verifier: TokenVerifier;
+  store: AccountStore;
+  rateLimit: RateLimiter;
+  /** Google accounts of InvoicePal's own staff, in lower case (D23). */
+  staffEmails: ReadonlySet<string>;
+};
 
 /** Sign-in attempts allowed per Firebase account per window (NFR: rate limits on sign-in). */
 const SESSION_LIMIT = 30;
 const SESSION_WINDOW_SECONDS = 600;
 
-export type Authed = { user: UserRecord };
+/** verifiedEmail comes from the sign-in token, never from our database. */
+export type Authed = { user: UserRecord; verifiedEmail: string | null };
+
+export const isStaff = (deps: Pick<AccountDeps, 'staffEmails'>, { verifiedEmail }: Pick<Authed, 'verifiedEmail'>) =>
+  verifiedEmail !== null && deps.staffEmails.has(verifiedEmail.toLowerCase());
 
 const userJson = (u: UserRecord) => ({
   id: u.id,
@@ -34,9 +44,10 @@ const businessJson = (b: BusinessRecord) => ({
   reminderDefaults: b.reminderDefaults,
 });
 
-const sessionJson = (user: UserRecord, business: BusinessRecord | null) => ({
+const sessionJson = (user: UserRecord, business: BusinessRecord | null, staff: boolean) => ({
   user: userJson(user),
   business: business ? businessJson(business) : null,
+  staff,
 });
 
 /** Verifies `Authorization: Bearer <Firebase ID token>` and loads (or creates) the user. */
@@ -58,6 +69,7 @@ export function requireUser(deps: Pick<AccountDeps, 'verifier' | 'store'>) {
       return;
     }
     res.locals.user = await deps.store.ensureUser(identity);
+    res.locals.verifiedEmail = identity.emailVerified ? identity.email : null;
     next();
   };
 }
@@ -74,12 +86,12 @@ export function accountRoutes(deps: AccountDeps): Router {
       sendError(res, 429, 'rate_limited', 'Too many sign-in attempts', req.id);
       return;
     }
-    res.json(sessionJson(user, await deps.store.findBusiness(user.id)));
+    res.json(sessionJson(user, await deps.store.findBusiness(user.id), isStaff(deps, res.locals)));
   });
 
   router.get('/me', auth, async (_req, res: Response<unknown, Authed>) => {
     const { user } = res.locals;
-    res.json(sessionJson(user, await deps.store.findBusiness(user.id)));
+    res.json(sessionJson(user, await deps.store.findBusiness(user.id), isStaff(deps, res.locals)));
   });
 
   router.get('/business', auth, async (req, res: Response<unknown, Authed>) => {
@@ -103,7 +115,7 @@ export function accountRoutes(deps: AccountDeps): Router {
       sendError(res, 409, 'business_exists', 'This account already has a business', req.id);
       return;
     }
-    res.status(201).json(sessionJson(result.user, result.business));
+    res.status(201).json(sessionJson(result.user, result.business, isStaff(deps, res.locals)));
   });
 
   router.patch('/business', auth, async (req, res: Response<unknown, Authed>) => {

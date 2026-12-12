@@ -312,5 +312,19 @@
   "flagNoRate": "ధర చెప్పలేదు. రేటు నమోదు చేయండి.",
   "flagUnsure": "స్పష్టంగా చదవలేదు: \"{said}\". తనిఖీ చేయండి.",
   "flagTotal": "మీరు మొత్తం ₹{said} అన్నారు, కానీ బిల్లు మొత్తం వేరుగా ఉంది.",
-  "flagDiscount": "చెప్పిన తగ్గింపు లైన్ కంటే ఎక్కువ, కాబట్టి వదిలేశాం."
+  "flagDiscount": "చెప్పిన తగ్గింపు లైన్ కంటే ఎక్కువ, కాబట్టి వదిలేశాం.",
+  "agentRuns": "ఏజెంట్ పనులు",
+  "agentRunsHint": "InvoicePal సిబ్బంది కోసం: ప్రతి షాపుకు చదివే ప్రతి దశలో ఏం జరిగింది.",
+  "agentRunsSearch": "షాపు పేరుతో వెతకండి",
+  "agentRunsEmpty": "చూపడానికి ఏమీ లేదు",
+  "runsFailed": "విఫలం",
+  "runsSlow": "నెమ్మది (10 సె. లేదా ఎక్కువ)",
+  "runOwnCode": "AI మోడల్ లేదు",
+  "runTokens": "{count} టోకెన్లు",
+  "runPrompt": "ప్రాంప్ట్ {version}",
+  "runInput": "ఏజెంట్లు ఏం చదివాయి",
+  "runPhoto": "టెక్స్ట్ లేదు: ఇది ఫోటో, లేదా ఇంకా వినని వాయిస్ నోట్.",
+  "runStatus": "{status, select, queued{వేచి ఉంది} processing{చదువుతోంది} ready{సిద్ధం} failed{విఫలం} other{{status}}}",
+  "runSteps": "దశలు",
+  "runNoBusiness": "తొలగించిన షాపు"
 }

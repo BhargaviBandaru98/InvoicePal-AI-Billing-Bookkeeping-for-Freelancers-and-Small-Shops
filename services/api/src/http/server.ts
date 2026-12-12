@@ -7,6 +7,7 @@ import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoLedgerStore } from '../data/ledger.js';
 import { createMongoMasterStore } from '../data/masters.js';
+import { createMongoStaffStore } from '../data/staff.js';
 import { connectMongo, disconnectMongo, pingMongo } from '../data/mongo.js';
 import { createFileStore } from '../files/store.js';
 import { onShutdown } from '../lifecycle.js';
@@ -40,6 +41,7 @@ try {
       verifier: createFirebaseVerifier(env.FIREBASE_PROJECT_ID),
       store: createMongoAccountStore(),
       rateLimit: createRedisRateLimiter(redis),
+      staffEmails: new Set(env.STAFF_EMAILS),
     },
     masters: createMongoMasterStore(),
     invoices: createMongoInvoiceStore(),
@@ -54,6 +56,7 @@ try {
       dailyLimit: env.AI_DAILY_CAPTURE_LIMIT,
       usage: createRedisAiUsage(redis),
     },
+    staff: createMongoStaffStore(),
     publicBaseUrl: publicBaseUrl(env),
     corsOrigins: env.CORS_ORIGINS,
     ...(sentryOn ? { onError: (err: unknown) => void Sentry.captureException(err) } : {}),

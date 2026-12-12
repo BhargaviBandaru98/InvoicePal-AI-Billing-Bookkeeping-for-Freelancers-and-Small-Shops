@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/session.dart';
@@ -46,6 +47,19 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: Space.lg),
+              if (session.staff) ...[
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.troubleshoot_outlined),
+                    title: Text(l.agentRuns),
+                    subtitle: Text(l.agentRunsHint),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.go('/app/settings/agent-runs'),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+              ],
             ],
             AppCard(
               child: Column(

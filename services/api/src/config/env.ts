@@ -8,6 +8,15 @@ const optional = z
   .optional()
   .transform((v) => (v === undefined || v.trim() === '' ? undefined : v));
 
+const commaList = optional.transform((v) =>
+  v
+    ? v
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean)
+    : [],
+);
+
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -27,14 +36,9 @@ const EnvSchema = z
     /** host:port of the Firebase Auth emulator. Never set in production: it accepts unsigned tokens. */
     FIREBASE_AUTH_EMULATOR_HOST: optional,
     /** Comma-separated web origins allowed to call the API from a browser (the Flutter web app). */
-    CORS_ORIGINS: optional.transform((v) =>
-      v
-        ? v
-            .split(',')
-            .map((o) => o.trim())
-            .filter(Boolean)
-        : [],
-    ),
+    CORS_ORIGINS: commaList,
+    /** Comma-separated Google accounts of InvoicePal's own staff, who can open the Agent runs page (D23). */
+    STAFF_EMAILS: commaList.transform((list) => list.map((e) => e.toLowerCase())).pipe(z.array(z.email())),
     /** Address customers open invoice links on, without a trailing slash (D14). */
     PUBLIC_BASE_URL: optional.pipe(z.url().optional()),
     /** An installed Chrome, Chromium or Edge for making PDFs (worker only). */
