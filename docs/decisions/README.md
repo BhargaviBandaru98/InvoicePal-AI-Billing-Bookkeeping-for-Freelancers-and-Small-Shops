@@ -31,3 +31,4 @@ changes only by editing both, with the new reason and the date.
 | [D24](D24-agent-eval.md) | The agent eval and its accuracy bars | Decided 2026-12-12 |
 | [D25](D25-payment-reminders.md) | Payment reminders: worked out, not stored; one tap to send | Decided 2026-12-12 |
 | [D26](D26-owner-notifications.md) | Telling the owner that reminders are waiting | Decided 2026-12-12 |
+| [D27](D27-expense-log.md) | The expense log: categories, remembered vendors, one month at a time | Decided 2026-12-12 |

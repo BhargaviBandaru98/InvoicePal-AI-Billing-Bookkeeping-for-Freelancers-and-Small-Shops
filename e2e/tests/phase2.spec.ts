@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { alert, choose, dialog, enableSemantics, type } from './flutter.ts';
 
-// One new shop goes through the Phase 2 flows in order (D16): set up, masters, bill, share, payments, ledger,
-// dashboard. The bill: 1 kg rice at ₹60.50 including 5% GST, same state → total ₹61.00 after round-off.
+// One new shop goes through the main flows in order (D16): set up, masters, bill, share, payments, ledger,
+// dashboard, expenses. The bill: 1 kg rice at ₹60.50 including 5% GST, same state → total ₹61.00 after round-off.
 test.describe.configure({ mode: 'serial' });
 
 let page: Page;
@@ -182,4 +182,23 @@ test('keeps the udhaar ledger and the dashboard right', async () => {
   await expect(page.getByText("Today's sales ₹61.00 Bills: 1", { exact: true })).toBeVisible();
   await expect(page.getByText('Money due ₹15.00', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Recent invoices INV/2026-27/0001 Ravi E2E · ₹61.00 Paid' })).toBeVisible();
+});
+
+test('keeps the expense log and remembers the vendor (F6)', async () => {
+  await page.getByRole('button', { name: 'Expenses', exact: true }).click();
+  await expect(page.getByText('No expenses this month')).toBeVisible();
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await type(page, 'Amount paid, with GST (₹)', '1050');
+  await type(page, 'Paid to (optional)', 'Sri Traders');
+  await page.getByRole('checkbox', { name: 'Stock purchase' }).click();
+  await type(page, 'GST in this amount (optional)', '50');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('group', { name: /₹1,050\.00\s+GST included: ₹50\.00/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Stock purchase · ₹1,050.00' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await type(page, 'Paid to (optional)', 'sri traders');
+  await expect(page.getByRole('group', { name: /Same as the last time you paid them/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Stock purchase' }).last()).toBeChecked();
+  await page.getByRole('button', { name: 'Cancel' }).click();
 });

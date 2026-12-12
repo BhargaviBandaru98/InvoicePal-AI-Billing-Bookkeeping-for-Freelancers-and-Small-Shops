@@ -41,6 +41,10 @@ tags:
       Payment reminders (F4, D25). They are worked out from the due date and the schedule; only sent and skipped
       ones are stored. The owner sends each one from their own WhatsApp, and can be told each morning that some
       are waiting (D26).
+  - name: expenses
+    description: >-
+      What the shop spent (F6, D27), listed one month at a time. The owner's own record, so it is edited with PUT and
+      can be deleted.
   - name: captures
     description: >-
       A bill the owner types (and later speaks or snaps) for the agents to read (F1, D18). The capture is saved
@@ -1120,6 +1124,176 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Dashboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /expenses:
+    get:
+      tags: [expenses]
+      operationId: listExpenses
+      summary: One month's expenses, newest first, with its totals (FR-6.1)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - name: month
+          in: query
+          description: YYYY-MM; the current month in India when left out.
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      responses:
+        '200':
+          description: The month.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseMonth'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [expenses]
+      operationId: createExpense
+      summary: Add an expense
+      description: The date is today or earlier in India. A repeat with the same Idempotency-Key returns the first one.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseFields'
+      responses:
+        '201':
+          description: The new expense.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '200':
+          description: The expense made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /expenses/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [expenses]
+      operationId: getExpense
+      summary: One expense
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The expense.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [expenses]
+      operationId: updateExpense
+      summary: Save an expense (the whole record)
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseFields'
+      responses:
+        '200':
+          description: The saved expense.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    delete:
+      tags: [expenses]
+      operationId: deleteExpense
+      summary: Delete an expense for good
+      security:
+        - firebaseIdToken: []
+      responses:
+        '204':
+          description: Deleted.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /expense-choices:
+    get:
+      tags: [expenses]
+      operationId: getExpenseChoices
+      summary: What the expense form offers, read from the shop's expenses (FR-6.2, FR-6.3)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The vendors and the owner's own categories.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseChoices'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -2649,6 +2823,132 @@ components:
         nextOffset:
           type: ['integer', 'null']
           description: Offset of the next page; null on the last page.
+    ExpenseCategory:
+      type: string
+      enum: [stock_purchase, rent, utilities, salaries, transport, supplies, repairs, other]
+      description: The categories of FR-6.2; the app names them in the owner's language.
+    ExpenseFields:
+      type: object
+      required: [date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note]
+      additionalProperties: false
+      properties:
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        vendor:
+          type: ['string', 'null']
+          maxLength: 100
+          description: Who was paid.
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        gstPaise:
+          type: integer
+          minimum: 0
+          description: The GST included in the amount, less than the amount; 0 when there is no GST bill.
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+        mode:
+          $ref: '#/components/schemas/PaymentMode'
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+    Expense:
+      type: object
+      required: [id, date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note]
+      properties:
+        id:
+          type: string
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        vendor:
+          type: ['string', 'null']
+          maxLength: 100
+          description: Who was paid.
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        gstPaise:
+          type: integer
+          minimum: 0
+          description: The GST included in the amount, less than the amount; 0 when there is no GST bill.
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+        mode:
+          $ref: '#/components/schemas/PaymentMode'
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+    ExpenseCategoryTotal:
+      type: object
+      required: [category, ownCategory, amountPaise, count]
+      properties:
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+        amountPaise:
+          type: integer
+        count:
+          type: integer
+    ExpenseMonth:
+      type: object
+      required: [month, totalPaise, gstPaise, categories, expenses]
+      properties:
+        month:
+          type: string
+          description: YYYY-MM.
+        totalPaise:
+          type: integer
+        gstPaise:
+          type: integer
+          description: The GST included in the total.
+        categories:
+          type: array
+          description: The sum of each category used in the month, the largest first.
+          items:
+            $ref: '#/components/schemas/ExpenseCategoryTotal'
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Expense'
+    ExpenseVendor:
+      type: object
+      required: [name, category, ownCategory]
+      description: Someone the shop has paid, with the category of their expense saved last.
+      properties:
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+    ExpenseChoices:
+      type: object
+      required: [vendors, ownCategories]
+      properties:
+        vendors:
+          type: array
+          description: At most 200, the ones used last first.
+          items:
+            $ref: '#/components/schemas/ExpenseVendor'
+        ownCategories:
+          type: array
+          items:
+            type: string
     CaptureIntent:
       type: string
       description: What the owner chose before the capture.

@@ -4,6 +4,7 @@ import { pinoHttp } from 'pino-http';
 import type { Logger } from '../logger.js';
 import type { CaptureStore } from '../data/captures.js';
 import type { DeviceStore } from '../data/devices.js';
+import type { ExpenseStore } from '../data/expenses.js';
 import type { InvoiceStore } from '../data/invoices.js';
 import type { LedgerStore } from '../data/ledger.js';
 import { MAX_CAPTURE_FILE_BYTES } from '../files/capture-files.js';
@@ -15,6 +16,7 @@ import type { StaffStore } from '../data/staff.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
 import { captureRoutes, type AiUsageDeps } from './captures.js';
 import { sendError } from './errors.js';
+import { expenseRoutes } from './expenses.js';
 import { invoiceRoutes } from './invoices.js';
 import { masterRoutes } from './masters.js';
 import { paymentRoutes } from './payments.js';
@@ -40,6 +42,8 @@ export type AppDeps = {
   reminders: ReminderStore;
   /** The owner's devices to notify (D26). */
   devices: DeviceStore;
+  /** The expense log (F6, D27). */
+  expenses: ExpenseStore;
   /** Invoice PDFs: the queue that makes them and where they are kept (D14). */
   pdfQueue: PdfQueue;
   files: FileStore;
@@ -196,6 +200,8 @@ export function createApp(deps: AppDeps): Express {
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );
+
+  v1.use(expenseRoutes({ ...deps.accounts, expenses: deps.expenses, ...(deps.now ? { now: deps.now } : {}) }));
 
   v1.use(staffRoutes({ ...deps.accounts, staff: deps.staff }));
 

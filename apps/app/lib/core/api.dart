@@ -96,6 +96,20 @@ abstract class ReminderApi {
   Future<void> registerDevice(String installationId, Language language);
 }
 
+/// The expense log (F6, D27). Tests replace it with a fake.
+abstract class ExpenseApi {
+  /// All expenses of [month] (YYYY-MM), newest first, with its totals.
+  Future<ExpenseMonth> month(String month);
+
+  /// [idempotencyKey] is made once per expense the owner enters, so a retry never records it twice.
+  Future<Expense> create(String idempotencyKey, ExpenseFields expense);
+  Future<Expense> save(String id, ExpenseFields expense);
+  Future<void> delete(String id);
+
+  /// The vendors with their category, and the owner's own categories.
+  Future<ExpenseChoices> choices();
+}
+
 /// AI capture (F1, D18 to D21): a voice note, photo or typed note becomes a draft bill. Tests replace it with a fake.
 abstract class CaptureApi {
   /// A link to put a voice note or photo straight into storage (D20).
@@ -273,6 +287,35 @@ class GeneratedReminderApi implements ReminderApi {
       ),
     ),
   );
+}
+
+class GeneratedExpenseApi implements ExpenseApi {
+  GeneratedExpenseApi(AuthService auth) : _api = _client(auth).getExpensesApi();
+  final ExpensesApi _api;
+
+  @override
+  Future<ExpenseMonth> month(String month) => _call(() => _api.listExpenses(month: month));
+
+  @override
+  Future<Expense> create(String idempotencyKey, ExpenseFields expense) =>
+      _call(() => _api.createExpense(idempotencyKey: idempotencyKey, expenseFields: expense));
+
+  @override
+  Future<Expense> save(String id, ExpenseFields expense) =>
+      _call(() => _api.updateExpense(id: id, expenseFields: expense));
+
+  // Answers 204 with no body, so there is nothing for _call to return.
+  @override
+  Future<void> delete(String id) async {
+    try {
+      await _api.deleteExpense(id: id);
+    } on DioException catch (e) {
+      throw _toApiError(e);
+    }
+  }
+
+  @override
+  Future<ExpenseChoices> choices() => _call(() => _api.getExpenseChoices());
 }
 
 class GeneratedCaptureApi implements CaptureApi {

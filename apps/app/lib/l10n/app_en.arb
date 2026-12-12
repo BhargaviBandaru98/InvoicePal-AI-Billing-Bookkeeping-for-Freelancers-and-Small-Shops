@@ -1706,5 +1706,134 @@
   "notifyNotAllowed": "Notifications are not allowed. Allow them for this site in your browser, then turn this on.",
   "@notifyNotAllowed": {
     "description": "Toast: the owner or the browser did not allow notifications"
+  },
+  "addExpense": "Add expense",
+  "@addExpense": {
+    "description": "Button and form title: add an expense"
+  },
+  "editExpense": "Edit expense",
+  "@editExpense": {
+    "description": "Form title: change an expense"
+  },
+  "noExpensesTitle": "No expenses this month",
+  "@noExpensesTitle": {
+    "description": "Empty month on the Expenses screen"
+  },
+  "noExpensesBody": "Add what the shop pays for, like stock, rent or transport.",
+  "@noExpensesBody": {
+    "description": "Help under the empty Expenses screen"
+  },
+  "expenseTotal": "Total spent",
+  "@expenseTotal": {
+    "description": "Above the sum of the expenses shown"
+  },
+  "expenseGstIncluded": "GST included: {amount}",
+  "@expenseGstIncluded": {
+    "description": "Under the total: the GST that is part of it",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "previousMonth": "Previous month",
+  "@previousMonth": {
+    "description": "Tooltip of the arrow to the month before"
+  },
+  "nextMonth": "Next month",
+  "@nextMonth": {
+    "description": "Tooltip of the arrow to the month after"
+  },
+  "expenseAmount": "Amount paid, with GST (₹)",
+  "@expenseAmount": {
+    "description": "Expense form: the amount paid"
+  },
+  "expenseVendor": "Paid to (optional)",
+  "@expenseVendor": {
+    "description": "Expense form: who was paid"
+  },
+  "expenseCategory": "Category",
+  "@expenseCategory": {
+    "description": "Expense form: heading of the categories"
+  },
+  "expenseCategoryRemembered": "Same as the last time you paid them. Change it if needed.",
+  "@expenseCategoryRemembered": {
+    "description": "Expense form: why a category is already chosen"
+  },
+  "expenseCategoryNeeded": "Choose a category",
+  "@expenseCategoryNeeded": {
+    "description": "Expense form: no category is chosen"
+  },
+  "expenseOwnCategory": "Your own category name (optional)",
+  "@expenseOwnCategory": {
+    "description": "Expense form: name of a new category of the owner"
+  },
+  "expenseOwnCategoryHelp": "For example: Tea and snacks. It is offered again next time.",
+  "@expenseOwnCategoryHelp": {
+    "description": "Expense form: help under the own category name"
+  },
+  "expenseMode": "Paid by",
+  "@expenseMode": {
+    "description": "Expense form: heading of the payment modes"
+  },
+  "expenseGst": "GST in this amount (optional)",
+  "@expenseGst": {
+    "description": "Expense form: the GST in the amount"
+  },
+  "expenseGstHelp": "Only if you have a GST bill. Copy it from the bill.",
+  "@expenseGstHelp": {
+    "description": "Expense form: help under the GST field"
+  },
+  "expenseGstTooMuch": "GST must be less than the amount",
+  "@expenseGstTooMuch": {
+    "description": "Expense form: the GST is not less than the amount"
+  },
+  "deleteExpense": "Delete",
+  "@deleteExpense": {
+    "description": "Button: delete an expense"
+  },
+  "deleteExpenseTitle": "Delete this expense?",
+  "@deleteExpenseTitle": {
+    "description": "Title of the question before deleting"
+  },
+  "deleteExpenseBody": "It is removed for good and cannot be brought back.",
+  "@deleteExpenseBody": {
+    "description": "Warning before deleting an expense"
+  },
+  "expenseDeleted": "Expense deleted",
+  "@expenseDeleted": {
+    "description": "Toast after deleting an expense"
+  },
+  "categoryStock": "Stock purchase",
+  "@categoryStock": {
+    "description": "Expense category"
+  },
+  "categoryRent": "Rent",
+  "@categoryRent": {
+    "description": "Expense category"
+  },
+  "categoryUtilities": "Electricity and utilities",
+  "@categoryUtilities": {
+    "description": "Expense category"
+  },
+  "categorySalaries": "Salaries",
+  "@categorySalaries": {
+    "description": "Expense category"
+  },
+  "categoryTransport": "Transport",
+  "@categoryTransport": {
+    "description": "Expense category"
+  },
+  "categorySupplies": "Supplies",
+  "@categorySupplies": {
+    "description": "Expense category"
+  },
+  "categoryRepairs": "Repairs",
+  "@categoryRepairs": {
+    "description": "Expense category"
+  },
+  "categoryOther": "Other",
+  "@categoryOther": {
+    "description": "Expense category: none of the others"
   }
 }
