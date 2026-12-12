@@ -19,7 +19,7 @@ export type Masked = { text: string; restore(value: string): string };
 type Kind = 'C' | 'P' | 'G';
 type Span = { start: number; end: number; kind: Kind };
 
-const PHONE = /(?<![\d])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?![\d])/g;
+export const PHONE = /(?<![\d])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?![\d])/g;
 const GSTIN = /(?<![0-9A-Za-z])\d{2}[A-Za-z]{5}\d{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z](?![0-9A-Za-z])/g;
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
 /** A name with a case ending: "Ravi ko", but also "రవికి" and "Ravike" written as one word. */

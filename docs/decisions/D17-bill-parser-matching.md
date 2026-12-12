@@ -27,7 +27,7 @@
   each guess lowers it (no unit 0.85, price taken from master 0.85, rate-or-amount guessed 0.6, fuzzy match
   scales with the score). Below 0.75 the field is highlighted (FR-1.4).
 - **Sure** means every piece became an item with a quantity and a matched name, no number was left over, and
-  any customer named was matched. Otherwise the AI router takes the capture (with the parser's result discarded),
+  any customer named was matched; part of a longer name counts as matched and is highlighted (D24). Otherwise the AI router takes the capture (with the parser's result discarded),
   and if no AI is available the owner finishes by hand from the parser's partial draft.
 
 **Why:** free AI quota is small (section 7's capacity plan), and most counter bills are a few short lines the

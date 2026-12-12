@@ -150,7 +150,7 @@ describe('the capture job (D18)', () => {
       expect.objectContaining({
         businessId,
         agent: 'extractor',
-        version: '3',
+        version: '4',
         step: 'extract',
         captureId: body.id,
         jobId: body.id,
@@ -278,7 +278,7 @@ describe('reading a capture with the AI router (D19)', () => {
     });
     expect(extractorRuns().map((r) => [r.step, r.model, r.promptVersion, r.tokens, r.error])).toEqual([
       ['extract', null, null, null, null],
-      ['readWithAi', 'groq:groq-model', 'extract-3', 42, null],
+      ['readWithAi', 'groq:groq-model', 'extract-4', 42, null],
     ]);
   });
 
@@ -619,9 +619,9 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
       totals: { taxablePaise: 11429, cgstPaise: 286, sgstPaise: 286, totalPaise: 12000 },
     });
     expect(runs.runs.map((r) => [r.agent, r.version, r.step])).toEqual([
-      ['extractor', '3', 'extract'],
-      ['ledger', '1', 'match'],
-      ['ledger', '1', 'draft'],
+      ['extractor', '4', 'extract'],
+      ['ledger', '2', 'match'],
+      ['ledger', '2', 'draft'],
     ]);
   });
 

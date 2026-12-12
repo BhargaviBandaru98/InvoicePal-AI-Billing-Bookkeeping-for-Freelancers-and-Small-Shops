@@ -14,8 +14,8 @@
   with what code matched. It counts in the same AI capture as the reading (D19). At most 300 names of each list are
   sent.
 - **The draft, in code.** A matched item gives its name, HSN/SAC, GST rate and whether its price includes GST; its
-  list price is used only when no price was said and the unit said is the item's own (a price per kilo is not a price
-  per bag). An item not in the list keeps the name said, **GST rate 0 and no HSN**, a price that includes tax, and is
+  list price is used only when no price was said. The line is in the item's own unit, converted from the one said
+  (D24); a unit that cannot be converted is kept and flagged, with no list price (a price per kilo is not one per bag). An item not in the list keeps the name said, **GST rate 0 and no HSN**, a price that includes tax, and is
   flagged: the owner picks an item or sets them. The unit said is mapped to a D12 code by the parser's unit words,
   else the item's unit, else PCS. Quantity becomes thousandths (at least 1), rupees become paise, a discount said
   becomes an amount. Due in 7 days, as a draft made by hand (D13). Lines, CGST/SGST or IGST and totals are worked out by the same code as a

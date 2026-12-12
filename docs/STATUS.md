@@ -155,23 +155,40 @@ _Last updated: 2026-12-12_
   opened step by step, also at 360 px. None of them had failed or was slow (checked in the database), so those two
   filters have only shown an empty list on real data.
 
-### Next in Phase 3 (one branch each, in this order)
-1. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
+### Done in Phase 3 (branch `phase-3/agent-eval`, D24)
+- `services/api/evals/`: 84 invented bills in three languages (`bills.ts`), the real capture job with stores in memory
+  (`pipeline.ts`), the field-by-field scorer (`score.ts`), the models' saved replies (`recordings/`) and the report
+  with the bars (`main.ts`). `npm run eval:agents` needs no key; `-- --ask <providers>` asks for missing replies.
+- CI runs it in the "API and worker" job on every pull request and fails below a bar or on a missing reply.
+- Fixed from what it showed: the parser finds a customer named first, last or with "ki"/"ku" and reads Telugu plurals,
+  quarters and one-and-a-half; a model's price is checked against the list price; every line is in the item's own unit
+  (`src/agents/units.ts`); part of a longer name counts as read and is highlighted; prompt `extract-4`, extractor 4,
+  ledger 2.
+- Result: our parser is sure of 59 of the 84 bills with every field right (first run: 9 of 60). With a provider for the
+  rest, 98.3 % (Groq, OpenRouter) and 98.5 % (Gemini) of fields are right and none is silently wrong; Telugu is the
+  lowest at 96.0 to 96.7 %. Bars: 95 % per language, 98 % and nothing silent for bills the parser is sure of.
+- Checks: lint, typecheck and 300 unit tests pass. Integration tests (no Docker) and the e2e test were not run on this
+  machine; CI runs them. No app code changed.
+- Run in a browser on 2026-12-12 against the dev worker: "Ravi garu ki 3 kg chawal 182, 2 packet biscuits 20" became
+  3 kg at ₹60.67 and 2 packets at ₹20, with the customer and both items highlighted. The draft stays in "Share Test
+  Kirana".
+
+### Next
+- Phase 3 is built. Left for its exit: the owner's review and merge of the open pull requests, and real samples (below).
 
 ### Known issues (Phase 3)
 - No one is staff until `STAFF_EMAILS` is set in `.env` (and later in staging) and the API restarted (D23).
 - Agent runs are kept for ever; a limit on age is not decided (D23).
-- The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
+- The eval's bills are invented and the agents were improved on these same bills, so real notes will score lower. Real
+  bills, voice notes and photos are still to be collected; voice and photos are not measured at all (D24).
+- The models still miss some Telugu words in Latin letters ("cheeralu", "bangaladumpa"); those lines are highlighted.
 - The Hindi and Telugu number and unit words need the native-speaker review.
-- "Ravi 2 kg chawal" (a customer named without "ko"/"for") is not read by the parser; it goes to the AI.
 - A capture job that stalls twice (worker killed twice mid-step) is failed by BullMQ without running the
   processor, so the capture stays `processing`; the app says it is taking longer than usual and offers the form.
 - The dev database holds a "Capture Test shop" and an "AI Router Test shop" (test users on the Auth emulator)
   from the 2026-12-12 runs.
 - OpenRouter's shared free pool often answers 429 ("rate-limited upstream"); the router cools it down for 60 s and
   moves on, so in practice Groq and Gemini carry most readings. Free model lists change; re-run `npm run ai:check`.
-- A first name only ("Ravi") or a name in another script ("రవి" for "Ravi Kumar") leaves the reading unsure; the
-  Ledger agent then matches it with low confidence and highlights it on the draft (D21). The eval should weigh it.
 - The Ledger agent does not yet suggest an HSN for an item not in the list (GST 0 until the owner sets it) or save a
   confirmed name as an alias (D21).
 - An item not in the list gets a price that includes tax and GST 0; if the owner then sets a GST rate on the draft,
@@ -183,8 +200,8 @@ _Last updated: 2026-12-12_
   right. Until then the Snap screen still takes a photo and then says it could not be read.
 - Speech-to-text has only heard a voice note made with the Windows voice in English; Hindi and Telugu voice notes wait
   for real samples.
-- A price said without "per" or "total" is taken as the rate, but Groq and Gemini do not mark it unsure, so it is not
-  highlighted; the eval should weigh checking it against the item's list price in code.
+- A price far from the list price both as a rate and as a line amount is taken as the rate; when a model says it is
+  certain, it is not highlighted (D24).
 - Upload links that never become captures leave files in the bucket; a B2 lifecycle rule comes with staging (D20).
 - B2 does not enforce the signed Content-Type on a PUT; the capture check refuses a file of another type (D20).
 - The dev database also holds "Uploads Test shop", "AI Keys Test shop" and "Ledger Test shop" users from the

@@ -1,7 +1,9 @@
+import { PHONE } from '../../ai/mask.js';
 import type { Unit } from '../../data/masters.js';
 import { Extraction, LOW_CONFIDENCE, type ExtractionItem } from '../extraction.js';
-import { matchName, SURE_MATCH, type Candidate, type Match } from '../ledger/match.js';
+import { matchName, readRight, type Candidate, type Match } from '../ledger/match.js';
 import { latinDigits, scriptsOf } from '../script.js';
+import { convert } from '../units.js';
 import {
   AND_WORDS,
   DISCOUNT_WORDS,
@@ -11,10 +13,13 @@ import {
   FOR_AFTER_PAIRS,
   FOR_BEFORE,
   HINDI_LATIN_HINTS,
+  HONORIFICS,
   MULTIPLIERS,
   NUMBER_WORDS,
   PER_WORDS,
   PRICE_WORDS,
+  QUARTER_WORDS,
+  TELUGU_FOR_AFTER,
   TELUGU_FOR_SUFFIXES,
   TELUGU_LATIN_HINTS,
   TOTAL_WORDS,
@@ -44,30 +49,13 @@ export type ParseResult = {
 
 type Element =
   | { kind: 'number'; value: number }
-  | { kind: 'price' }
+  | { kind: 'price'; marks: 'next' | 'previous' | 'either' }
   | { kind: 'per' }
   | { kind: 'each' }
-  | { kind: 'unit'; unit: Unit }
+  | { kind: 'unit'; unit: Unit; text: string }
   | { kind: 'total' }
   | { kind: 'discount' }
   | { kind: 'word'; text: string };
-
-/** Units that convert into each other, to compare a spoken quantity with the item's price unit. */
-const CONVERSIONS: Partial<Record<Unit, Partial<Record<Unit, number>>>> = {
-  GMS: { KGS: 0.001 },
-  KGS: { GMS: 1000, QTL: 0.01 },
-  QTL: { KGS: 100 },
-  MLT: { LTR: 0.001 },
-  LTR: { MLT: 1000 },
-  DOZ: { PCS: 12 },
-  PCS: { DOZ: 1 / 12 },
-};
-
-function convert(quantity: number, from: Unit, to: Unit): number | null {
-  if (from === to) return quantity;
-  const factor = CONVERSIONS[from]?.[to];
-  return factor === undefined ? null : quantity * factor;
-}
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const lower = (token: string) => token.toLowerCase();
@@ -76,6 +64,10 @@ const lower = (token: string) => token.toLowerCase();
 function pieces(text: string): string[][] {
   const spaced = latinDigits(text)
     .normalize('NFC')
+    .replace(/[\u200B-\u200D]/g, '') // joiners inside Telugu and Hindi words (రమేష్‌కు)
+    .replace(PHONE, ' ') // a phone number is never a quantity or a price
+    .replace(/\band a half\b/gi, 'half') // "one and a half" is 1 + 0.5, not two items
+    .replace(/:/g, ' : ')
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1') // 1,200 → 1200
     .replace(/\b(rs)\.(?=\s*\d)/gi, '$1 ')
     .replace(/([₹@/×+&])/g, ' $1 ')
@@ -106,6 +98,7 @@ function readNumber(tokens: readonly string[], i: number): { value: number; next
     seen = true;
     j++;
   }
+  if (!seen && QUARTER_WORDS.has(lower(first ?? '')) && UNIT_BY_WORD.has(lower(tokens[j + 1] ?? ''))) return { value: 0.25, next: j + 1 };
   for (; j < tokens.length; j++) {
     const word = lower(tokens[j]!);
     const value = NUMBER_WORDS.get(word);
@@ -135,10 +128,11 @@ function elements(tokens: readonly string[]): Element[] {
     const token = tokens[i]!;
     const word = lower(token);
     const unit = UNIT_BY_WORD.get(word);
-    if (PRICE_WORDS.has(word)) out.push({ kind: 'price' });
+    const marks = PRICE_WORDS.get(word);
+    if (marks) out.push({ kind: 'price', marks });
     else if (PER_WORDS.has(word)) out.push({ kind: 'per' });
     else if (EACH_WORDS.has(word)) out.push({ kind: 'each' });
-    else if (unit) out.push({ kind: 'unit', unit });
+    else if (unit) out.push({ kind: 'unit', unit, text: token });
     else if (TOTAL_WORDS.has(word)) out.push({ kind: 'total' });
     else if (DISCOUNT_WORDS.has(word)) out.push({ kind: 'discount' });
     else if (!FILLER_WORDS.has(word)) out.push({ kind: 'word', text: token });
@@ -149,32 +143,77 @@ function elements(tokens: readonly string[]): Element[] {
 
 const wordsOf = (list: readonly Element[]) =>
   list.flatMap((e) => (e.kind === 'word' ? [e.text] : [])).join(' ');
+/** With the unit words too, for names that have one: "water bottle", "curd packets". */
+const wordsAndUnitsOf = (list: readonly Element[]) =>
+  list.flatMap((e) => (e.kind === 'word' || e.kind === 'unit' ? [e.text] : [])).join(' ');
 
 /** The customer named in a piece, and the rest of the piece. */
 type NamedParty = { name: string; rest: string[] };
 
-function takeParty(tokens: readonly string[]): NamedParty | null {
+const isPlainWord = (token: string) => {
+  const word = lower(token);
+  return !UNIT_BY_WORD.has(word) && !PRICE_WORDS.has(word) && !PER_WORDS.has(word) && !EACH_WORDS.has(word) && word !== ':' && word !== '-';
+};
+
+/** Most words a customer's name has when no "for" or "ko" marks where it ends. */
+const MAX_NAME_WORDS = 3;
+
+function takeParty(all: readonly string[], lists: Pick<ParseInput, 'customers' | 'items'>): NamedParty | null {
+  // "Bill for Ravi", "Irfan bhai ko": words around a name that are not part of it.
+  const skip = all.findIndex((t) => !FILLER_WORDS.has(lower(t)));
+  const tokens = all.slice(Math.max(skip, 0)).filter((t) => !HONORIFICS.has(lower(t)));
   const plain = tokens.map(lower);
   const isNumberAt = (i: number) => readNumber(tokens, i) !== null;
+  /** One of the shop's customers, and not also a word of an item's name ("Lakshmi Rice"). */
+  const isCustomer = (name: string) => {
+    const match = matchName(name, lists.customers);
+    return match !== null && readRight(match) && matchName(name, lists.items) === null;
+  };
+
   // "for Ravi 2 kg rice", "customer: Ravi"
   if (FOR_BEFORE.has(plain[0] ?? '')) {
-    let end = 1;
+    const start = plain[1] === ':' ? 2 : 1;
+    let end = start;
     while (end < tokens.length && !isNumberAt(end) && !UNIT_BY_WORD.has(plain[end]!) && plain[end] !== ':') end++;
-    const name = tokens.slice(1, end).join(' ');
+    const name = tokens.slice(start, end).join(' ');
     if (name) return { name, rest: tokens.slice(plain[end] === ':' ? end + 1 : end) };
   }
-  // "Ravi ko …", "रवि को …", "Ravi ke liye …"
+  // "Ravi ko …", "रवि को …", "Ravi ke liye …", and in Telugu "Ravi ki …"
   for (let i = 1; i < tokens.length; i++) {
     const pair = FOR_AFTER_PAIRS.some(([a, b]) => plain[i] === a && plain[i + 1] === b);
-    if (!FOR_AFTER.has(plain[i]!) && !pair) continue;
+    const telugu = TELUGU_FOR_AFTER.has(plain[i]!);
+    if (!FOR_AFTER.has(plain[i]!) && !pair && !telugu) continue;
     const before = tokens.slice(0, i);
-    if (before.some((_, k) => isNumberAt(k))) break;
-    return { name: before.join(' '), rest: tokens.slice(i + (pair ? 2 : 1)) };
+    const rest = tokens.slice(i + (pair ? 2 : 1));
+    if (!telugu && !before.some((_, k) => isNumberAt(k))) return { name: before.join(' '), rest };
+    // After the items ("… ek kilo ghee Sita ko") or with "ki": only a name on the shop's list.
+    for (let from = Math.max(0, i - MAX_NAME_WORDS); from < i; from++) {
+      const name = tokens.slice(from, i).join(' ');
+      if (isCustomer(name)) return { name, rest: [...tokens.slice(0, from), ...rest] };
+    }
   }
-  // "రవికి …"
-  const first = tokens[0] ?? '';
-  const suffix = TELUGU_FOR_SUFFIXES.find((s) => first.endsWith(s) && first.length > s.length + 1);
-  if (suffix && tokens.length > 1) return { name: first.slice(0, -suffix.length), rest: tokens.slice(1) };
+  // "రవికి …", "సీతా రెడ్డికి …"
+  for (let i = 0; i < Math.min(tokens.length - 1, MAX_NAME_WORDS) && !isNumberAt(i); i++) {
+    const word = tokens[i]!;
+    const suffix = TELUGU_FOR_SUFFIXES.find((s) => word.endsWith(s) && word.length > s.length + 1);
+    if (!suffix) continue;
+    const name = [...tokens.slice(0, i), word.slice(0, -suffix.length)].join(' ');
+    if (i === 0 || isCustomer(name)) return { name, rest: tokens.slice(i + 1) };
+  }
+  // "… for Ravi" after the items: only a name on the shop's list.
+  for (let i = 1; i < tokens.length - 1; i++) {
+    if (!FOR_BEFORE.has(plain[i]!)) continue;
+    const name = tokens.slice(i + 1, i + 1 + MAX_NAME_WORDS).join(' ');
+    if (isCustomer(name)) return { name, rest: [...tokens.slice(0, i), ...tokens.slice(i + 1 + MAX_NAME_WORDS)] };
+  }
+  // No word marks the name: "Ravi Kumar 2 kg rice", "1 dozen eggs 84 Irfan". The longest name at either end.
+  for (let size = Math.min(MAX_NAME_WORDS, tokens.length - 1); size > 0; size--) {
+    for (const from of [0, tokens.length - size]) {
+      const words = tokens.slice(from, from + size);
+      if (words.some((t, k) => !isPlainWord(t) || isNumberAt(from + k))) continue;
+      if (isCustomer(words.join(' '))) return { name: words.join(' '), rest: [...tokens.slice(0, from), ...tokens.slice(from + size)] };
+    }
+  }
   return null;
 }
 
@@ -196,10 +235,25 @@ type ItemRead = { item: ExtractionItem; match: Match | null; unsure: string[] };
 function readItem(list: readonly Element[], items: readonly ItemCandidate[]): ItemRead {
   const unsure: string[] = [];
   const numbers = list.flatMap((e, index) => (e.kind === 'number' ? [index] : []));
-  const isPrice = (index: number) => list[index - 1]?.kind === 'price' || list[index + 1]?.kind === 'price';
-  let priceAt = numbers.find(isPrice);
-  const marked = priceAt !== undefined;
   const followedByUnit = (index: number) => list[index + 1]?.kind === 'unit';
+  const isNumber = (index: number) => list[index]?.kind === 'number';
+  let priceAt: number | undefined;
+  list.forEach((e, index) => {
+    if (e.kind !== 'price' || priceAt !== undefined) return;
+    // "3 rs 35": the number after "rs" is the money, unless it has a unit of its own ("60 rs 2 kg").
+    const next = isNumber(index + 1) && !(e.marks === 'either' && followedByUnit(index + 1) && isNumber(index - 1));
+    const previous = e.marks !== 'next' && isNumber(index - 1);
+    if (e.marks === 'previous' ? !previous && next : next) priceAt = index + 1;
+    else if (previous) priceAt = index - 1;
+  });
+  const marked = priceAt !== undefined;
+  // "kilo sugar 45", "dozen eggs 84 rupees": one of a unit said first, so the number is its price, not 45 kilos.
+  const firstNumber = numbers[0] ?? list.length;
+  const oneOf =
+    numbers.filter((n) => n !== priceAt).length === (marked ? 0 : Math.min(numbers.length, 1)) &&
+    !(numbers.length > 0 && followedByUnit(firstNumber) && !marked) &&
+    list.some((e, index) => e.kind === 'unit' && index < firstNumber && list[index + 1]?.kind === 'word');
+  if (oneOf && priceAt === undefined) priceAt = numbers[0];
   const quantityAt = numbers.find((n) => n !== priceAt && followedByUnit(n)) ?? numbers.find((n) => n !== priceAt);
   if (priceAt === undefined) priceAt = numbers.find((n) => n !== quantityAt);
   const leftover = numbers.filter((n) => n !== priceAt && n !== quantityAt);
@@ -215,21 +269,33 @@ function readItem(list: readonly Element[], items: readonly ItemCandidate[]): It
   // A unit after the price ("₹60/kg", "60 per kg", "60 rupaye kilo") is the rate's unit, not the quantity's.
   let afterPrice = priceAt === undefined ? -1 : list[priceAt + 1]?.kind === 'price' ? priceAt + 2 : priceAt + 1;
   if (list[afterPrice]?.kind === 'per') afterPrice++;
+  const quantityUnit = quantityAt !== undefined && followedByUnit(quantityAt) ? list[quantityAt + 1] : undefined;
+  // "5 kilola chakkera kilo 44": a second unit right before the price is also the rate's.
+  if (priceAt !== undefined && list[afterPrice]?.kind !== 'unit' && quantityUnit) {
+    const before = list[priceAt - 1]?.kind === 'price' ? priceAt - 2 : priceAt - 1;
+    if (list[before]?.kind === 'unit' && list[before] !== quantityUnit) afterPrice = before;
+  }
   const rateUnitElement = priceAt === undefined ? undefined : list[afterPrice];
   const priceUnit = rateUnitElement?.kind === 'unit' ? rateUnitElement.unit : null;
-  const quantityUnit = quantityAt !== undefined && followedByUnit(quantityAt) ? list[quantityAt + 1] : undefined;
   const otherUnit = list.find((e, index) => e.kind === 'unit' && !(priceUnit !== null && index === afterPrice));
   const unitElement = quantityUnit ?? otherUnit;
   const spokenUnit = unitElement?.kind === 'unit' ? unitElement.unit : null;
   const perUnit = list.some((e) => e.kind === 'per') || priceUnit !== null;
   const each = list.some((e) => e.kind === 'each');
 
-  const name = wordsOf(list);
-  const match = name ? matchName(name, items) : null;
+  let name = wordsOf(list);
+  let match = name ? matchName(name, items) : null;
+  const longer = wordsAndUnitsOf(list);
+  const longerMatch = longer === name ? null : matchName(longer, items);
+  if (longerMatch && longerMatch.score > (match?.score ?? 0)) {
+    name = longer;
+    match = longerMatch;
+  }
   const master = match ? items.find((i) => i.id === match.id) : undefined;
 
   let confidence = 0.95;
-  let quantity = said ?? 0;
+  let quantity = said ?? (oneOf ? 1 : 0);
+  if (said === null && oneOf) confidence = 0.85;
   if (quantity <= 0) {
     quantity = 1;
     confidence = Math.min(confidence, 0.5);
@@ -285,11 +351,11 @@ function readItem(list: readonly Element[], items: readonly ItemCandidate[]): It
     confidence = Math.min(confidence, 0.5);
     unsure.push('item not in the list');
   } else {
+    if (!readRight(match)) unsure.push('item match is low');
+    if (confidence < LOW_CONFIDENCE && unsure.length === 0) unsure.push('low confidence');
     confidence *= match.score;
-    if (match.score < SURE_MATCH) unsure.push('item match is low');
   }
   confidence = round2(confidence);
-  if (confidence < LOW_CONFIDENCE && unsure.length === 0) unsure.push('low confidence');
 
   return {
     item: { name: name || '?', quantity, unit, rate, discount: null, confidence },
@@ -320,30 +386,32 @@ export function parseBill(input: ParseInput): ParseResult {
       if (list.length === 0) continue;
     }
 
-    const named: NamedParty | null = partyName === null ? takeParty(tokens) : null;
-    if (named) {
-      partyName = named.name;
-      party = matchName(named.name, input.customers);
-      partyConfidence = party ? 0.95 * party.score : 0.6;
-      if (named.rest.length === 0) continue;
-      list = elements(named.rest);
-    } else if (partyName === null && list.every((e) => e.kind === 'word')) {
+    if (partyName === null && list.length > 0 && list.every((e) => e.kind === 'word')) {
       // A piece that is only a name: the customer, if it is one of theirs and not an item.
       const name = wordsOf(list);
       const asCustomer = matchName(name, input.customers);
       const asItem = matchName(name, input.items);
-      if (asCustomer && asCustomer.score >= SURE_MATCH && (!asItem || asItem.score < asCustomer.score)) {
+      if (asCustomer && readRight(asCustomer) && (!asItem || asItem.score < asCustomer.score)) {
         partyName = name;
         party = asCustomer;
         partyConfidence = 0.9 * asCustomer.score;
         continue;
       }
     }
-    reads.push(readItem(list, input.items));
+    const named: NamedParty | null = partyName === null ? takeParty(tokens, input) : null;
+    if (named) {
+      partyName = named.name;
+      party = matchName(named.name, input.customers);
+      partyConfidence = party ? 0.95 * party.score : 0.6;
+      if (named.rest.length === 0) continue;
+      list = elements(named.rest);
+    }
+    // Only words that say nothing ("call" before a phone number): not an item.
+    if (list.length > 0) reads.push(readItem(list, input.items));
   }
 
   if (reads.length === 0) unsure.push('no items');
-  if (partyName !== null && (!party || party.score < SURE_MATCH)) unsure.push('customer not matched');
+  if (partyName !== null && (!party || !readRight(party))) unsure.push('customer not matched');
   for (const read of reads) unsure.push(...read.unsure);
 
   const extraction = Extraction.parse({
