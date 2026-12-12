@@ -1,4 +1,5 @@
 import type { ExpenseReading } from '../../src/agents/extractor/expense.js';
+import type { ExpenseNoteReading } from '../../src/agents/extractor/expense-note.js';
 import type { PhotoReading } from '../../src/agents/extractor/photo.js';
 import { DelayedError, type Job } from 'bullmq';
 import type { Express } from 'express';
@@ -154,7 +155,7 @@ describe('the capture job (D18)', () => {
       expect.objectContaining({
         businessId,
         agent: 'extractor',
-        version: '6',
+        version: '7',
         step: 'extract',
         captureId: body.id,
         jobId: body.id,
@@ -689,7 +690,7 @@ describe('reading a photo (D20, D29)', () => {
       };
       expect(await processCapture({ ...deps(), ai: busy, clock: () => NOW }, target)).toMatchObject({ status: 'waiting' });
       expect((await stores.captures.get(businessId, target.captureId))?.aiBusyUntil).not.toBeNull();
-      await stores.captures.saveExpense(businessId, target.captureId, { ...fields, vendor: null, category: null, date: null }, false);
+      await stores.captures.saveExpense(businessId, target.captureId, { ...fields, vendor: null, category: null, date: null, mode: null }, false);
       expect(await processCapture({ ...deps(), ai, clock: () => NOW }, target)).toEqual({ status: 'ready', sure: false });
       expect(calls).toHaveLength(0);
     });
@@ -712,6 +713,46 @@ describe('reading a photo (D20, D29)', () => {
       files.files.delete((await stores.captures.get(businessId, captureId))?.fileKey ?? '');
       expect((await request(app).get(`/v1/captures/${captureId}/photo`).set(as('a'))).status).toBe(404);
     });
+  });
+});
+
+const noteReading: ExpenseNoteReading = {
+  vendor: 'auto  anna',
+  date: '2026-12-11',
+  amount: 80,
+  gst: null,
+  category: 'transport',
+  mode: 'upi',
+  confidence: 0.95,
+};
+
+describe('a note about an expense (FR-6.1, D31)', () => {
+  const note = async (text: string) => (await capture(text, key(), 'a', { intent: 'expense' })).body.id as string;
+
+  it('is read by a model for the owner to check, without a bill, phone numbers or a photo to keep', async () => {
+    const id = await note('Auto Anna 9876543210 ko kal 80 diye UPI se');
+    const { calls, run } = withAi(async () => JSON.stringify(noteReading));
+    expect(await run(id)).toEqual({ status: 'ready', sure: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.input).not.toContain('9876543210');
+    expect(calls[0]?.instructions).toContain('Today is Saturday, 2026-12-12.');
+    expect((await request(app).get(`/v1/captures/${id}`).set(as('a'))).body).toMatchObject({
+      status: 'ready',
+      sure: true,
+      extraction: null,
+      invoiceId: null,
+      expense: { date: '2026-12-11', vendor: 'auto anna', amountPaise: 8_000, gstPaise: 0, category: 'transport', mode: 'upi' },
+    });
+    expect(extractorRuns().map((r) => [r.step, r.promptVersion])).toEqual([['readExpenseNote', 'expense-note-1']]);
+    expect((await request(app).get(`/v1/captures/${id}/photo`).set(as('a'))).status).toBe(404);
+  });
+
+  it('is ready without a reading when AI is off or fails, so the owner fills in the form', async () => {
+    const off = await note('Auto Anna 80');
+    expect(await process(off)).toEqual({ status: 'ready', sure: false });
+    const bad = await note('Auto Anna 80');
+    expect(await withAi(async () => 'not json').run(bad)).toEqual({ status: 'ready', sure: false });
+    for (const id of [off, bad]) expect(await stores.captures.get(businessId, id)).toMatchObject({ status: 'ready', expense: null });
   });
 });
 
@@ -740,7 +781,7 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
       totals: { taxablePaise: 11429, cgstPaise: 286, sgstPaise: 286, totalPaise: 12000 },
     });
     expect(runs.runs.map((r) => [r.agent, r.version, r.step])).toEqual([
-      ['extractor', '6', 'extract'],
+      ['extractor', '7', 'extract'],
       ['ledger', '2', 'match'],
       ['ledger', '2', 'draft'],
     ]);
@@ -763,8 +804,9 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
 
   it('drafts no bill for an expense', async () => {
     const { body } = await capture('2 kg chawal 60', key(), 'a', { intent: 'expense' });
-    expect(await process(body.id)).toMatchObject({ status: 'ready' });
-    expect((await invoiceOf(body.id)).capture).toMatchObject({ invoiceId: null, flags: [] });
+    const { run } = withAi(async () => JSON.stringify(noteReading));
+    expect(await run(body.id)).toMatchObject({ status: 'ready' });
+    expect((await invoiceOf(body.id)).capture).toMatchObject({ invoiceId: null, flags: [], extraction: null });
     expect(runs.runs.map((r) => r.agent)).toEqual(['extractor']);
   });
 

@@ -95,6 +95,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                     runSpacing: Space.sm,
                     children: [
                       OutlinedButton.icon(
+                        onPressed: () => context.push('/app/expenses/voice'),
+                        icon: const Icon(Icons.mic_none),
+                        label: Text(l.speakExpense),
+                      ),
+                      OutlinedButton.icon(
                         onPressed: () => context.push('/app/expenses/photo'),
                         icon: const Icon(Icons.photo_camera_outlined),
                         label: Text(l.snapBill),

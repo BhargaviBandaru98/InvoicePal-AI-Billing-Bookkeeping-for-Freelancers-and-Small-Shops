@@ -49,6 +49,7 @@ async function mayUseAi(ai: AiSettings, available: boolean, businessId: string, 
 /**
  * Reads one capture with the agents, step by step (D18 to D20): a voice note is turned into text, then our parser
  * reads the text and a model reads a bill the parser is not sure of; a photo goes to a model that reads images.
+ * An expense is read by a model only, as date, vendor and amount, for the owner's form (D30, D31).
  * Each step's result is saved before the next one starts, so a job that runs again skips what is done; a capture
  * already ready or failed is left alone.
  */
@@ -105,16 +106,23 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     return true;
   };
 
-  // The photo of a purchase bill (D30): its date, vendor, total and GST, for the owner to check and save. Not read:
-  // the owner enters the expense, and it keeps the photo.
-  if (capture.kind === 'image' && capture.intent === 'expense') {
+  /**
+   * The photo of a purchase bill (D30), or with text, a note about an expense (D31): its date, vendor, amount and GST,
+   * for the owner to check and save. Not read: the owner enters the expense, and it keeps the photo.
+   */
+  const readExpense = async (text: string | null): Promise<CaptureResult> => {
     let sure = capture.sure === true;
-    if (capture.expense === null && (await mayUseAi(deps.ai, deps.ai.router.readsPhotos, businessId, captureId, clock()))) {
-      const step = extractor.steps.readExpense;
-      if (!(await startStep(step))) return { skipped: 'done' };
+    const { router } = deps.ai;
+    const canRead = text === null ? router.readsPhotos : router.available;
+    if (capture.expense === null && (await mayUseAi(deps.ai, canRead, businessId, captureId, clock()))) {
+      const { readExpense: photo, readExpenseNote: note } = extractor.steps;
+      if (!(await startStep(text === null ? photo : note))) return { skipped: 'done' };
       const vendors = (await deps.expenses.vendors(businessId)).map((v) => v.name);
-      const input = { fileKey: capture.fileKey, vendors, today: indiaDate(new Date(clock())) };
-      const outcome = await runStep(extractor, step, input, target, deps.runs, clock);
+      const input = { vendors, today: indiaDate(new Date(clock())) };
+      const outcome =
+        text === null
+          ? await runStep(extractor, photo, { ...input, fileKey: capture.fileKey }, target, deps.runs, clock)
+          : await runStep(extractor, note, { ...input, text }, target, deps.runs, clock);
       if (outcome.ok) {
         const read = outcome.output;
         if (read.kind === 'busy') return wait(read.until);
@@ -124,7 +132,9 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     }
     await deps.captures.finish(businessId, captureId);
     return { status: 'ready', sure };
-  }
+  };
+
+  if (capture.kind === 'image' && capture.intent === 'expense') return readExpense(null);
 
   // A photo (D20): a model that reads images, on a provider that does not use our data; otherwise the owner enters
   // the bill from the photo.
@@ -167,6 +177,8 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     await deps.captures.saveTranscript(businessId, captureId, heard.text);
     text = heard.text;
   }
+
+  if (capture.intent === 'expense' && text !== null) return readExpense(text);
 
   let sure = capture.extraction === null ? null : capture.sure;
   let by = capture.extractedBy;

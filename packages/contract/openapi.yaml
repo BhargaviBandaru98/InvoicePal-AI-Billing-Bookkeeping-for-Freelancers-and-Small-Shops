@@ -3187,13 +3187,13 @@ components:
           type: ['string', 'null']
     CaptureExpense:
       type: object
-      required: [date, vendor, amountPaise, gstPaise, category]
+      required: [date, vendor, amountPaise, gstPaise, category, mode]
       description: >-
-        What was read from the photo of a purchase bill (D30), for the owner to check and save as an expense. Null where
-        it could not be read.
+        What was read from the photo of a purchase bill (D30) or a note about an expense (D31), for the owner to
+        check and save as an expense. Null where it could not be read.
       properties:
         date:
-          description: The date on the bill; null also when it is after today in India.
+          description: The date on the bill or said in the note; null also when it is after today in India.
           oneOf:
             - $ref: '#/components/schemas/IndiaDate'
             - type: 'null'
@@ -3214,6 +3214,11 @@ components:
           description: The AI's suggestion (FR-6.3). The category last used for the vendor comes first.
           oneOf:
             - $ref: '#/components/schemas/ExpenseCategory'
+            - type: 'null'
+        mode:
+          description: How it was paid, when a note says so; never read from a photo.
+          oneOf:
+            - $ref: '#/components/schemas/PaymentMode'
             - type: 'null'
     Capture:
       type: object
@@ -3251,8 +3256,8 @@ components:
             - type: 'null'
         expense:
           description: >-
-            What was read from the photo of an expense (D30), which has no extraction. Null until then, for every other
-            capture, and on a ready photo that could not be read.
+            What was read of an expense (D30, D31), which has no extraction. Null until then, for every other
+            capture, and on a ready one that could not be read.
           oneOf:
             - $ref: '#/components/schemas/CaptureExpense'
             - type: 'null'
@@ -3261,7 +3266,7 @@ components:
           description: >-
             Whether every part was read and matched with confidence; when false the owner finishes the draft
             by hand (D17, D18). For the photo of an expense: the date, vendor and amount were all read with confidence
-            (D30). Null until the extracting step is done.
+            (D30); for a note about one, the amount (D31). Null until the extracting step is done.
         aiBusyUntil:
           type: ['string', 'null']
           format: date-time

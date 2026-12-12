@@ -414,7 +414,19 @@
   "expenseRead": "आपकी फ़ोटो से पढ़ा गया। जाँच कर सेव करें।",
   "expenseReadUnsure": "बिल का कुछ हिस्सा साफ़ नहीं पढ़ा गया। रकम, तारीख़ और दुकान अपने बिल से मिला लें।",
   "expenseNotRead": "हम यह बिल पढ़ नहीं पाए। इसे ख़ुद भरें; फ़ोटो इसके साथ रखी जाएगी।",
-  "expenseCategorySuggested": "बिल देखकर हमारा अंदाज़ा। ज़रूरत हो तो बदलें।",
+  "expenseCategorySuggested": "हमारा अंदाज़ा। ज़रूरत हो तो बदलें।",
   "seeBillPhoto": "बिल की फ़ोटो देखें",
-  "photoNotLoaded": "फ़ोटो लोड नहीं हो सकी।"
+  "photoNotLoaded": "फ़ोटो लोड नहीं हो सकी।",
+  "speakExpense": "बोलें",
+  "expenseVoiceTitle": "ख़र्च बोलें",
+  "expenseTextTitle": "ख़र्च टाइप करें",
+  "expenseVoiceHowTo": "बोलें किसे, कितना और किसलिए दिया। जैसे: ऑटो अन्ना को कल 80 दिए, UPI से।",
+  "expenseTextHowTo": "ख़र्च एक लाइन में लिखें, अंग्रेज़ी, हिन्दी या तेलुगु में।",
+  "expenseTextExample": "रमेश को कल पेट्रोल के 500 दिए",
+  "readExpenseNote": "आगे बढ़ें",
+  "typeInstead": "इसके बजाय टाइप करें",
+  "expenseAiOff": "अभी AI से पढ़ना उपलब्ध नहीं है। फ़ॉर्म भरें।",
+  "expenseNoteRead": "आपके नोट से भरा गया। जाँच कर सेव करें।",
+  "expenseNoteUnsure": "हमें पक्का नहीं कि नोट सही पढ़ा गया। रकम और तारीख़ जाँच लें।",
+  "expenseNoteNotRead": "हम नोट पढ़ नहीं पाए। ख़र्च ख़ुद भरें।"
 }

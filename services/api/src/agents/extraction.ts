@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PAYMENT_MODES } from '../data/ledger.js';
 import { EXPENSE_CATEGORIES } from '../domain/expenses.js';
 
 /**
@@ -28,13 +29,15 @@ export const Extraction = z.object({
 export type Extraction = z.infer<typeof Extraction>;
 export type ExtractionItem = Extraction['items'][number];
 
-/** What was read from the photo of a purchase bill (D30); the contract's CaptureExpense. Null: not read. */
+/** What was read from the photo of a purchase bill (D30), or from a note about an expense (D31); the contract's CaptureExpense. Null: not read. */
 export const CaptureExpense = z.object({
   date: z.string().nullable(),
   vendor: z.string().nullable(),
   amountPaise: z.number().int().positive().nullable(),
   gstPaise: z.number().int().nonnegative(),
   category: z.enum(EXPENSE_CATEGORIES).nullable(),
+  /** How it was paid, when a note says so; not read from a photo. Captures saved before D31 have no such field. */
+  mode: z.enum(PAYMENT_MODES).nullable().default(null),
 });
 export type CaptureExpense = z.infer<typeof CaptureExpense>;
 

@@ -19,7 +19,7 @@ describe('a purchase bill as an expense (D30)', () => {
   it('turns rupees into paise and adds up the GST', () => {
     expect(read({ total: 1171.6, cgst: 49.78, sgst: 49.78 })).toEqual({
       sure: true,
-      expense: { date: '2026-12-10', vendor: 'Sri Traders', amountPaise: 117_160, gstPaise: 9_956, category: 'stock_purchase' },
+      expense: { date: '2026-12-10', vendor: 'Sri Traders', amountPaise: 117_160, gstPaise: 9_956, category: 'stock_purchase', mode: null },
     });
     expect(read({ cgst: null, sgst: null, igst: 50 }).expense.gstPaise).toBe(5_000);
     // Beside CGST and SGST, an IGST is another column, such as the cess, read wrong (seen on a real bill).
