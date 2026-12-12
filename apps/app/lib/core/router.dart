@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/loading_screen.dart';
+import '../features/capture/capture_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/common/coming_soon_screen.dart';
 import '../features/common/more_screen.dart';
@@ -95,6 +96,15 @@ GoRouter createRouter({
                   routes: d.screenId == 'invoices.list'
                       ? [
                           GoRoute(path: 'new', name: 'invoices.new', builder: (_, _) => const InvoiceScreen()),
+                          // Speak, snap or type a bill (F1): /app/invoices/capture/voice, photo or text.
+                          GoRoute(
+                            path: 'capture/:how',
+                            name: 'capture.new',
+                            builder: (_, state) => switch (CaptureHow.values.asNameMap()[state.pathParameters['how']]) {
+                              final how? => CaptureScreen(key: ValueKey(how), how: how),
+                              null => const NotFoundScreen(),
+                            },
+                          ),
                           GoRoute(
                             path: ':id',
                             name: 'invoices.detail',

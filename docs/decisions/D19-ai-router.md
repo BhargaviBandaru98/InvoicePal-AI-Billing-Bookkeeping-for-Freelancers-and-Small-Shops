@@ -16,7 +16,10 @@
   Gemini is called on API version v1beta (the SDK's default v1 has no `-latest` models). Gemini Flash took 10 to
   29 s a reply, past the 20 s per call, so Flash-Lite (under 1 s, same reading) is the default. Prompt
   `extract-2` names the number words that look alike ("saat" 7, "saath" 60): with `extract-1`, Groq read "saath
-  rupaye kilo" as 7.
+  rupaye kilo" as 7. `extract-3` gives a note's bare price D17's meaning: "2 kg chawal 60" is ₹60 a kilo. With
+  `extract-2`, Groq took it as ₹60 for the line (₹30 a kilo) and nothing was highlighted. A photo keeps the old rule, as a
+  written bill has an amount column. The three models then gave the right rates on four made-up notes (10 of 12 calls
+  answered), but Groq and Gemini did not lower the confidence of a bare price as asked, so it is not highlighted.
 - **One call, one schema.** Every provider is asked for JSON (JSON mode; Gemini also gets the JSON Schema), with
   the `Extraction` JSON Schema in the instructions; every reply is checked by the same zod schema. The note is the
   user message and only data; the model gets no tools.
@@ -37,7 +40,7 @@
 - **Extractor v2.** Step `extract` (our parser, D17), then, only for a bill the parser is not sure of, step
   `readWithAi` through the router. The model's reading is sure when the customer and every item match the
   business's lists (≥ 0.85, D17) and nothing is below 0.75 confidence; the owner's choice of sale or expense is
-  kept. Prompt version `extract-2` is saved on each run. `extractedBy` (parser or ai) is kept on the capture so a
+  kept. The prompt version is saved on each run. `extractedBy` (parser or ai) is kept on the capture so a
   rerun skips a step that is done; it is not in the API.
 - **Daily AI capture limit** (requirements section 7): each business may send 20 captures a day to the AI
   (`AI_DAILY_CAPTURE_LIMIT`), counted once per capture by the day in India, in Redis. Over the limit, the parser's

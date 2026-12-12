@@ -1181,5 +1181,297 @@
   "reasonNeeded": "Write a reason",
   "@reasonNeeded": {
     "description": "Error when the void reason is empty"
+  },
+  "captureVoiceTitle": "Speak the bill",
+  "@captureVoiceTitle": {
+    "description": "Capture screen title, voice"
+  },
+  "capturePhotoTitle": "Snap the bill",
+  "@capturePhotoTitle": {
+    "description": "Capture screen title, photo"
+  },
+  "captureTextTitle": "Type the bill",
+  "@captureTextTitle": {
+    "description": "Capture screen title, typed"
+  },
+  "voiceHowTo": "Say the customer, then each item with its quantity and price. For example: Ravi ko 2 kilo chawal, 60 rupaye kilo.",
+  "@voiceHowTo": {
+    "description": "How to speak a bill"
+  },
+  "startRecording": "Start recording",
+  "@startRecording": {
+    "description": "Button"
+  },
+  "stopAndSend": "Stop and send",
+  "@stopAndSend": {
+    "description": "Button while recording"
+  },
+  "recordingTime": "{time} of 2:00",
+  "@recordingTime": {
+    "description": "Recording clock; time is like 0:42",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "0:42"
+      }
+    }
+  },
+  "micDenied": "Allow the microphone to record a note, or type the bill.",
+  "@micDenied": {
+    "description": "Microphone not allowed"
+  },
+  "nothingRecorded": "Nothing was recorded. Try again.",
+  "@nothingRecorded": {
+    "description": "Empty recording"
+  },
+  "photoHowTo": "A clear photo of a written bill, with its items, quantities and prices.",
+  "@photoHowTo": {
+    "description": "How to snap a bill"
+  },
+  "takePhoto": "Take photo",
+  "@takePhoto": {
+    "description": "Button"
+  },
+  "choosePhoto": "Choose photo",
+  "@choosePhoto": {
+    "description": "Button"
+  },
+  "photoWrongType": "Choose a JPG or PNG photo.",
+  "@photoWrongType": {
+    "description": "Wrong file type"
+  },
+  "fileTooLarge": "The file is over 10 MB.",
+  "@fileTooLarge": {
+    "description": "File too large"
+  },
+  "textHowTo": "Write the bill in one line, in English, Hindi or Telugu.",
+  "@textHowTo": {
+    "description": "How to type a bill"
+  },
+  "textExample": "Ravi ko 2 kg chawal 60, 1 litre doodh 56",
+  "@textExample": {
+    "description": "Hint in the text box"
+  },
+  "makeTheBill": "Make the bill",
+  "@makeTheBill": {
+    "description": "Button that sends a typed bill"
+  },
+  "fillFullForm": "Fill in the full form",
+  "@fillFullForm": {
+    "description": "Opens the manual bill editor"
+  },
+  "aiLeft": "AI bills left today: {left} of {limit}",
+  "@aiLeft": {
+    "description": "Daily AI capture limit",
+    "placeholders": {
+      "left": {
+        "type": "String",
+        "example": "17"
+      },
+      "limit": {
+        "type": "String",
+        "example": "20"
+      }
+    }
+  },
+  "aiOff": "AI reading is switched off. Type the bill or fill in the form.",
+  "@aiOff": {
+    "description": "AI switched off"
+  },
+  "aiUsedUp": "Today's AI bills are used up. Type the bill or fill in the form.",
+  "@aiUsedUp": {
+    "description": "Daily AI limit reached"
+  },
+  "stepUploading": "Uploading",
+  "@stepUploading": {
+    "description": "Progress step"
+  },
+  "stepListening": "Listening to your note",
+  "@stepListening": {
+    "description": "Progress step"
+  },
+  "stepReading": "Reading items and prices",
+  "@stepReading": {
+    "description": "Progress step"
+  },
+  "stepMatching": "Matching to your lists",
+  "@stepMatching": {
+    "description": "Progress step"
+  },
+  "stepGst": "Checking GST",
+  "@stepGst": {
+    "description": "Progress step"
+  },
+  "stepReady": "Draft ready",
+  "@stepReady": {
+    "description": "Progress step"
+  },
+  "aiBusy": "AI is busy right now. We will try again at {time}. You can fill in the bill yourself meanwhile.",
+  "@aiBusy": {
+    "description": "Every AI provider out of quota",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "3:45 PM"
+      }
+    }
+  },
+  "takingLong": "This is taking longer than usual. Keep waiting, or fill in the bill yourself.",
+  "@takingLong": {
+    "description": "Capture stuck"
+  },
+  "fillYourself": "Fill in the bill yourself",
+  "@fillYourself": {
+    "description": "Opens the manual editor"
+  },
+  "captureNoReading": "We could not read this bill. Fill it in yourself.",
+  "@captureNoReading": {
+    "description": "Ready with no draft"
+  },
+  "captureNotHeard": "We could not hear a bill in the note. Try again, or type it.",
+  "@captureNotHeard": {
+    "description": "transcription_failed"
+  },
+  "captureNoAi": "AI is not available now, so the note could not be read. Type the bill instead.",
+  "@captureNoAi": {
+    "description": "ai_unavailable"
+  },
+  "captureFailed": "Something went wrong reading this bill. Try again, or fill it in yourself.",
+  "@captureFailed": {
+    "description": "Other capture failure"
+  },
+  "sendFailed": "Could not send. Check the internet and try again.",
+  "@sendFailed": {
+    "description": "Upload or create failed"
+  },
+  "checkBeforeIssue": "Check before you issue",
+  "@checkBeforeIssue": {
+    "description": "Review card title on a drafted bill"
+  },
+  "youSaid": "You said: {text}",
+  "@youSaid": {
+    "description": "Transcript of a voice note",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "Ravi ko 2 kilo chawal"
+      }
+    }
+  },
+  "youWrote": "You wrote: {text}",
+  "@youWrote": {
+    "description": "Typed bill text",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "Ravi ko 2 kilo chawal"
+      }
+    }
+  },
+  "readFromPhoto": "Read from your photo",
+  "@readFromPhoto": {
+    "description": "Source of a draft"
+  },
+  "allMatched": "Everything matched your lists. Check the bill and issue it.",
+  "@allMatched": {
+    "description": "No flags on a draft"
+  },
+  "flagCustomerNotMatched": "\"{said}\" is not in your customers. Choose the customer.",
+  "@flagCustomerNotMatched": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Suresh"
+      }
+    }
+  },
+  "flagCustomerLow": "Check the customer. You said \"{said}\".",
+  "@flagCustomerLow": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Ravi"
+      }
+    }
+  },
+  "flagCustomerAi": "AI chose this customer for \"{said}\". Check it.",
+  "@flagCustomerAi": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Ravi"
+      }
+    }
+  },
+  "flagItemNotMatched": "\"{said}\" is not in your items, so it has GST 0% and no HSN. Choose an item.",
+  "@flagItemNotMatched": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "biscuits"
+      }
+    }
+  },
+  "flagItemLow": "Check this item. You said \"{said}\".",
+  "@flagItemLow": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "chawl"
+      }
+    }
+  },
+  "flagItemAi": "AI chose this item for \"{said}\". Check it.",
+  "@flagItemAi": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "kandi pappu"
+      }
+    }
+  },
+  "flagUnit": "You said \"{said}\", which is not this item's unit. Check the quantity and rate.",
+  "@flagUnit": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "bag"
+      }
+    }
+  },
+  "flagNoRate": "No price was said. Enter the rate.",
+  "@flagNoRate": {
+    "description": "Review flag"
+  },
+  "flagUnsure": "Not read clearly: \"{said}\". Check it.",
+  "@flagUnsure": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Ravi"
+      }
+    }
+  },
+  "flagTotal": "You said the total was ₹{said}, but the bill comes to a different total.",
+  "@flagTotal": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "300"
+      }
+    }
+  },
+  "flagDiscount": "The discount said was more than the line, so it was left out.",
+  "@flagDiscount": {
+    "description": "Review flag"
   }
 }

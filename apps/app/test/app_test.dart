@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:invoicepal_app/app.dart';
 import 'package:invoicepal_app/core/session.dart';
 import 'package:invoicepal_app/core/settings.dart';
+import 'package:invoicepal_app/features/capture/devices.dart';
 import 'package:invoicepal_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,9 @@ Future<SharedPreferences> pumpApp(
   FakeMasterApi? masters,
   FakeInvoiceApi? invoices,
   FakePaymentApi? payments,
+  FakeCaptureApi? captures,
+  VoiceRecorder Function()? recorder,
+  Future<PickedPhoto?> Function({required bool camera})? photos,
 }) async {
   final masterFake = masters ?? FakeMasterApi();
   final invoiceFake = invoices ?? FakeInvoiceApi(masters: masterFake);
@@ -37,6 +41,9 @@ Future<SharedPreferences> pumpApp(
       masterApiProvider.overrideWithValue(masterFake),
       invoiceApiProvider.overrideWithValue(invoiceFake),
       paymentApiProvider.overrideWithValue(payments ?? FakePaymentApi(bills: invoiceFake, masters: masterFake)),
+      captureApiProvider.overrideWithValue(captures ?? FakeCaptureApi()),
+      voiceRecorderProvider.overrideWithValue(recorder ?? FakeRecorder.new),
+      photoPickerProvider.overrideWithValue(photos ?? ({required bool camera}) async => null),
     ],
     child: InvoicePalApp(initialLocation: location),
   ));

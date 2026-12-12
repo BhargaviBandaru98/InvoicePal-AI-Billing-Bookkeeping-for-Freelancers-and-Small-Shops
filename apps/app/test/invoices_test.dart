@@ -349,7 +349,7 @@ void main() {
       expect(find.text('Draft bill'), findsNothing);
     });
 
-    testWidgets('New bill → Type a bill opens the editor', (tester) async {
+    testWidgets('New bill → Type a bill → the full form opens the editor', (tester) async {
       final shop = regularShop();
       await pumpApp(
         tester,
@@ -362,6 +362,8 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'New bill'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Type a bill');
+      expect(find.text('Make the bill'), findsOneWidget);
+      await tapText(tester, 'Fill in the full form');
       expect(find.text('Walk-in customer'), findsOneWidget);
       expect(find.text('Save draft'), findsOneWidget);
     });
