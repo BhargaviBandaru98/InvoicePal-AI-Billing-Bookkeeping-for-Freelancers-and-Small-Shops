@@ -40,6 +40,10 @@ tags:
     description: >-
       A bill the owner types (and later speaks or snaps) for the agents to read (F1, D18). The capture is saved
       at once and read by a worker job; the app asks for it about every 1.5 s and shows its step.
+  - name: staff
+    description: >-
+      For InvoicePal's own staff, not shop owners (D10, D23): the Google accounts named in the server's
+      STAFF_EMAILS. The only operations that read across businesses; phone numbers are hidden.
   - name: public
     description: >-
       What the customer opens from WhatsApp: the invoice page and its PDF, no sign-in (D14). These paths
@@ -1101,6 +1105,72 @@ paths:
           $ref: '#/components/responses/SetupRequired'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /staff/agent-runs:
+    get:
+      tags: [staff]
+      operationId: listAgentRuns
+      summary: Agent steps of every business, newest first (D10, D23)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - name: show
+          in: query
+          description: All tries, only the failed ones, or only the slow ones (10 seconds or more).
+          schema:
+            $ref: '#/components/schemas/AgentRunFilter'
+        - name: q
+          in: query
+          description: Part of the business's name, any case.
+          schema:
+            type: string
+            maxLength: 60
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of tries, without their output.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /staff/agent-runs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [staff]
+      operationId: getAgentRun
+      summary: The whole run a try belongs to, step by step with outputs (D10, D23)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The capture and every try made for it, oldest first.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /i/{token}:
     servers:
       - url: http://localhost:8080
@@ -1273,6 +1343,15 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Signed in, but not one of InvoicePal's staff.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: No such record in this business (or business setup is not done yet).
       headers:
@@ -1378,6 +1457,7 @@ components:
                 - not_found
                 - internal
                 - unauthorized
+                - forbidden
                 - validation_failed
                 - setup_required
                 - business_exists
@@ -1507,7 +1587,7 @@ components:
           $ref: '#/components/schemas/ReminderDefaults'
     Session:
       type: object
-      required: [user, business]
+      required: [user, business, staff]
       properties:
         user:
           $ref: '#/components/schemas/User'
@@ -1516,6 +1596,9 @@ components:
             - $ref: '#/components/schemas/Business'
             - type: 'null'
           description: Null until business setup is done.
+        staff:
+          type: boolean
+          description: Whether this account is InvoicePal staff, who can open the Agent runs page (D23).
     BusinessSetup:
       type: object
       required: [name, address, stateCode, gstType, invoicePrefix, language, reminderDefaults, ownerPhone, appLanguage, acceptTerms]
@@ -2510,6 +2593,100 @@ components:
         updatedAt:
           type: string
           format: date-time
+    AgentRunFilter:
+      type: string
+      enum: [all, failed, slow]
+    AgentRun:
+      type: object
+      description: One try of one agent step (D10, D18).
+      required: [id, businessId, businessName, agent, version, step, captureId, model, promptVersion, tokens, costPaise,
+        durationMs, error, createdAt]
+      properties:
+        id:
+          type: string
+        businessId:
+          type: string
+        businessName:
+          type: ['string', 'null']
+        agent:
+          type: string
+          description: extractor, ledger, or capture for a job that failed as a whole.
+        version:
+          type: string
+        step:
+          type: string
+        captureId:
+          type: ['string', 'null']
+        model:
+          type: ['string', 'null']
+          description: Provider and model that answered; null when our own code did the step.
+        promptVersion:
+          type: ['string', 'null']
+        tokens:
+          type: ['integer', 'null']
+        costPaise:
+          type: integer
+          minimum: 0
+        durationMs:
+          type: integer
+          minimum: 0
+        error:
+          type: ['string', 'null']
+          description: Why this try failed; null when it worked.
+        output:
+          type: ['string', 'null']
+          description: >-
+            The step's checked output as JSON text, phone numbers hidden; null when the try failed. Left out of lists.
+        createdAt:
+          type: string
+          format: date-time
+    AgentRunPage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRun'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page, or null on the last page.
+    AgentRunCapture:
+      type: object
+      required: [id, kind, intent, status, error, input, createdAt]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CaptureKind'
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        status:
+          $ref: '#/components/schemas/CaptureStatus'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/CaptureError'
+            - type: 'null'
+        input:
+          type: ['string', 'null']
+          description: The typed bill or what the voice note said, phone numbers hidden; null for a photo.
+        createdAt:
+          type: string
+          format: date-time
+    AgentRunDetail:
+      type: object
+      required: [capture, runs]
+      properties:
+        capture:
+          description: What the agents read; null when the run was not for a capture.
+          oneOf:
+            - $ref: '#/components/schemas/AgentRunCapture'
+            - type: 'null'
+        runs:
+          type: array
+          description: Every try made for the capture, oldest first.
+          items:
+            $ref: '#/components/schemas/AgentRun'
     AiUsage:
       type: object
       required: [enabled, limit, used, left]

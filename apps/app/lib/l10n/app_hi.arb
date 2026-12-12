@@ -312,5 +312,19 @@
   "flagNoRate": "दाम नहीं बताया गया। दर भरें।",
   "flagUnsure": "साफ़ नहीं पढ़ा गया: \"{said}\"। जाँच लें।",
   "flagTotal": "आपने कुल ₹{said} बताया, पर बिल का कुल अलग है।",
-  "flagDiscount": "बताई गई छूट लाइन से ज़्यादा थी, इसलिए छोड़ दी गई।"
+  "flagDiscount": "बताई गई छूट लाइन से ज़्यादा थी, इसलिए छोड़ दी गई।",
+  "agentRuns": "एजेंट के काम",
+  "agentRunsHint": "InvoicePal स्टाफ़ के लिए: हर दुकान के लिए पढ़ने के हर कदम में क्या हुआ।",
+  "agentRunsSearch": "दुकान के नाम से खोजें",
+  "agentRunsEmpty": "दिखाने के लिए कुछ नहीं",
+  "runsFailed": "असफल",
+  "runsSlow": "धीमे (10 सेकंड या ज़्यादा)",
+  "runOwnCode": "AI मॉडल नहीं",
+  "runTokens": "{count} टोकन",
+  "runPrompt": "प्रॉम्प्ट {version}",
+  "runInput": "एजेंट ने क्या पढ़ा",
+  "runPhoto": "कोई टेक्स्ट नहीं: फ़ोटो है, या वॉइस नोट अभी सुना नहीं गया।",
+  "runStatus": "{status, select, queued{इंतज़ार में} processing{पढ़ा जा रहा है} ready{तैयार} failed{असफल} other{{status}}}",
+  "runSteps": "कदम",
+  "runNoBusiness": "हटाई गई दुकान"
 }

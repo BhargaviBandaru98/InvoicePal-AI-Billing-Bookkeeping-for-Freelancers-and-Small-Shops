@@ -95,6 +95,15 @@ abstract class CaptureApi {
   Future<AiUsage> usage();
 }
 
+/// The staff-only Agent runs page (D10, D23). Tests replace it with a fake.
+abstract class AgentRunsApi {
+  /// Tries of every business, newest first; [query] is part of the business's name.
+  Future<AgentRunPage> runs({required AgentRunFilter show, String? query, int offset = 0});
+
+  /// The whole run the try [id] belongs to.
+  Future<AgentRunDetail> run(String id);
+}
+
 InvoicepalApi _client(AuthService auth) => InvoicepalApi(
       basePathOverride: AppConfig.apiBaseUrl,
       interceptors: [_FirebaseTokenInterceptor(auth)],
@@ -239,6 +248,18 @@ class GeneratedCaptureApi implements CaptureApi {
 
   @override
   Future<AiUsage> usage() => _call(() => _api.getAiUsage());
+}
+
+class GeneratedAgentRunsApi implements AgentRunsApi {
+  GeneratedAgentRunsApi(AuthService auth) : _api = _client(auth).getStaffApi();
+  final StaffApi _api;
+
+  @override
+  Future<AgentRunPage> runs({required AgentRunFilter show, String? query, int offset = 0}) =>
+      _call(() => _api.listAgentRuns(show_: show, q: query, offset: offset));
+
+  @override
+  Future<AgentRunDetail> run(String id) => _call(() => _api.getAgentRun(id: id));
 }
 
 Future<T> _call<T>(Future<Response<T>> Function() request) async {

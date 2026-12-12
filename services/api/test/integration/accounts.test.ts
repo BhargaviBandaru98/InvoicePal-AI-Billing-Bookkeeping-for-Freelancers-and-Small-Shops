@@ -38,15 +38,15 @@ describe('MongoDB account store', () => {
   const store = createMongoAccountStore();
 
   it('creates a user once per Firebase account', async () => {
-    const first = await store.ensureUser({ uid: 'uid-a', name: 'A', email: 'a@example.com' });
-    const again = await store.ensureUser({ uid: 'uid-a', name: 'A renamed', email: 'a@example.com' });
+    const first = await store.ensureUser({ uid: 'uid-a', name: 'A', email: 'a@example.com', emailVerified: true });
+    const again = await store.ensureUser({ uid: 'uid-a', name: 'A renamed', email: 'a@example.com', emailVerified: true });
     expect(again.id).toBe(first.id);
     expect(again.name).toBe('A renamed');
     expect(again.appLanguage).toBe('en');
   });
 
   it('sets up the business, phone, language and consent together', async () => {
-    const owner = await store.ensureUser({ uid: 'uid-b', name: 'B', email: null });
+    const owner = await store.ensureUser({ uid: 'uid-b', name: 'B', email: null, emailVerified: true });
     const result = await store.setUpBusiness(owner.id, setup());
     expect(result?.business.name).toBe('Lakshmi Kirana');
     expect(result?.user).toMatchObject({ phone: '9876543210', appLanguage: 'te' });
@@ -55,15 +55,15 @@ describe('MongoDB account store', () => {
   });
 
   it('refuses a second business for the same owner and leaves the first untouched', async () => {
-    const owner = await store.ensureUser({ uid: 'uid-c', name: 'C', email: null });
+    const owner = await store.ensureUser({ uid: 'uid-c', name: 'C', email: null, emailVerified: true });
     await store.setUpBusiness(owner.id, setup());
     expect(await store.setUpBusiness(owner.id, { ...setup(), name: 'Second' })).toBeNull();
     expect((await store.findBusiness(owner.id))?.name).toBe('Lakshmi Kirana');
   });
 
   it("keeps each owner's business separate", async () => {
-    const a = await store.ensureUser({ uid: 'uid-d', name: 'D', email: null });
-    const b = await store.ensureUser({ uid: 'uid-e', name: 'E', email: null });
+    const a = await store.ensureUser({ uid: 'uid-d', name: 'D', email: null, emailVerified: true });
+    const b = await store.ensureUser({ uid: 'uid-e', name: 'E', email: null, emailVerified: true });
     await store.setUpBusiness(a.id, setup());
     expect(await store.findBusiness(b.id)).toBeNull();
     expect(await store.updateBusiness(b.id, { ...setup(), name: 'Hijack' })).toBeNull();
@@ -71,7 +71,7 @@ describe('MongoDB account store', () => {
   });
 
   it('replaces the address as a whole on update', async () => {
-    const owner = await store.ensureUser({ uid: 'uid-f', name: 'F', email: null });
+    const owner = await store.ensureUser({ uid: 'uid-f', name: 'F', email: null, emailVerified: true });
     await store.setUpBusiness(owner.id, { ...setup(), address: { line1: 'X', line2: 'Near temple', city: 'Y', pincode: '500002' } });
     const { ownerPhone, appLanguage, ...fields } = setup();
     const updated = await store.updateBusiness(owner.id, fields);

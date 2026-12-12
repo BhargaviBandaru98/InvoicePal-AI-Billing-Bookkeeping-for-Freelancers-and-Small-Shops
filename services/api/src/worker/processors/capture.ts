@@ -188,6 +188,12 @@ export function captureProcessor(deps: CaptureDeps) {
       // A database or Redis error: BullMQ tries again; after the last try the owner is told to type the bill.
       if (job.attemptsMade + 1 >= (job.opts.attempts ?? CAPTURE_JOB_ATTEMPTS)) {
         await deps.captures.fail(job.data.businessId, job.data.captureId, 'processing_failed').catch(() => false);
+        // So the Agent runs page shows it too (D23); Sentry has the error itself.
+        const run = { agent: 'capture', version: '1', step: 'job', captureId: job.data.captureId, jobId: job.id ?? null };
+        const error = `processing_failed: ${err instanceof Error ? err.name : 'unknown error'}`;
+        await deps.runs
+          .record(job.data.businessId, { ...run, model: null, promptVersion: null, output: null, tokens: null, costPaise: 0, durationMs: 0, error })
+          .catch(() => undefined);
       }
       throw err;
     }

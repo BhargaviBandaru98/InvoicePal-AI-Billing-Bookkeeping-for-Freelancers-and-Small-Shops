@@ -15,6 +15,7 @@ import '../features/masters/items_screen.dart';
 import '../features/payments/ledger_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/setup_screen.dart';
+import '../features/staff/agent_runs_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../shell/app_shell.dart';
 import '../shell/destinations.dart';
@@ -60,6 +61,11 @@ GoRouter createRouter({
   required SessionState Function() session,
   required Listenable refresh,
 }) {
+  bool isStaff() => switch (session()) {
+        SignedIn(:final session) => session.staff,
+        _ => false,
+      };
+
   Widget screenFor(Destination d) => switch (d.screenId) {
         'dashboard' => const DashboardScreen(),
         'invoices.list' => const InvoicesScreen(),
@@ -121,6 +127,24 @@ GoRouter createRouter({
                               key: ValueKey(state.pathParameters['id']),
                               customerId: state.pathParameters['id']!,
                             ),
+                          ),
+                        ]
+                      // InvoicePal's staff only (D23); the API refuses everyone else too.
+                      : d.screenId == 'settings'
+                      ? [
+                          GoRoute(
+                            path: 'agent-runs',
+                            name: 'staff.agentRuns',
+                            builder: (_, _) => isStaff() ? const AgentRunsScreen() : const NotFoundScreen(),
+                            routes: [
+                              GoRoute(
+                                path: ':id',
+                                name: 'staff.agentRun',
+                                builder: (_, state) => isStaff()
+                                    ? AgentRunScreen(key: ValueKey(state.pathParameters['id']), id: state.pathParameters['id']!)
+                                    : const NotFoundScreen(),
+                              ),
+                            ],
                           ),
                         ]
                       : const [],

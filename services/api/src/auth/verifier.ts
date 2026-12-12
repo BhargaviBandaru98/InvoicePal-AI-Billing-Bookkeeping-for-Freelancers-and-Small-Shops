@@ -2,7 +2,7 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
 /** Who signed in, taken from a verified Firebase ID token. */
-export type Identity = { uid: string; name: string; email: string | null };
+export type Identity = { uid: string; name: string; email: string | null; emailVerified: boolean };
 
 export interface TokenVerifier {
   /** Resolves with the identity, or rejects if the token is missing, forged or expired. */
@@ -25,6 +25,7 @@ export function createFirebaseVerifier(projectId: string): TokenVerifier {
         uid: decoded.uid,
         name: typeof name === 'string' && name.trim() ? name.trim() : (decoded.email ?? 'Owner'),
         email: decoded.email ?? null,
+        emailVerified: decoded.email_verified === true,
       };
     },
   };

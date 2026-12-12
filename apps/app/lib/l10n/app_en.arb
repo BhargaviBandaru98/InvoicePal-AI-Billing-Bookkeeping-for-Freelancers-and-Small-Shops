@@ -1473,5 +1473,79 @@
   "flagDiscount": "The discount said was more than the line, so it was left out.",
   "@flagDiscount": {
     "description": "Review flag"
+  },
+  "agentRuns": "Agent runs",
+  "@agentRuns": {
+    "description": "Staff page: what each agent step did"
+  },
+  "agentRunsHint": "For InvoicePal staff: what each reading step did, for every shop.",
+  "@agentRunsHint": {
+    "description": "Under the link to the staff page in Settings"
+  },
+  "agentRunsSearch": "Search by business name",
+  "@agentRunsSearch": {
+    "description": "Search box on the staff page"
+  },
+  "agentRunsEmpty": "No runs to show",
+  "@agentRunsEmpty": {
+    "description": "Empty list on the staff page"
+  },
+  "runsFailed": "Failed",
+  "@runsFailed": {
+    "description": "Filter and tag: the step failed"
+  },
+  "runsSlow": "Slow (10 s or more)",
+  "@runsSlow": {
+    "description": "Filter: steps of 10 seconds or more"
+  },
+  "runOwnCode": "No AI model",
+  "@runOwnCode": {
+    "description": "No model was used for the step"
+  },
+  "runTokens": "{count} tokens",
+  "@runTokens": {
+    "description": "Tokens a model used",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "700"
+      }
+    }
+  },
+  "runPrompt": "Prompt {version}",
+  "@runPrompt": {
+    "description": "Version of the prompt used",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "extract-3"
+      }
+    }
+  },
+  "runInput": "What the agents read",
+  "@runInput": {
+    "description": "Heading above the typed or spoken bill"
+  },
+  "runPhoto": "No text: a photo, or a voice note not heard yet.",
+  "@runPhoto": {
+    "description": "The capture was a photo, or a voice note with no words yet"
+  },
+  "runStatus": "{status, select, queued{Waiting} processing{Being read} ready{Ready} failed{Failed} other{{status}}}",
+  "@runStatus": {
+    "description": "Where the capture stands",
+    "placeholders": {
+      "status": {
+        "type": "String",
+        "example": "ready"
+      }
+    }
+  },
+  "runSteps": "Steps",
+  "@runSteps": {
+    "description": "Heading above the steps of one run"
+  },
+  "runNoBusiness": "Deleted business",
+  "@runNoBusiness": {
+    "description": "The business of a run no longer exists"
   }
 }

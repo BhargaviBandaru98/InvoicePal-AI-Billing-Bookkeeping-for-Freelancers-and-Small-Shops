@@ -91,7 +91,7 @@ export interface CaptureStore {
   fail(businessId: string, id: string, error: CaptureError): Promise<boolean>;
 }
 
-type CaptureDoc = {
+export type CaptureDoc = {
   businessId: Types.ObjectId;
   idempotencyKey: string;
   kind: CaptureKind;

@@ -23,7 +23,7 @@ export interface AgentRunStore {
   record(businessId: string, run: AgentRunInput): Promise<void>;
 }
 
-type AgentRunDoc = Omit<AgentRunInput, 'captureId'> & {
+export type AgentRunDoc = Omit<AgentRunInput, 'captureId'> & {
   businessId: Types.ObjectId;
   captureId: Types.ObjectId | null;
   createdAt: Date;
@@ -49,6 +49,7 @@ const agentRunSchema = new Schema<AgentRunDoc>(
 );
 agentRunSchema.index({ businessId: 1, captureId: 1, createdAt: 1 });
 agentRunSchema.index({ businessId: 1, createdAt: -1 });
+agentRunSchema.index({ createdAt: -1 }); // the staff list across businesses (D23)
 
 export const AgentRunModel = mongoose.models['AgentRun'] ?? mongoose.model<AgentRunDoc>('AgentRun', agentRunSchema);
 

@@ -221,6 +221,10 @@ describe('the capture job (D18)', () => {
     expect((await stores.captures.get(businessId, body.id))!.status).toBe('processing');
     await expect(processor(job(2))).rejects.toThrow('database down');
     expect(await stores.captures.get(businessId, body.id)).toMatchObject({ status: 'failed', error: 'processing_failed' });
+    // The Agent runs page shows the job once; the error's text stays in Sentry (D23).
+    expect(runs.runs.filter((r) => r.agent === 'capture')).toEqual([
+      expect.objectContaining({ step: 'job', captureId: body.id, error: 'processing_failed: Error', output: null }),
+    ]);
   });
 });
 

@@ -10,21 +10,21 @@ import '../../ui/tokens.dart';
 /// One page from the API: the rows and the offset of the next page (null on the last page).
 typedef MasterPage<T> = ({List<T> rows, int? nextOffset});
 
-/// The list part shared by Customers, Items and Bills: title, Add button, search, a filter
+/// The list part shared by Customers, Items, Bills and Agent runs: title, Add button (if any), search, a filter
 /// ("show archived", or one choice of [filters]), loading, empty and error states, and "Show more".
 /// [load] gets the index of the chosen filter (0 when there are no [filters]).
 class MasterList<T> extends StatefulWidget {
   const MasterList({
     super.key,
     required this.title,
-    required this.addLabel,
+    this.addLabel = '',
     required this.searchHint,
     required this.emptyIcon,
     required this.emptyTitle,
     required this.emptyBody,
     required this.load,
     required this.rowBuilder,
-    required this.onAdd,
+    this.onAdd,
     required this.onOpen,
     this.filters,
     this.savedToast = true,
@@ -40,8 +40,8 @@ class MasterList<T> extends StatefulWidget {
   final Future<MasterPage<T>> Function({String? query, required bool includeArchived, required int filter, required int offset}) load;
   final Widget Function(BuildContext context, T row) rowBuilder;
 
-  /// Open the form; true when something was saved, so the list reloads.
-  final Future<bool> Function() onAdd;
+  /// Open the form; true when something was saved, so the list reloads. No Add button when null.
+  final Future<bool> Function()? onAdd;
   final Future<bool> Function(T row) onOpen;
 
   /// Labels of single-choice filter chips shown instead of "show archived"; the first is the default.
@@ -162,11 +162,12 @@ class _MasterListState<T> extends State<MasterList<T>> {
               runSpacing: Space.md,
               children: [
                 Text(widget.title, style: phone ? t.headlineSmall : t.headlineLarge),
-                FilledButton.icon(
-                  onPressed: () => _afterForm(widget.onAdd()),
-                  icon: const Icon(Icons.add),
-                  label: Text(widget.addLabel),
-                ),
+                if (widget.onAdd case final onAdd?)
+                  FilledButton.icon(
+                    onPressed: () => _afterForm(onAdd()),
+                    icon: const Icon(Icons.add),
+                    label: Text(widget.addLabel),
+                  ),
               ],
             ),
             const SizedBox(height: Space.lg),

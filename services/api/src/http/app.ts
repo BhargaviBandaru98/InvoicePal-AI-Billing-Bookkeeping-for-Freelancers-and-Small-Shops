@@ -9,6 +9,7 @@ import { MAX_CAPTURE_FILE_BYTES } from '../files/capture-files.js';
 import type { FileStore } from '../files/store.js';
 import type { CaptureQueue, PdfQueue } from '../queue/queues.js';
 import type { MasterStore } from '../data/masters.js';
+import type { StaffStore } from '../data/staff.js';
 import { accountRoutes, type AccountDeps } from './accounts.js';
 import { captureRoutes, type AiUsageDeps } from './captures.js';
 import { sendError } from './errors.js';
@@ -16,6 +17,7 @@ import { invoiceRoutes } from './invoices.js';
 import { masterRoutes } from './masters.js';
 import { paymentRoutes } from './payments.js';
 import { hideLinkToken, publicRoutes } from './public.js';
+import { staffRoutes } from './staff.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
 
@@ -38,6 +40,8 @@ export type AppDeps = {
   captures: CaptureStore;
   captureQueue: CaptureQueue;
   ai: AiUsageDeps;
+  /** Agent runs of every business, for InvoicePal's staff (D10, D23). */
+  staff: StaffStore;
   /** Address customer links start with, without a trailing slash. */
   publicBaseUrl: string;
   /** The clock; tests pin it to a date. */
@@ -174,6 +178,8 @@ export function createApp(deps: AppDeps): Express {
       ...(deps.now ? { now: deps.now } : {}),
     }),
   );
+
+  v1.use(staffRoutes({ ...deps.accounts, staff: deps.staff }));
 
   app.use('/v1', v1);
 

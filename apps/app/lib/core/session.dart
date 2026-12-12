@@ -32,6 +32,9 @@ final paymentApiProvider = Provider<PaymentApi>((ref) => GeneratedPaymentApi(ref
 /// AI capture. Widget tests replace it with a fake.
 final captureApiProvider = Provider<CaptureApi>((ref) => GeneratedCaptureApi(ref.watch(authServiceProvider)));
 
+/// The staff-only Agent runs page. Widget tests replace it with a fake.
+final agentRunsApiProvider = Provider<AgentRunsApi>((ref) => GeneratedAgentRunsApi(ref.watch(authServiceProvider)));
+
 sealed class SessionState {
   const SessionState();
 }

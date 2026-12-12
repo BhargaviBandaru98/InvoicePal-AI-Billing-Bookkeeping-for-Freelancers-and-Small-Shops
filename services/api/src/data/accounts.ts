@@ -56,7 +56,7 @@ type UserDoc = {
   termsVersion: string | null;
 };
 
-type BusinessDoc = BusinessFields & { ownerId: Types.ObjectId };
+export type BusinessDoc = BusinessFields & { ownerId: Types.ObjectId };
 
 const userSchema = new Schema<UserDoc>(
   {

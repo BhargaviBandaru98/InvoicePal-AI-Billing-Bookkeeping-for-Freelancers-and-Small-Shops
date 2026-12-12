@@ -139,11 +139,28 @@ _Last updated: 2026-12-12_
   list). The voice note was the Windows-voice file fed in as the microphone, and the photo a bill drawn on a canvas
   fed in as the chosen file; a real microphone, camera and handwritten bill have not been tried.
 
+### Done in Phase 3 (branch `phase-3/agent-runs`, D10, D23)
+- Contract: `GET /v1/staff/agent-runs` (filters `show` and `q`, paging) and `GET /v1/staff/agent-runs/{id}`; `staff` in
+  the session; error code `forbidden`. Dart client regenerated.
+- API: `STAFF_EMAILS` in `config/env.ts`, checked against the verified email in the sign-in token; `http/staff.ts`
+  (staff check, phone numbers hidden); `data/staff.ts`, the only reads across businesses; an index on `agentRuns` by
+  date. A capture job that fails as a whole is now saved as a run.
+- App: `lib/features/staff/agent_runs_screen.dart` (the list and one run step by step), opened from Settings by staff
+  only; `MasterList` can now be a list without an Add button. Strings in all three languages.
+- Tests: `test/unit/staff.test.ts` (7), `test/integration/staff.test.ts` (3), `test/agent_runs_test.dart` (6), and the
+  failed job in `captures.test.ts`.
+- Checks: API lint, typecheck and 284 unit tests pass; app `flutter analyze` clean and 96 tests pass. Integration tests
+  (no Docker) and the e2e test were not run on this machine; CI runs them.
+- Run in a browser on 2026-12-12 against the dev API with the test account as staff: the 60 real runs of the day, one
+  opened step by step, also at 360 px. None of them had failed or was slow (checked in the database), so those two
+  filters have only shown an empty list on real data.
+
 ### Next in Phase 3 (one branch each, in this order)
-1. Agent runs page for the owner's staff view (D10).
-2. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
+1. Eval set (`npm run eval:agents`) in CI; typed test bills in three languages first, real samples later.
 
 ### Known issues (Phase 3)
+- No one is staff until `STAFF_EMAILS` is set in `.env` (and later in staging) and the API restarted (D23).
+- Agent runs are kept for ever; a limit on age is not decided (D23).
 - The parser's word lists and thresholds are first guesses until the eval runs on real bills (D17).
 - The Hindi and Telugu number and unit words need the native-speaker review.
 - "Ravi 2 kg chawal" (a customer named without "ko"/"for") is not read by the parser; it goes to the AI.
