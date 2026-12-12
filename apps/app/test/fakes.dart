@@ -63,7 +63,8 @@ Business testBusiness({GstType gstType = GstType.unregistered}) => Business((b) 
   ..invoicePrefix = 'INV'
   ..language = Language.te
   ..reminderDefaults.enabled = true
-  ..reminderDefaults.daysFromDue.replace([-1, 0, 3, 7]));
+  ..reminderDefaults.daysFromDue.replace([-1, 0, 3, 7])
+  ..monthStartDay = 1);
 
 /// The API without a server. Set [failWith] to make the next call fail.
 class FakeAccountApi implements AccountApi {
@@ -107,7 +108,8 @@ class FakeAccountApi implements AccountApi {
           ..billLine = change.billLine
           ..invoicePrefix = change.invoicePrefix
           ..language = change.language
-          ..reminderDefaults.replace(change.reminderDefaults));
+          ..reminderDefaults.replace(change.reminderDefaults)
+          ..monthStartDay = change.monthStartDay);
       });
 }
 
@@ -1104,6 +1106,8 @@ MonthlyReport monthlyReport({
 }) => MonthlyReport(
   (b) => b
     ..month = '2026-12'
+    ..from = '2026-12-01'
+    ..to = '2026-12-31'
     ..sales.billCount = 3
     ..sales.taxablePaise = 100000
     ..sales.cgstPaise = 2500

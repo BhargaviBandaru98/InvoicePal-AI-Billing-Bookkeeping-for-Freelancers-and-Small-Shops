@@ -34,8 +34,8 @@ export interface ExpenseStore {
   save(businessId: string, id: string, fields: ExpenseFields): Promise<ExpenseRecord | null>;
   /** False if there is no such expense. */
   remove(businessId: string, id: string): Promise<boolean>;
-  /** All of a month's (YYYY-MM) expenses, newest first. */
-  ofMonth(businessId: string, month: string): Promise<ExpenseRecord[]>;
+  /** All expenses dated from one day to another, both included, newest first. */
+  between(businessId: string, from: string, to: string): Promise<ExpenseRecord[]>;
   /** Each vendor with the category of their expense saved last, the latest vendor first (FR-6.3). */
   vendors(businessId: string): Promise<ExpenseVendor[]>;
   /** The owner's own category names in use, A to Z. */
@@ -130,10 +130,10 @@ export function createMongoExpenseStore(): ExpenseStore {
       return (await Expenses.deleteOne(one(businessId, id))).deletedCount === 1;
     },
 
-    async ofMonth(businessId, month) {
+    async between(businessId, from, to) {
       const docs = await Expenses.find({
         businessId: new Types.ObjectId(businessId),
-        date: { $gte: `${month}-01`, $lte: `${month}-31` },
+        date: { $gte: from, $lte: to },
       })
         .sort({ date: -1, _id: -1 })
         .lean();

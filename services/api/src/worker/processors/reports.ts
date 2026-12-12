@@ -8,6 +8,7 @@ import { LANGUAGES, type AccountStore } from '../../data/accounts.js';
 import type { AgentRunStore } from '../../data/agent-runs.js';
 import { figuresKey, readExplained, readMonth, type ReportSources } from '../../data/reports.js';
 import { indiaDate } from '../../domain/invoice.js';
+import { periodOf } from '../../domain/reports.js';
 import type { FileStore } from '../../files/store.js';
 import { renderReport, reportPdfKey } from '../../render/report.js';
 import type { PdfMaker } from '../pdf.js';
@@ -24,9 +25,10 @@ export async function makeReportPdf(
   const { businessId, month, language } = jobSchema.parse(data);
   const business = await deps.accounts.getBusiness(businessId);
   if (!business) return { skipped: 'not_found' };
-  const figures = await readMonth(deps, business, month);
-  const key = reportPdfKey(business, month, figures, language);
-  await deps.files.put(key, await deps.maker.make(renderReport(month, figures, business, language)), 'application/pdf');
+  const period = periodOf(month, business.monthStartDay);
+  const figures = await readMonth(deps, business, period);
+  const key = reportPdfKey(business, period, figures, language);
+  await deps.files.put(key, await deps.maker.make(renderReport(period, figures, business, language)), 'application/pdf');
   return { key };
 }
 

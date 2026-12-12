@@ -62,7 +62,8 @@ BusinessUpdate wholeBusiness(Business b) => BusinessUpdate(
     ..billLine = b.billLine
     ..invoicePrefix = b.invoicePrefix
     ..language = b.language
-    ..reminderDefaults.replace(b.reminderDefaults),
+    ..reminderDefaults.replace(b.reminderDefaults)
+    ..monthStartDay = b.monthStartDay,
 );
 
 /// One text field of the shop. [check] returns what is wrong; without it the field must not be empty.

@@ -466,5 +466,10 @@
   "topThisMonth": "इस महीने",
   "topByMoney": "रकम से",
   "topByQuantity": "मात्रा से",
-  "topNone": "अभी कुछ नहीं बिका।"
+  "topNone": "अभी कुछ नहीं बिका।",
+  "monthStartsOn": "महीना {day} तारीख़ से शुरू",
+  "monthStartTitle": "आपका महीना कब शुरू होता है?",
+  "monthStartHelp": "15 तारीख़ चुनें तो नवंबर की रिपोर्ट 15 नवंबर से 14 दिसंबर तक होगी।",
+  "monthStartDay": "महीने की तारीख़",
+  "monthStartGst": "GST कैलेंडर महीने के हिसाब से भरा जाता है। CA के लिए 1 तारीख़ रखें।"
 }

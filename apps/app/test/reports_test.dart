@@ -135,6 +135,35 @@ void main() {
     expect(find.text('Rice'), findsNothing);
   });
 
+  testWidgets("the owner's month can start on another day (D34)", (tester) async {
+    final api = FakeReportApi()..reports['2026-12'] = monthlyReport();
+    await open(tester, api);
+    expect(find.text('December 2026'), findsOneWidget);
+    await tapText(tester, 'Month starts on day 1');
+    expect(find.textContaining('keep day 1'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5').last);
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Save');
+    // Today is the 18th, so this month began on 5 December.
+    expect(find.text('05-12-2026 – 04-01-2027'), findsOneWidget);
+    expect(find.text('Month starts on day 5'), findsOneWidget);
+    expect(api.asked.map((a) => a.$1), ['2026-12', '2026-12']);
+
+    await tapText(tester, 'Month starts on day 5');
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('20'), 100, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('20').last);
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Save');
+    // ... and one that starts on the 20th began in November.
+    expect(find.text('20-11-2026 – 19-12-2026'), findsOneWidget);
+    expect(api.asked.last.$1, '2026-11');
+    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.chevron_right)).onPressed, isNull);
+  });
+
   testWidgets('a failed load can be tried again', (tester) async {
     final api = FakeReportApi()..failWith = const ApiError('network');
     await open(tester, api);

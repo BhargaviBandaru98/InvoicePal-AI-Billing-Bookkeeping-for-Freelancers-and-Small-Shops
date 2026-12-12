@@ -6,7 +6,7 @@ import { LANGUAGES } from '../data/accounts.js';
 import type { ExpenseStore } from '../data/expenses.js';
 import { figuresKey, readExplained, readMonth, type Explained, type Explanation, type ReportStore } from '../data/reports.js';
 import { indiaDate } from '../domain/invoice.js';
-import { isEmptyMonth, mondayOf, topSellers } from '../domain/reports.js';
+import { isEmptyMonth, mondayOf, monthOfDay, periodOf, topSellers } from '../domain/reports.js';
 import type { FileStore } from '../files/store.js';
 import type { InsightsQueue, PdfQueue } from '../queue/queues.js';
 import { REPORT_FORMATS, reportCsv, reportPdfKey } from '../render/report.js';
@@ -57,7 +57,7 @@ export function reportRoutes(deps: ReportDeps): Router {
       readExplained(deps, business, month, indiaDate(now())),
       deps.reports.explanation(business.id, month, language),
     ]);
-    res.json({ month, ...explained.figures, explanation: shown(saved, explained) });
+    res.json({ ...explained.period, ...explained.figures, explanation: shown(saved, explained) });
   });
 
   // The worker writes the text; the app asks for the report again until it is there (D33).
@@ -92,11 +92,12 @@ export function reportRoutes(deps: ReportDeps): Router {
     if (!query.success) return invalid(req, res, query.error);
     const { month, language, format } = query.data;
     const { business } = res.locals;
-    const figures = await readMonth(deps, business, month);
+    const period = periodOf(month, business.monthStartDay);
+    const figures = await readMonth(deps, business, period);
     res.setHeader('cache-control', 'private, no-store');
     res.type('application/octet-stream');
-    if (format === 'csv') return res.send(Buffer.from(reportCsv(month, figures, business, language)));
-    const key = reportPdfKey(business, month, figures, language);
+    if (format === 'csv') return res.send(Buffer.from(reportCsv(period, figures, business, language)));
+    const key = reportPdfKey(business, period, figures, language);
     const pdf = await deps.files.get(key);
     if (pdf) return res.send(Buffer.from(pdf));
     // The worker has the browser that makes PDFs (D14); the app asks again until it is there.
@@ -106,11 +107,15 @@ export function reportRoutes(deps: ReportDeps): Router {
 
   router.get('/insights', async (_req, res: Res) => {
     const today = indiaDate(now());
-    const period = async (from: string) => ({
+    const { id, monthStartDay } = res.locals.business;
+    const sold = async (from: string) => ({
       from,
-      ...topSellers(await deps.reports.soldItems(res.locals.business.id, from, today)),
+      ...topSellers(await deps.reports.soldItems(id, from, today)),
     });
-    const [week, month] = await Promise.all([period(mondayOf(today)), period(`${today.slice(0, 7)}-01`)]);
+    const [week, month] = await Promise.all([
+      sold(mondayOf(today)),
+      sold(periodOf(monthOfDay(today, monthStartDay), monthStartDay).from),
+    ]);
     res.json({ today, week, month });
   });
 

@@ -1,4 +1,5 @@
 import type { ExpenseTotals } from './expenses.js';
+import { addDays } from './invoice.js';
 
 // The monthly summary and the top sellers (F7, FR-9.3, D33): whole paise and thousandths in, the same out.
 
@@ -38,6 +39,21 @@ export const isEmptyMonth = (f: MonthFigures): boolean => f.sales.billCount === 
 /** "2026-01" → "2025-12". */
 export const monthBefore = (month: string): string =>
   new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
+
+const monthAfter = (month: string): string =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 7);
+
+/** The first and last day of a shop's month. It is named after the month its first day is in (D34). */
+export type Period = { month: string; from: string; to: string };
+
+export function periodOf(month: string, startDay: number): Period {
+  const day = String(startDay).padStart(2, '0');
+  return { month, from: `${month}-${day}`, to: addDays(`${monthAfter(month)}-${day}`, -1) };
+}
+
+/** The shop's month a day (YYYY-MM-DD) is in. */
+export const monthOfDay = (day: string, startDay: number): string =>
+  Number(day.slice(8)) < startDay ? monthBefore(day.slice(0, 7)) : day.slice(0, 7);
 
 /** The Monday of the week a day (YYYY-MM-DD) is in. */
 export function mondayOf(day: string): string {

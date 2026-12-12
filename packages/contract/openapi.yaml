@@ -2230,7 +2230,7 @@ components:
           format: date-time
     Business:
       type: object
-      required: [id, name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults]
+      required: [id, name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay]
       properties:
         id:
           type: string
@@ -2262,6 +2262,15 @@ components:
           $ref: '#/components/schemas/Language'
         reminderDefaults:
           $ref: '#/components/schemas/ReminderSchedule'
+        monthStartDay:
+          $ref: '#/components/schemas/MonthStartDay'
+    MonthStartDay:
+      type: integer
+      minimum: 1
+      maximum: 28
+      description: >-
+        The day a month starts in the shop's reports (D34). With 15, November 2026 is 15 November to 14 December.
+        At setup it is 1 when left out.
     Session:
       type: object
       required: [user, business, staff]
@@ -2308,6 +2317,8 @@ components:
           $ref: '#/components/schemas/Language'
         reminderDefaults:
           $ref: '#/components/schemas/ReminderSchedule'
+        monthStartDay:
+          $ref: '#/components/schemas/MonthStartDay'
         ownerPhone:
           $ref: '#/components/schemas/IndianMobile'
         appLanguage:
@@ -2320,7 +2331,7 @@ components:
             generator turns const into an enum that is sent as the string "true".)
     BusinessUpdate:
       type: object
-      required: [name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults]
+      required: [name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay]
       additionalProperties: false
       properties:
         name:
@@ -2353,6 +2364,8 @@ components:
           $ref: '#/components/schemas/Language'
         reminderDefaults:
           $ref: '#/components/schemas/ReminderSchedule'
+        monthStartDay:
+          $ref: '#/components/schemas/MonthStartDay'
     Unit:
       type: string
       description: >-
@@ -3267,12 +3280,16 @@ components:
           description: Only when ready. A model wrote the words, code the figures.
     MonthlyReport:
       type: object
-      required: [month, sales, expenses, gstIsCost, profitPaise, explanation]
+      required: [month, from, to, sales, expenses, gstIsCost, profitPaise, explanation]
       description: A summary, not a GST return.
       properties:
         month:
           type: string
-          description: YYYY-MM.
+          description: YYYY-MM, the month the first day is in.
+        from:
+          $ref: '#/components/schemas/IndiaDate'
+        to:
+          $ref: '#/components/schemas/IndiaDate'
         sales:
           $ref: '#/components/schemas/MonthSales'
         expenses:
@@ -3324,7 +3341,7 @@ components:
           allOf:
             - $ref: '#/components/schemas/TopSellers'
         month:
-          description: From the 1st to today.
+          description: From the day the shop's month starts (D34) to today.
           allOf:
             - $ref: '#/components/schemas/TopSellers'
     ExpenseVendor:

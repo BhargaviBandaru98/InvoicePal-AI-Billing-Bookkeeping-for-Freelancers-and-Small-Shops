@@ -14,8 +14,9 @@ import '../../ui/components.dart';
 import '../../ui/month_picker.dart';
 import '../../ui/tokens.dart';
 import '../expenses/expense_form.dart' show categoryName, expenseChangedProvider;
-import '../invoices/invoice_common.dart' show isoDate;
+import '../invoices/invoice_common.dart' show currentBusiness, isoDate, showDate;
 import '../reminders/reminders_screen.dart' show nowProvider;
+import 'month_start_dialog.dart';
 import 'top_sellers.dart';
 
 /// Saves a file where the browser keeps downloads. Widget tests replace it.
@@ -50,9 +51,26 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   /// Only the newest request may fill the screen.
   int _asked = 0;
 
+  /// The day the shop's month starts (D34).
+  int get _startDay => currentBusiness(ref)?.monthStartDay ?? 1;
+
+  /// The shop's month today is in: before its first day, that is the one that began last month.
   DateTime get _thisMonth {
     final now = ref.read(nowProvider)().toLocal();
-    return DateTime(now.year, now.month);
+    return DateTime(now.year, now.day < _startDay ? now.month - 1 : now.month);
+  }
+
+  /// The first and last day, for a shop whose month does not start on the 1st.
+  String? _days() {
+    if (_startDay == 1) return null;
+    final first = DateTime(_month.year, _month.month, _startDay);
+    final last = DateTime(_month.year, _month.month + 1, _startDay - 1);
+    return '${showDate(isoDate(first))} – ${showDate(isoDate(last))}';
+  }
+
+  Future<void> _changeStart() async {
+    final changed = await showDialog<bool>(context: context, builder: (_) => MonthStartDialog(day: _startDay));
+    if (changed == true && mounted) _show(_thisMonth);
   }
 
   String get _monthText => isoDate(_month).substring(0, 7);
@@ -152,11 +170,25 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               Text(l.navReports, style: phone ? t.headlineSmall : t.headlineLarge),
               const SizedBox(height: Space.lg),
-              MonthPicker(month: _month, latest: _thisMonth, onChanged: _show),
+              Wrap(
+                spacing: Space.lg,
+                runSpacing: Space.sm,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  MonthPicker(month: _month, latest: _thisMonth, label: _days(), onChanged: _show),
+                  TextButton.icon(
+                    onPressed: _changeStart,
+                    icon: const Icon(Icons.edit_calendar_outlined),
+                    label: Text(l.monthStartsOn('$_startDay')),
+                  ),
+                ],
+              ),
               const SizedBox(height: Space.md),
               ..._body(l, t),
               const SizedBox(height: Space.xl),
-              const TopSellersCard(),
+              // A new start day is another "this month".
+              TopSellersCard(key: ValueKey(_startDay)),
             ],
           ),
         ),

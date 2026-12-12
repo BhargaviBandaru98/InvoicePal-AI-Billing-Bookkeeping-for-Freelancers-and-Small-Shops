@@ -7,11 +7,11 @@ import { createAiRouter } from '../../src/ai/router.js';
 import type { ModelCall } from '../../src/ai/model.js';
 import type { Provider } from '../../src/ai/providers.js';
 import type { ExpenseTotals } from '../../src/domain/expenses.js';
-import { mondayOf, monthBefore, monthFigures, topSellers, type MonthFigures } from '../../src/domain/reports.js';
+import { mondayOf, monthBefore, monthFigures, monthOfDay, periodOf, topSellers, type MonthFigures } from '../../src/domain/reports.js';
 import { createApp } from '../../src/http/app.js';
-import { monthName, wholeRupees } from '../../src/render/format.js';
+import { monthName, periodName, wholeRupees } from '../../src/render/format.js';
 import { makeReportPdf, writeExplanation } from '../../src/worker/processors/reports.js';
-import { fakeAccounts, memoryProviderQuota, memoryRuns, memoryStores, pdfDeps, testGstin, validSetup } from '../fakes.js';
+import { businessRecord, fakeAccounts, memoryProviderQuota, memoryRuns, memoryStores, pdfDeps, testGstin, validSetup } from '../fakes.js';
 
 // The monthly summary, its text and export, and the top sellers (F7, FR-9.3, D33).
 
@@ -47,6 +47,19 @@ describe('the figures of a month', () => {
     ]);
   });
 
+  it("finds the days of a shop's month that starts on another day (D34)", () => {
+    expect(periodOf('2026-02', 1)).toEqual({ month: '2026-02', from: '2026-02-01', to: '2026-02-28' });
+    expect(periodOf('2026-12', 15)).toEqual({ month: '2026-12', from: '2026-12-15', to: '2027-01-14' });
+    expect(periodOf('2028-02', 28)).toEqual({ month: '2028-02', from: '2028-02-28', to: '2028-03-27' });
+    expect([monthOfDay('2026-12-14', 15), monthOfDay('2026-12-15', 15), monthOfDay('2027-01-01', 2)]).toEqual([
+      '2026-11',
+      '2026-12',
+      '2026-12',
+    ]);
+    expect(periodName(periodOf('2026-11', 1), 'en')).toBe('November 2026');
+    expect(periodName(periodOf('2026-11', 15), 'en')).toBe('15 November 2026 – 14 December 2026');
+  });
+
   it('names the five sold most by quantity and by money', () => {
     const item = (name: string, qty: number, revenuePaise: number) => ({ name, unit: 'KGS', qty, revenuePaise });
     const sold = [item('A', 1, 60), item('B', 2, 50), item('C', 3, 40), item('D', 4, 30), item('E', 5, 20), item('F', 5, 10)];
@@ -67,7 +80,10 @@ describe('the text about a month', () => {
   const figures = monthFigures(sales, spent, true);
   const before = monthFigures({ ...sales, taxablePaise: 80_000 }, { ...spent, totalPaise: 81_800 }, true);
   const facts = (over: Partial<Parameters<typeof factsOf>[0]> = {}) =>
-    factsOf({ month: '2026-11', over: true, figures, before, ...over }, 'en');
+    factsOf(
+      { period: periodOf('2026-11', 1), over: true, figures, before: { period: periodOf('2026-10', 1), figures: before }, ...over },
+      'en',
+    );
 
   it('gives the model facts with placeholders and no amount', () => {
     const { facts: lines, values } = facts();
@@ -101,7 +117,7 @@ describe('the text about a month', () => {
     expect(facts({ figures: noSales }).facts).toContain('No bills were made.');
     expect(facts({ figures: monthFigures(sales, nothing, true) }).facts).toContain('No expenses were entered.');
     const small = monthFigures({ ...sales, taxablePaise: 100 }, nothing, true);
-    expect(facts({ before: small }).facts).toContain('Sales were {sales}, much higher than in {monthBefore}.');
+    expect(facts({ before: { period: periodOf('2026-10', 1), figures: small } }).facts).toContain('Sales were {sales}, much higher than in {monthBefore}.');
   });
 
   it('puts the figures in, and refuses a reply with a number, an unknown name, a missing one or another language', () => {
@@ -204,6 +220,8 @@ describe('the report routes', () => {
     await spend({ date: '2026-10-31' });
     expect(await report()).toEqual({
       month: '2026-11',
+      from: '2026-11-01',
+      to: '2026-11-30',
       sales: { billCount: 1, taxablePaise: 20_000, cgstPaise: 500, sgstPaise: 500, igstPaise: 0, gstPaise: 1_000 },
       expenses: {
         totalPaise: 11_800,
@@ -297,6 +315,29 @@ describe('the report routes', () => {
     // Changed figures are a new file.
     await spend();
     expect((await file('pdf')).status).toBe(202);
+  });
+
+  it("follows the shop's own month, in the figures, the file and the top sellers (D34)", async () => {
+    await sell('Rice', 2_000, 10_000);
+    await spend({ date: '2026-11-14', amountPaise: 1_000, gstPaise: 0 });
+    await spend({ date: '2026-12-14', amountPaise: 2_000, gstPaise: 0 }).expect(400);
+    const record = (monthStartDay: number) =>
+      request(app).put('/v1/business').set(as('a')).send(businessRecord({ gstType: 'regular', gstin: testGstin('36'), monthStartDay }));
+    expect((await record(29)).status).toBe(400);
+    expect((await record(15)).body.monthStartDay).toBe(15);
+    expect(await report()).toMatchObject({
+      from: '2026-11-15',
+      to: '2026-12-14',
+      sales: { billCount: 1 },
+      expenses: { totalPaise: 0 },
+    });
+    expect(await report('month=2026-10&language=en')).toMatchObject({ sales: { billCount: 0 }, expenses: { totalPaise: 1_000 } });
+    const csv = await request(app).get('/v1/reports/monthly/file?month=2026-11&format=csv&language=en').set(as('a')).responseType('blob');
+    expect(csv.body.toString('utf8')).toContain('15 November 2026 – 14 December 2026');
+    now = new Date('2026-12-02T05:00:00Z');
+    expect((await request(app).get('/v1/insights').set(as('a'))).body.month).toMatchObject({ from: '2026-11-15' });
+    // The expense list stays by calendar month.
+    expect((await request(app).get('/v1/expenses?month=2026-11').set(as('a'))).body.totalPaise).toBe(1_000);
   });
 
   it('names what sold most this week and this month', async () => {

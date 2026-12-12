@@ -3,6 +3,7 @@ import type { CaptureStore } from '../data/captures.js';
 import type { ExpenseFields, ExpenseStore } from '../data/expenses.js';
 import { expenseTotals, sameSpelling } from '../domain/expenses.js';
 import { indiaDate } from '../domain/invoice.js';
+import { periodOf } from '../domain/reports.js';
 import { requireUser, type AccountDeps } from './accounts.js';
 import { sendError } from './errors.js';
 import { expenseMonthSchema, expenseSchema } from './expense-validation.js';
@@ -54,7 +55,9 @@ export function expenseRoutes(deps: ExpenseDeps): Router {
     const query = expenseMonthSchema.safeParse(req.query);
     if (!query.success) return invalid(req, res, query.error);
     const month = query.data.month ?? today().slice(0, 7);
-    const expenses = await deps.expenses.ofMonth(businessId(res), month);
+    // Always the calendar month; only the reports follow the shop's own month (D34).
+    const { from, to } = periodOf(month, 1);
+    const expenses = await deps.expenses.between(businessId(res), from, to);
     res.json({ month, ...expenseTotals(expenses), expenses });
   });
 

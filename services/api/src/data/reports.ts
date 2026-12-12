@@ -1,7 +1,16 @@
 import { createHash } from 'node:crypto';
 import mongoose, { Schema, Types } from 'mongoose';
 import { expenseTotals } from '../domain/expenses.js';
-import { isEmptyMonth, monthBefore, monthFigures, type MonthFigures, type MonthSales, type SoldItem } from '../domain/reports.js';
+import {
+  isEmptyMonth,
+  monthBefore,
+  monthFigures,
+  periodOf,
+  type MonthFigures,
+  type MonthSales,
+  type Period,
+  type SoldItem,
+} from '../domain/reports.js';
 import { LANGUAGES, type BusinessRecord, type Language } from './accounts.js';
 import type { ExpenseStore } from './expenses.js';
 import { InvoiceModel } from './invoices.js';
@@ -12,8 +21,8 @@ export type Explanation = { key: string; state: 'writing' | 'ready' | 'failed'; 
 
 /** What the reports read (F7, FR-9.3, D33): every method takes the business ID first and every query filters by it. */
 export interface ReportStore {
-  /** Bills dated in the month (YYYY-MM) and not cancelled. taxed is null when there are none. */
-  monthSales(businessId: string, month: string): Promise<MonthSales & { taxed: boolean | null }>;
+  /** Bills dated from one day to another, both included, and not cancelled. taxed is null when there are none. */
+  sales(businessId: string, from: string, to: string): Promise<MonthSales & { taxed: boolean | null }>;
   /** What was sold from one day to another, both included, on bills not cancelled. */
   soldItems(businessId: string, from: string, to: string): Promise<SoldItem<Unit>[]>;
   explanation(businessId: string, month: string, language: Language): Promise<Explanation | null>;
@@ -44,13 +53,13 @@ const SOLD = { $in: ['issued', 'partially_paid', 'paid'] };
 
 export function createMongoReportStore(): ReportStore {
   return {
-    async monthSales(businessId, month) {
+    async sales(businessId, from, to) {
       const [row] = await InvoiceModel.aggregate<MonthSales & { taxed: boolean }>([
         {
           $match: {
             businessId: new Types.ObjectId(businessId),
             status: SOLD,
-            invoiceDate: { $gte: `${month}-01`, $lte: `${month}-31` },
+            invoiceDate: { $gte: from, $lte: to },
           },
         },
         {
@@ -102,19 +111,24 @@ export function createMongoReportStore(): ReportStore {
   };
 }
 
-export type ReportSources = { reports: ReportStore; expenses: Pick<ExpenseStore, 'ofMonth'> };
+export type ReportSources = { reports: ReportStore; expenses: Pick<ExpenseStore, 'between'> };
 
-/** A month's figures, always worked out from the bills and expenses as they are now. */
-export async function readMonth(deps: ReportSources, business: BusinessRecord, month: string): Promise<MonthFigures> {
+/** The figures of a shop's month, always worked out from the bills and expenses as they are now. */
+export async function readMonth(deps: ReportSources, business: BusinessRecord, { from, to }: Period): Promise<MonthFigures> {
   const [{ taxed, ...sales }, expenses] = await Promise.all([
-    deps.reports.monthSales(business.id, month),
-    deps.expenses.ofMonth(business.id, month),
+    deps.reports.sales(business.id, from, to),
+    deps.expenses.between(business.id, from, to),
   ]);
   return monthFigures(sales, expenseTotals(expenses), taxed ?? business.gstType === 'regular');
 }
 
 /** What a text is about: the month, and the one before it when the month is over and there is something to compare. */
-export type Explained = { month: string; over: boolean; figures: MonthFigures; before: MonthFigures | null };
+export type Explained = {
+  period: Period;
+  over: boolean;
+  figures: MonthFigures;
+  before: { period: Period; figures: MonthFigures } | null;
+};
 
 export async function readExplained(
   deps: ReportSources,
@@ -122,12 +136,14 @@ export async function readExplained(
   month: string,
   today: string,
 ): Promise<Explained> {
-  const over = month < today.slice(0, 7);
+  const period = periodOf(month, business.monthStartDay);
+  const earlier = periodOf(monthBefore(month), business.monthStartDay);
+  const over = period.to < today;
   const [figures, before] = await Promise.all([
-    readMonth(deps, business, month),
-    over ? readMonth(deps, business, monthBefore(month)) : null,
+    readMonth(deps, business, period),
+    over ? readMonth(deps, business, earlier) : null,
   ]);
-  return { month, over, figures, before: before && !isEmptyMonth(before) ? before : null };
+  return { period, over, figures, before: before && !isEmptyMonth(before) ? { period: earlier, figures: before } : null };
 }
 
 /** A short name for a set of figures: any change in them gives another one. */

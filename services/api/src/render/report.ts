@@ -1,9 +1,9 @@
 import type { BusinessRecord, Language } from '../data/accounts.js';
 import { figuresKey } from '../data/reports.js';
 import type { CategoryChoice } from '../domain/expenses.js';
-import type { MonthFigures } from '../domain/reports.js';
+import type { MonthFigures, Period } from '../domain/reports.js';
 import { fontFaces } from './fonts.js';
-import { monthName, rupees } from './format.js';
+import { periodName, rupees } from './format.js';
 import { esc, STYLE } from './invoice.js';
 import type { Lang } from './names.js';
 import { t } from './strings.js';
@@ -12,9 +12,9 @@ import { t } from './strings.js';
 const REPORT_VERSION = 1;
 
 /** Where a summary's PDF is stored; the figures are part of the key, so a changed month is a new file. */
-export const reportPdfKey = (business: BusinessRecord, month: string, figures: MonthFigures, language: Language): string => {
+export const reportPdfKey = (business: BusinessRecord, period: Period, figures: MonthFigures, language: Language): string => {
   const { id, name, address, gstin } = business;
-  return `reports/${id}/${month}-${language}-${figuresKey(REPORT_VERSION, figures, name, address, gstin)}.pdf`;
+  return `reports/${id}/${period.month}-${language}-${figuresKey(REPORT_VERSION, period, figures, name, address, gstin)}.pdf`;
 };
 
 /** The owner's own category name, or the category in the language. */
@@ -65,7 +65,7 @@ function sectionsOf({ sales, expenses, gstIsCost, profitPaise }: MonthFigures, l
 }
 
 /** The month as one A4 page for the CA. */
-export function renderReport(month: string, figures: MonthFigures, business: BusinessRecord, lang: Lang): string {
+export function renderReport(period: Period, figures: MonthFigures, business: BusinessRecord, lang: Lang): string {
   const { address } = business;
   const place = [address.line1, address.line2 ?? '', `${address.city} - ${address.pincode}`].filter((l) => l.trim() !== '');
   const rowHtml = ({ label, value, strong }: Row) => {
@@ -92,7 +92,7 @@ ${s.note ? `<p class="muted">${esc(s.note)}</p>` : ''}`;
 <div>${esc(place.join(', '))}</div>
 ${business.gstin ? `<div>GSTIN: ${esc(business.gstin)}</div>` : ''}
 </div>
-<div class="meta"><h1>${esc(t(lang, 'reportTitle'))}</h1><div><strong>${esc(monthName(month, lang))}</strong></div></div>
+<div class="meta"><h1>${esc(t(lang, 'reportTitle'))}</h1><div><strong>${esc(periodName(period, lang))}</strong></div></div>
 </div>
 ${sectionsOf(figures, lang).map(sectionHtml).join('\n')}
 <div class="foot"><div class="muted">${esc(t(lang, 'reportNotReturn'))}</div></div>
@@ -111,9 +111,9 @@ function cell(text: string): string {
 }
 
 /** The same rows as a spreadsheet file. It starts with a byte-order mark, or Excel shows Hindi and Telugu wrongly. */
-export function reportCsv(month: string, figures: MonthFigures, business: BusinessRecord, lang: Lang): string {
+export function reportCsv(period: Period, figures: MonthFigures, business: BusinessRecord, lang: Lang): string {
   const lines = [
-    [t(lang, 'reportTitle'), monthName(month, lang), ''],
+    [t(lang, 'reportTitle'), periodName(period, lang), ''],
     [business.name, business.gstin ? `GSTIN ${business.gstin}` : '', ''],
     [t(lang, 'reportNotReturn'), '', ''],
     ['', '', t(lang, 'reportAmount')],
