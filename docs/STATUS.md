@@ -17,6 +17,8 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
 - Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
   computer; CI does it) and nothing on a real phone, sign-in above all.
 
+- Branch `phase-7/live-apk`: the workflow "Android APK" builds the app for the live server, signed with the project's own key
+  (`docs/android-apk.md`). **Not run yet;** it needs the Android app's ID from Firebase.
 - Merged in PR 30 (D37): the API and worker can run as one service (`src/all.ts`) on Render's free plan
   (`render.yaml`), the web app goes to Firebase Hosting (`firebase.json`), and the app waits up to 90 s for a server that
   slept. Steps: `docs/deploy-render.md`. Checks: lint, typecheck, 436 API unit tests, 154 app tests, PDFs with the local
