@@ -28,7 +28,7 @@ docs/                  Status, decisions, design
 
 ## Run it locally
 
-Needs Node 24 and Docker Desktop.
+Needs Node 24 and Docker. On an Ubuntu laptop, with the app and a phone: [docs/run-on-ubuntu.md](docs/run-on-ubuntu.md).
 
 ```sh
 npm install

@@ -3,11 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoicepal_app/app.dart';
+import 'package:invoicepal_app/core/files.dart';
 import 'package:invoicepal_app/core/push.dart';
 import 'package:invoicepal_app/core/session.dart';
 import 'package:invoicepal_app/core/settings.dart';
 import 'package:invoicepal_app/features/capture/devices.dart';
-import 'package:invoicepal_app/features/reports/reports_screen.dart' show saveFileProvider;
 import 'package:invoicepal_app/features/reminders/reminders_screen.dart';
 import 'package:invoicepal_app/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +30,7 @@ Future<SharedPreferences> pumpApp(
   FakeExpenseApi? expenses,
   FakeReportApi? reports,
   Future<void> Function(Uint8List, String, String)? saveFile,
+  Future<void> Function(Uint8List, String, String)? sharePdf,
   DateTime? now,
   Future<bool> Function(Uri)? openLink,
   FakeCaptureApi? captures,
@@ -59,6 +60,8 @@ Future<SharedPreferences> pumpApp(
       expenseApiProvider.overrideWithValue(expenses ?? FakeExpenseApi()),
       reportApiProvider.overrideWithValue(reports ?? FakeReportApi()),
       saveFileProvider.overrideWithValue(saveFile ?? (_, _, _) async {}),
+      // Null, as on the web, unless a test passes the phone's share sheet.
+      sharePdfProvider.overrideWithValue(sharePdf),
       // 11 am in India, so reminders can be sent.
       nowProvider.overrideWithValue(() => now ?? DateTime.utc(2026, 12, 18, 5, 30)),
       openLinkProvider.overrideWithValue(openLink ?? (_) async => true),

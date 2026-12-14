@@ -46,7 +46,8 @@ class FirebaseAuthService implements AuthService {
       );
       final auth = fb.FirebaseAuth.instanceFor(app: app);
       final [host, port] = AppConfig.authEmulator.split(':');
-      await auth.useAuthEmulator(host, int.parse(port));
+      // A phone reaches this computer's localhost through `adb reverse`, so the address is used as it is.
+      await auth.useAuthEmulator(host, int.parse(port), automaticHostMapping: false);
       return FirebaseAuthService._(auth);
     }
     if (AppConfig.firebaseProjectId.isEmpty) {

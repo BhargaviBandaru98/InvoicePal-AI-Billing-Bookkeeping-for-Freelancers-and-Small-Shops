@@ -72,6 +72,9 @@ abstract class InvoiceApi {
 
   /// The customer's link, a prefilled message and a WhatsApp link; [language] null = the bill's own.
   Future<ShareLink> share(String id, Language? language);
+
+  /// The PDF behind a customer's link; null while it is still being made.
+  Future<Uint8List?> pdf(ShareLink link);
 }
 
 /// Payments, adjustments, udhaar and the dashboard (F5, D15). Widget tests replace it with a fake.
@@ -250,6 +253,21 @@ class GeneratedInvoiceApi implements InvoiceApi {
   @override
   Future<Invoice> cancel(String id, String? reason) =>
       _call(() => _api.cancelInvoice(id: id, invoiceCancel: InvoiceCancel((b) => b.reason = reason)));
+
+  // The link is public: no token goes with it. 202 means that the PDF is being made.
+  @override
+  Future<Uint8List?> pdf(ShareLink link) async {
+    final page = Uri.parse(link.url);
+    try {
+      final response = await Dio().getUri<Uint8List>(
+        page.replace(path: '${page.path}/pdf'),
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.statusCode == 200 ? response.data : null;
+    } on DioException catch (e) {
+      throw _toApiError(e);
+    }
+  }
 
   @override
   Future<ShareLink> share(String id, Language? language) =>

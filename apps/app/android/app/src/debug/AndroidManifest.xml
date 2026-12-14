@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The local API and sign-in emulator have no https. Test builds only. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

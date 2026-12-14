@@ -2,7 +2,27 @@
 
 _Last updated: 2026-12-14_
 
-## Current phase: Phase 6 — Production hardening and web launch (in progress)
+## Current phase: Phase 7 — Mobile app release (started); Phase 6 waits for a host
+
+Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14).
+
+### Done in Phase 7 (branch `phase-7/android-app`)
+- Android: name and icon, internet and microphone permissions; CI builds a test APK (`invoicepal-test-apk`) that uses the
+  developer's computer over a USB cable.
+- Sharing a bill on a phone has "Send PDF": the PDF with its message goes to the phone's share sheet, so to WhatsApp.
+  Files (reports, the copy of the data) go there too. New library: `share_plus` (`lib/core/files.dart`).
+- Fonts are inside the app (`apps/app/assets/fonts`, 4.5 MB, with their licences), so it looks right offline. In a browser,
+  Flutter itself still fetches some spare fonts from Google.
+- `docs/run-on-ubuntu.md`: how to run everything on an Ubuntu laptop, and the test APK on a phone.
+- Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
+  computer; CI does it) and nothing on a real phone, sign-in above all.
+
+### Still to do for Phase 7
+- Notifications on Android; a photo kept when Android closes the app behind the camera.
+- Offline: local database, sync endpoints, bill numbers per device, conflicts, captures waiting for the AI.
+- Release: a real Firebase project with the Android app, a signing key, the deployed API, `SITE_URL`, Play Store.
+
+## Phase 6 — Production hardening and web launch (what needs no host is built)
 
 ### Done in Phase 6 (branch `phase-6/security`, D35)
 - Security review (OWASP Top 10), data-isolation tests over every route of the contract, and limits on every route.
@@ -32,7 +52,7 @@ _Last updated: 2026-12-14_
   Firebase (D36); and the CA confirms that 8 years is long enough to keep bills.
 - The pilot needs real shops, and before it the open checks: CA, Hindi and Telugu speakers, a real Firebase project.
 
-## Phase 5 — Expenses, summary and insights (built; PRs open)
+## Phase 5 — Expenses, summary and insights (built, merged)
 
 ### Done in Phase 5 (branch `phase-5/expenses`, FR-6.1 by form, FR-6.2, FR-6.3 without the AI, D27)
 - Contract first: `GET`/`POST /v1/expenses` (one month with its totals), `GET`/`PUT`/`DELETE /v1/expenses/:id`,
@@ -152,7 +172,7 @@ _Last updated: 2026-12-14_
 - While Redis refuses, the worker tries again at once and logs every refusal (124,000 lines in under 90 minutes).
 - The new Hindi and Telugu strings, and the texts the Insights agent writes, need the native-speaker review.
 
-## Phase 4 — Payment reminders (built; PRs open)
+## Phase 4 — Payment reminders (built, merged)
 
 ### Done in Phase 4 (branch `phase-4/reminders`, FR-4.1 to FR-4.5 except the notification, D25)
 - Contract first: `GET /v1/reminders` (due now), `GET`, `PUT` and `POST /v1/invoices/:id/reminders` (the bill's
@@ -202,7 +222,7 @@ _Last updated: 2026-12-14_
 - A shop without Phase 4's setting uses the usual days: 1 day before, on the day, 3 and 7 days after.
 - The new Hindi and Telugu strings and messages need the native-speaker review.
 
-## Phase 3 — AI capture (built; PRs open)
+## Phase 3 — AI capture (built, merged)
 
 ### Done in Phase 3 (branch `phase-3/bill-parser`, FR-1.2, FR-1.3, D17)
 - `services/api/src/agents/extraction.ts`: the `Extraction` schema from the requirements (section 7), checked by
@@ -409,7 +429,7 @@ _Last updated: 2026-12-14_
 - The CORS rule names only `http://localhost:8090`; add the staging and production origins to `CORS_ORIGINS` and run
   `npm run storage:cors -- --apply` for each bucket.
 
-## Phase 2 — masters and manual invoice (done; PRs open)
+## Phase 2 — masters and manual invoice (done, merged)
 
 ### Done in Phase 2 (branch `phase-2/customer-item-masters`, FR-3.1 to FR-3.3)
 - Decision D12: UQC units, whole-number paise / thousandths / hundredths of a percent, GST rate per
@@ -578,7 +598,7 @@ _Last updated: 2026-12-14_
 - Bills: no draft delete, no one-off line without an item, no "add customer" from the bill picker, and
   no audit log yet. The bills list shows issued bills past due as Overdue only by the device's date.
 
-## Phase 1 — design system, public site, sign-in (done; PRs open)
+## Phase 1 — design system, public site, sign-in (done, merged)
 
 ### Done in Phase 1 (branch `phase-1/app-shell`)
 - Flutter app `apps/app`: design tokens, light and dark themes, fonts (google_fonts, weight-matched

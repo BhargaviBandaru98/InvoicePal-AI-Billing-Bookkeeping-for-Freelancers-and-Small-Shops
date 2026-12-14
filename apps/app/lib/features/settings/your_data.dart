@@ -3,12 +3,12 @@ import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
+import '../../core/files.dart';
 import '../../core/session.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../invoices/invoice_common.dart' show isoDate, showDate;
-import '../reports/reports_screen.dart' show saveFileProvider;
 import '../setup/shop_fields.dart' show wholeBusiness;
 
 /// How long bills are kept (D36), for setup and Settings.

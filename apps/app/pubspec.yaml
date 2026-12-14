@@ -26,6 +26,7 @@ dependencies:
     path: ../../packages/api_client_dart
   material_ui: ^1.1.0
   record: ^7.2.0
+  share_plus: ^13.3.1
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
 
@@ -37,3 +38,6 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  # google_fonts finds the fonts here by file name, so they work offline.
+  assets:
+    - assets/fonts/
