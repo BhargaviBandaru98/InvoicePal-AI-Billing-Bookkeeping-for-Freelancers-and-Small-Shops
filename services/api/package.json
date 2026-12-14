@@ -16,6 +16,7 @@
     "ai:check": "tsx --env-file=../../.env scripts/ai-check.ts",
     "eval:agents": "tsx evals/main.ts",
     "storage:cors": "tsx --env-file=../../.env scripts/storage-cors.ts",
+    "demo:data": "tsx --env-file=../../.env scripts/demo-data.ts",
     "test:integration": "vitest run test/integration"
   },
   "dependencies": {

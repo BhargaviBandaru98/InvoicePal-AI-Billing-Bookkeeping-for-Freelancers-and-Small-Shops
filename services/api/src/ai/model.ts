@@ -28,7 +28,15 @@ export interface ModelAdapter {
 }
 
 /** Speech-to-text (D4): one voice note in, its words out. */
-export type SpeechCall = { model: string; bytes: Uint8Array; contentType: string; fileName: string; signal: AbortSignal };
+export type SpeechCall = {
+  model: string;
+  bytes: Uint8Array;
+  contentType: string;
+  fileName: string;
+  /** What the app is shown in; null when not known (an older app). */
+  language: 'en' | 'hi' | 'te' | null;
+  signal: AbortSignal;
+};
 
 export interface SpeechAdapter {
   transcribe(call: SpeechCall): Promise<{ text: string }>;

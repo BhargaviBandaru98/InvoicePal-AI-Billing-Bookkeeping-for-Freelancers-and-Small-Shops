@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import type { AiUsage } from '../ai/quota.js';
+import { LANGUAGES } from '../data/accounts.js';
 import { CAPTURE_INTENTS, type CaptureInput, type CaptureRecord, type CaptureStore } from '../data/captures.js';
 import {
   captureFileKey,
@@ -44,6 +45,7 @@ export const captureCreateSchema = z
     intent: z.enum(CAPTURE_INTENTS),
     text: z.string().trim().min(1, 'Type the bill').max(1000, 'At most 1,000 characters').optional(),
     fileKey: z.string().max(200).optional(),
+    language: z.enum(LANGUAGES).optional(),
   })
   .strict()
   .superRefine((body, ctx) => {
@@ -51,6 +53,7 @@ export const captureCreateSchema = z
     if (body.kind === 'text' && body.fileKey !== undefined) ctx.addIssue({ code: 'custom', path: ['fileKey'], message: 'Not for a typed bill' });
     if (body.kind !== 'text' && body.fileKey === undefined) ctx.addIssue({ code: 'custom', path: ['fileKey'], message: 'Upload the file first' });
     if (body.kind !== 'text' && body.text !== undefined) ctx.addIssue({ code: 'custom', path: ['text'], message: 'Only for a typed bill' });
+    if (body.kind !== 'audio' && body.language !== undefined) ctx.addIssue({ code: 'custom', path: ['language'], message: 'Only for a voice note' });
   });
 
 export const uploadCreateSchema = z
@@ -66,8 +69,8 @@ export const uploadCreateSchema = z
     }
   });
 
-// extractedBy is internal (D19).
-const toJson = ({ extractedBy: _internal, ...c }: CaptureRecord) => ({
+// extractedBy (D19) and language (D20) are internal.
+const toJson = ({ extractedBy: _by, language: _language, ...c }: CaptureRecord) => ({
   ...c,
   aiBusyUntil: c.aiBusyUntil?.toISOString() ?? null,
   createdAt: c.createdAt.toISOString(),
@@ -115,7 +118,7 @@ export function captureRoutes(deps: CaptureRouteDeps): Router {
       res.setHeader('retry-after', String(wait));
       return sendError(res, 429, 'rate_limited', 'Too many captures; try again later', req.id);
     }
-    const { kind, intent, text, fileKey } = body.data;
+    const { kind, intent, text, fileKey, language } = body.data;
     let input: CaptureInput;
     if (kind === 'text') {
       input = { kind, intent, text: text ?? '' };
@@ -131,7 +134,10 @@ export function captureRoutes(deps: CaptureRouteDeps): Router {
       if (file.contentType !== null && file.contentType !== named.contentType) {
         return badField(req, res, 'fileKey', 'The file is not of the type it was uploaded as');
       }
-      input = { kind, intent, fileKey: fileKey ?? '' };
+      input =
+        kind === 'audio'
+          ? { kind, intent, fileKey: fileKey ?? '', language: language ?? null }
+          : { kind, intent, fileKey: fileKey ?? '' };
     }
     const { capture, created } = await deps.captures.create(businessId(res), key.data, input);
     // Also on a repeat: if the first add was lost, this one starts the job (the same job ID is never added twice).

@@ -172,6 +172,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
   /// Puts the file straight into storage (D20), then makes the capture from it.
   Future<void> _sendFile(UploadKind kind, String contentType, Uint8List bytes) async {
     String? fileKey;
+    final language = Language.valueOf(Localizations.localeOf(context).languageCode);
     await _send(newIdempotencyKey(), () async {
       // A retry after the upload worked makes the capture from the same file.
       if (fileKey == null) {
@@ -183,7 +184,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         (b) => b
           ..kind = kind == UploadKind.audio ? CaptureKind.audio : CaptureKind.image
           ..intent = widget.intent
-          ..fileKey = fileKey,
+          ..fileKey = fileKey
+          // Helps when the speech model guesses the language of a voice note wrong (D20).
+          ..language = kind == UploadKind.audio ? language : null,
       );
     });
   }

@@ -46,7 +46,7 @@ export function createLedger(deps: LedgerDeps) {
   const clock = deps.clock ?? Date.now;
   return defineAgent({
     name: 'ledger',
-    version: '2',
+    version: '3',
     steps: {
       match: defineStep({
         name: 'match',
