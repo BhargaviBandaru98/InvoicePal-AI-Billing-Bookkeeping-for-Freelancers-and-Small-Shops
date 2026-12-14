@@ -17,8 +17,11 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
 - Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
   computer; CI does it) and nothing on a real phone, sign-in above all.
 
-- Branch `phase-7/live-apk`: the workflow "Android APK" builds the app for the live server, signed with the project's own key
-  (`docs/android-apk.md`). **Not run yet;** it needs the Android app's ID from Firebase.
+- Branch `phase-7/android-sign-in`: on Android, Google sign-in uses the phone's own account chooser
+  (`google_sign_in_android`; not the `google_sign_in` package, which loads a Google script in the web app). The first APK failed
+  on a real phone with "missing initial state", from Firebase's browser page. **Not tried on a phone yet.**
+- Merged in PR 32: the workflow "Android APK" builds the app for the live server, signed with the project's own key
+  (`docs/android-apk.md`). It builds; the first APK installed on a real phone.
 - Merged in PR 30 (D37): the API and worker can run as one service (`src/all.ts`) on Render's free plan
   (`render.yaml`), the web app goes to Firebase Hosting (`firebase.json`), and the app waits up to 90 s for a server that
   slept. Steps: `docs/deploy-render.md`. Checks: lint, typecheck, 436 API unit tests, 154 app tests, PDFs with the local

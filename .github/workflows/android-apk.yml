@@ -56,8 +56,9 @@ jobs:
           echo "$KEY_P12" | base64 -d > "$ANDROID_KEY_FILE"
           # The app's address also serves the terms and privacy pages.
           echo "$SETTINGS" | jq -e '
-            if (.FIREBASE_ANDROID_APP_ID // "") == "" then error("set the variable FIREBASE_ANDROID_APP_ID") else . end
-            | {API_BASE_URL, FIREBASE_API_KEY, FIREBASE_SENDER_ID, FIREBASE_PROJECT_ID, FIREBASE_AUTH_DOMAIN,
+            def need(name): if (.[name] // "") == "" then error("set the variable " + name) else . end;
+            need("FIREBASE_ANDROID_APP_ID") | need("GOOGLE_WEB_CLIENT_ID")
+            | {API_BASE_URL, GOOGLE_WEB_CLIENT_ID, FIREBASE_API_KEY, FIREBASE_SENDER_ID, FIREBASE_PROJECT_ID, FIREBASE_AUTH_DOMAIN,
                FIREBASE_APP_ID: .FIREBASE_ANDROID_APP_ID, SITE_URL: ("https://" + .FIREBASE_AUTH_DOMAIN)}
           ' > "$RUNNER_TEMP/settings.json"
           flutter pub get
