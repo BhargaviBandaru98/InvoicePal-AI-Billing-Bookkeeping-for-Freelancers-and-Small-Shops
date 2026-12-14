@@ -2351,12 +2351,21 @@ components:
           $ref: '#/components/schemas/MonthStartDay'
         keepBills:
           $ref: '#/components/schemas/KeepBills'
+        keepBillsYears:
+          $ref: '#/components/schemas/KeepBillsYears'
     KeepBills:
       type: string
       enum: [eight_years, ten_years, always]
       description: >-
         How long a bill is kept after its date (D36). Older bills that are paid or cancelled are deleted for good;
         unpaid ones never are. At setup it is eight_years when left out.
+    KeepBillsYears:
+      type: ['integer', 'null']
+      minimum: 8
+      maximum: 50
+      description: >-
+        The owner's own number of years (D36), which then counts instead of keepBills; only with keepBills always. Null
+        or left out: keepBills counts.
     AccountDeletion:
       type: object
       required: [confirm]
@@ -2422,6 +2431,8 @@ components:
           $ref: '#/components/schemas/MonthStartDay'
         keepBills:
           $ref: '#/components/schemas/KeepBills'
+        keepBillsYears:
+          $ref: '#/components/schemas/KeepBillsYears'
         ownerPhone:
           $ref: '#/components/schemas/IndianMobile'
         appLanguage:
@@ -2471,6 +2482,8 @@ components:
           $ref: '#/components/schemas/MonthStartDay'
         keepBills:
           $ref: '#/components/schemas/KeepBills'
+        keepBillsYears:
+          $ref: '#/components/schemas/KeepBillsYears'
     Unit:
       type: string
       description: >-

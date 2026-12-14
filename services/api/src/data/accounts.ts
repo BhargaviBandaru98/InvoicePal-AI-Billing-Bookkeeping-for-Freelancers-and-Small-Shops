@@ -9,6 +9,8 @@ export type Language = (typeof LANGUAGES)[number];
 /** How long a paid or cancelled bill is kept after its date (D36). */
 export const KEEP_BILLS = ['eight_years', 'ten_years', 'always'] as const;
 export type KeepBills = (typeof KEEP_BILLS)[number];
+/** The owner's own number of years: never below what section 36 of the CGST Act asks for (D36). */
+export const KEEP_YEARS = { min: 8, max: 50 } as const;
 
 /** Version of the terms and privacy policy the owner agrees to at business setup. */
 export const TERMS_VERSION = '2026-12-14';
@@ -42,6 +44,8 @@ export type BusinessFields = {
   /** The day a month starts in the shop's reports, 1 to 28 (D34). */
   monthStartDay: number;
   keepBills: KeepBills;
+  /** Counts instead of keepBills when set. keepBills is then always, so an app that does not know it deletes nothing. */
+  keepBillsYears: number | null;
 };
 
 export type BusinessRecord = BusinessFields & { id: string };
@@ -112,6 +116,7 @@ const businessSchema = new Schema<BusinessDoc>(
     reminderDefaults: { enabled: { type: Boolean, required: true }, daysFromDue: { type: [Number] } },
     monthStartDay: { type: Number, min: 1, max: 28, default: 1 },
     keepBills: { type: String, enum: KEEP_BILLS, default: 'eight_years' },
+    keepBillsYears: { type: Number, min: KEEP_YEARS.min, max: KEEP_YEARS.max, default: null },
   },
   { timestamps: true },
 );
@@ -157,6 +162,7 @@ const toBusiness = (doc: BusinessDoc & { _id: Types.ObjectId }): BusinessRecord 
   monthStartDay: doc.monthStartDay ?? 1,
   // ... nor this before D36.
   keepBills: doc.keepBills ?? 'eight_years',
+  keepBillsYears: doc.keepBillsYears ?? null,
 });
 
 const DUPLICATE_KEY = 11000;

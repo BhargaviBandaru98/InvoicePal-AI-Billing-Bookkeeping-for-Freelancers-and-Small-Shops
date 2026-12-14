@@ -126,7 +126,7 @@ export const validSetup = () => ({
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
   monthStartDay: 1,
-  keepBills: 'eight_years',
+  keepBills: 'eight_years', keepBillsYears: null,
   ownerPhone: '9876543210',
   appLanguage: 'te',
   acceptTerms: true,

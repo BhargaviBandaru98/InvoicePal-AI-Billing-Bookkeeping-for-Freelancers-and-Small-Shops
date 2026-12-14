@@ -191,6 +191,20 @@ void main() {
       expect(api.changes.single!.enabled, isTrue);
       expect(api.changes.single!.daysFromDue, [15]);
 
+      // A day the owner types, not among those offered.
+      await tapText(tester, 'Change');
+      await tapText(tester, 'Days after');
+      await tester.enterText(find.byType(TextField).last, '61');
+      await tester.tap(find.text('Save').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a whole number from 1 to 60'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, '5');
+      await tester.tap(find.text('Save').last);
+      await tester.pumpAndSettle();
+      expect(find.text('5 days after'), findsOneWidget);
+      await tapText(tester, 'Save');
+      expect(api.changes.last!.daysFromDue, [5, 15]);
+
       await tapText(tester, 'Change');
       await tapText(tester, 'No reminders');
       await tapText(tester, 'Save');

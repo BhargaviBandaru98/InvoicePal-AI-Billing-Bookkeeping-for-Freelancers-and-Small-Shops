@@ -146,6 +146,27 @@ void main() {
       expect(shop.invoices.lastDraft!.lines.single.discount!.value, 1000);
     });
 
+    testWidgets('200 grams for ₹200 is typed as said, and saved in the item\'s own unit', (tester) async {
+      final shop = regularShop();
+      await openEditor(tester, shop);
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await tapText(tester, 'kg');
+      await tester.tap(find.text('g').last);
+      await tester.pumpAndSettle();
+      await enter(tester, 'Qty (g)', '200');
+      await tapText(tester, '/ kg');
+      await tester.tap(find.text('Total').last);
+      await tester.pumpAndSettle();
+      await enter(tester, 'Rate (₹)', '200');
+      await tester.pump();
+      expect(find.text('₹200.00'), findsNWidgets(2)); // the line and the total
+      expect(find.text('= ₹1,000.00 / kg'), findsOneWidget);
+      await tapText(tester, 'Save draft');
+      final line = shop.invoices.lastDraft!.lines.single;
+      expect((line.unit, line.qty, line.ratePaise), (Unit.KGS, 200, 100000));
+    });
+
     testWidgets('a discount that is not an amount or a percent is refused', (tester) async {
       final shop = regularShop();
       await openEditor(tester, shop);

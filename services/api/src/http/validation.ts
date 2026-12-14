@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { KEEP_BILLS, LANGUAGES } from '../data/accounts.js';
+import { KEEP_BILLS, KEEP_YEARS, LANGUAGES } from '../data/accounts.js';
 import { checkGstin, GST_TYPES, gstinRequired, STATE_CODES } from '../domain/gst.js';
 import { reminderScheduleSchema } from './reminder-validation.js';
 
@@ -52,6 +52,14 @@ const businessFields = {
   reminderDefaults: reminderScheduleSchema,
   monthStartDay: monthStartDay.default(1),
   keepBills: z.enum(KEEP_BILLS).default('eight_years'),
+  keepBillsYears: z
+    .number()
+    .int()
+    .min(KEEP_YEARS.min)
+    .max(KEEP_YEARS.max)
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
 };
 
 type GstFields = { gstType: (typeof GST_TYPES)[number]; gstin: string | null; stateCode: string };
@@ -76,6 +84,13 @@ export function checkGstFields(value: GstFields, ctx: z.RefinementCtx): void {
   }
 }
 
+/** The owner's own years come with keepBills always (D36). */
+function checkKeepBills(value: { keepBills: string; keepBillsYears: number | null }, ctx: z.RefinementCtx): void {
+  if (value.keepBillsYears !== null && value.keepBills !== 'always') {
+    ctx.addIssue({ code: 'custom', path: ['keepBillsYears'], message: 'Only with keepBills always' });
+  }
+}
+
 export const setupSchema = z
   .strictObject({
     ...businessFields,
@@ -83,7 +98,8 @@ export const setupSchema = z
     appLanguage: language,
     acceptTerms: z.literal(true, 'You must accept the terms and privacy policy'),
   })
-  .superRefine(checkGstFields);
+  .superRefine(checkGstFields)
+  .superRefine(checkKeepBills);
 
 export const accountDeletionSchema = z.strictObject({ confirm: z.literal(true) });
 
@@ -102,7 +118,8 @@ export const updateSchema = z
     monthStartDay,
     keepBills: z.enum(KEEP_BILLS),
   })
-  .superRefine(checkGstFields);
+  .superRefine(checkGstFields)
+  .superRefine(checkKeepBills);
 
 /** zod issues → the contract's `details` list. */
 export const toDetails = (error: z.ZodError) =>

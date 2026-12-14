@@ -18,6 +18,9 @@ Map<KeepBills, String> keepBillsOptions(AppLocalizations l) => {
   KeepBills.always: l.keepBillsAlways,
 };
 
+/// The owner's own number of years (D36): what the API takes.
+const _yearsMin = 8, _yearsMax = 50;
+
 /// Settings: how long bills are kept, a copy of everything, and deleting the account (D36).
 class YourData extends ConsumerStatefulWidget {
   const YourData({super.key, required this.business, required this.deletionDate});
@@ -55,21 +58,44 @@ class _YourDataState extends ConsumerState<YourData> {
     return yes ?? false;
   }
 
-  Future<void> _keep(KeepBills choice) async {
+  Future<void> _ownYears() async {
     final l = AppLocalizations.of(context);
-    final now = widget.business.keepBills;
-    if (choice == now) return;
-    final order = keepBillsOptions(l).keys.toList();
+    final years = await showDialog<int>(
+      context: context,
+      builder: (_) => NumberDialog(title: l.keepBillsOwn, min: _yearsMin, max: _yearsMax, help: l.keepBillsWhy),
+    );
+    // Saved with "always", so an older app that knows no own years deletes nothing.
+    if (years != null && mounted) await _keep(KeepBills.always, years);
+  }
+
+  /// Years for comparing; "always" is longer than any number.
+  static int _length(KeepBills choice, int? years) =>
+      years ??
+      switch (choice) {
+        KeepBills.eightYears => 8,
+        KeepBills.tenYears => 10,
+        _ => 1000,
+      };
+
+  Future<void> _keep(KeepBills choice, [int? years]) async {
+    final l = AppLocalizations.of(context);
+    final now = widget.business;
+    if (choice == now.keepBills && years == now.keepBillsYears) return;
+    final label = years == null ? keepBillsOptions(l)[choice]! : l.keepBillsYears('$years');
     // A shorter time deletes bills for good, so one wrong tap must not do it.
-    if (order.indexOf(choice) < order.indexOf(now) &&
-        !await _confirm(keepBillsOptions(l)[choice]!, [l.keepBillsHelp], l.save)) {
+    if (_length(choice, years) < _length(now.keepBills, now.keepBillsYears) &&
+        !await _confirm(label, [l.keepBillsHelp], l.save)) {
       return;
     }
     if (!mounted) return;
     final session = ref.read(sessionProvider.notifier);
     setState(() => _saving = true);
     try {
-      final change = wholeBusiness(widget.business).rebuild((b) => b.keepBills = choice);
+      final change = wholeBusiness(widget.business).rebuild(
+        (b) => b
+          ..keepBills = choice
+          ..keepBillsYears = years,
+      );
       session.businessChanged(await ref.read(accountApiProvider).updateBusiness(change));
       if (mounted) showToast(context, l.settingsSaved);
     } catch (_) {
@@ -122,8 +148,18 @@ class _YourDataState extends ConsumerState<YourData> {
           const SizedBox(height: Space.sm),
           ChoiceChips<KeepBills>(
             options: keepBillsOptions(l),
-            selected: widget.business.keepBills,
+            selected: widget.business.keepBillsYears == null ? widget.business.keepBills : null,
             onSelected: (v) => _saving ? null : _keep(v),
+          ),
+          const SizedBox(height: Space.sm),
+          ChoiceChip(
+            label: Text(switch (widget.business.keepBillsYears) {
+              null => l.keepBillsOwn,
+              final years => l.keepBillsYears('$years'),
+            }),
+            selected: widget.business.keepBillsYears != null,
+            showCheckmark: false,
+            onSelected: (_) => _saving ? null : _ownYears(),
           ),
           const SizedBox(height: Space.sm),
           Text(l.keepBillsHelp, style: t.bodySmall?.copyWith(color: c.muted)),

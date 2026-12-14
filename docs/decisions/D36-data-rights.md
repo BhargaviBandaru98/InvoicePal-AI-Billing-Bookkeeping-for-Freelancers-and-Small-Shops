@@ -33,3 +33,8 @@
 
 **Data layer:** `src/data/erasure.ts` is the third recorded exception to "every query adds `businessId`" (after D23 and
 D26): the nightly job finds due accounts and old bills of all shops. Every delete still names one business.
+
+**Added (2026-12-15), asked for by the owner: an own number of years.** In Settings the owner can type 8 to 50 years
+(`keepBillsYears`). The owner had asked for any number, such as 2; below 8 is refused for the reason above, for every shop, as
+an unregistered shop can register later. It is saved with `keepBills: always`, so an app installed earlier, which does not
+know the field, can only make bills stay longer. Whether an unregistered shop may keep bills for less is for a CA.

@@ -492,5 +492,12 @@
   "keepAccount": "मेरा खाता रखें",
   "accountKept": "आपका खाता नहीं हटाया जाएगा",
   "sendPdf": "PDF भेजें",
-  "sendPdfFailed": "PDF नहीं मिल सका। एक मिनट बाद फिर कोशिश करें।"
+  "sendPdfFailed": "PDF नहीं मिल सका। एक मिनट बाद फिर कोशिश करें।",
+  "priceForLabel": "यह दाम किसका है",
+  "errNumberRange": "{min} से {max} तक की पूरी संख्या लिखें",
+  "reminderAddBefore": "कितने दिन पहले",
+  "reminderAddAfter": "कितने दिन बाद",
+  "keepBillsOwn": "साल खुद लिखें",
+  "keepBillsYears": "{years} साल",
+  "keepBillsWhy": "कम से कम 8 साल: GST कानून के अनुसार पंजीकृत दुकानों को बिल लगभग इतने समय तक रखने होते हैं।"
 }

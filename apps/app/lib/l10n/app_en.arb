@@ -2256,5 +2256,46 @@
   "sendPdfFailed": "The PDF didn't arrive. Try again in a minute.",
   "@sendPdfFailed": {
     "description": "Message"
+  },
+  "priceForLabel": "Price for",
+  "@priceForLabel": {
+    "description": "For screen readers: what the typed price is for"
+  },
+  "errNumberRange": "Enter a whole number from {min} to {max}",
+  "@errNumberRange": {
+    "description": "Validation",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderAddBefore": "Days before",
+  "@reminderAddBefore": {
+    "description": "Button and dialog title: the owner types a number of days before the due date"
+  },
+  "reminderAddAfter": "Days after",
+  "@reminderAddAfter": {
+    "description": "Button and dialog title: the owner types a number of days after the due date"
+  },
+  "keepBillsOwn": "Type the number of years",
+  "@keepBillsOwn": {
+    "description": "Choice and dialog title"
+  },
+  "keepBillsYears": "{years} years",
+  "@keepBillsYears": {
+    "description": "The number the owner typed",
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "keepBillsWhy": "At least 8 years: GST law asks registered shops to keep bills for about that long.",
+  "@keepBillsWhy": {
+    "description": "In the dialog for the number of years"
   }
 }

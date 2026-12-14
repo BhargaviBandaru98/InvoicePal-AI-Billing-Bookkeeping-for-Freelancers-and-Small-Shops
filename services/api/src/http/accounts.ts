@@ -56,6 +56,7 @@ const businessJson = (b: BusinessRecord) => ({
   reminderDefaults: b.reminderDefaults,
   monthStartDay: b.monthStartDay,
   keepBills: b.keepBills,
+  keepBillsYears: b.keepBillsYears,
 });
 
 const sessionJson = (user: UserRecord, business: BusinessRecord | null, staff: boolean) => ({

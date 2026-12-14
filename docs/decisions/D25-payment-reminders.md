@@ -29,3 +29,6 @@ a reminder for a paid bill. As the owner sends each reminder, nothing has to run
 
 **Cost:** the list reads all unpaid bills of the shop that have a customer. That is small for the shops this is for;
 if it gets slow, an index on status and due date is the first step.
+
+**Added (2026-12-15), asked for by the owner:** besides the days offered, the owner can type a number of days before (1 to
+30) or after (1 to 60) the due date, in Settings and on one bill. The API took these already.
