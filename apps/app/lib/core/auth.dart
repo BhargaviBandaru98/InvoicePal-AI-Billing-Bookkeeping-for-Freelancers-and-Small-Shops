@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 
 import 'config.dart';
 
@@ -27,6 +28,13 @@ abstract class AuthService {
 class FirebaseAuthService implements AuthService {
   FirebaseAuthService._(this._auth);
   final fb.FirebaseAuth _auth;
+
+  /// Android's own account chooser. Firebase's browser page loses its state in some phones' browsers ("missing initial
+  /// state"). The emulator only knows the browser page.
+  static final bool _chooser =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android && AppConfig.authEmulator.isEmpty;
+  static final Future<void> _chooserReady =
+      GoogleSignInPlatform.instance.init(const InitParameters(serverClientId: AppConfig.googleWebClientId));
 
   /// Connects to the emulator (local) or the real project (staging, production).
   static Future<FirebaseAuthService> start() async {
@@ -77,8 +85,16 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> signInWithGoogle() async {
+    if (_chooser) {
+      await _chooserReady;
+      final account = await GoogleSignInPlatform.instance.authenticate(const AuthenticateParameters());
+      await _auth.signInWithCredential(
+        fb.GoogleAuthProvider.credential(idToken: account.authenticationTokens.idToken),
+      );
+      return;
+    }
     final provider = fb.GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
-    // Web opens Google's account chooser in a popup; Android and iOS use the system browser flow.
+    // Web opens Google's account chooser in a popup.
     if (kIsWeb) {
       try {
         await _auth.signInWithPopup(provider);
@@ -96,7 +112,11 @@ class FirebaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _auth.signOut();
+    // So that the next person is asked which account.
+    if (_chooser) await GoogleSignInPlatform.instance.signOut(const SignOutParams());
+  }
 
   @override
   Future<String?> idToken() async => _auth.currentUser?.getIdToken();

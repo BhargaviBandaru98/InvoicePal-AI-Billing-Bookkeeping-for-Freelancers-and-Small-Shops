@@ -17,6 +17,9 @@ abstract final class AppConfig {
   static const firebaseProjectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
   static const firebaseAuthDomain = String.fromEnvironment('FIREBASE_AUTH_DOMAIN');
 
+  /// The project's web client ID (not secret), so that Firebase accepts the sign-in from Android's account chooser.
+  static const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+
   /// The public half of the key for web notifications (D26): Firebase console, Project settings, Cloud Messaging,
   /// Web Push certificates. Empty means no notifications.
   static const firebaseVapidKey = String.fromEnvironment('FIREBASE_VAPID_KEY');
