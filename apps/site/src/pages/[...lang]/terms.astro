@@ -1,0 +1,12 @@
+---
+import Legal from '../../components/Legal.astro';
+import Base from '../../layouts/Base.astro';
+import { langPaths, strings } from '../../i18n';
+
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props;
+const doc = strings[lang].terms;
+---
+<Base lang={lang} page="terms" title={`${doc.title} · InvoicePal`} description={doc.title}>
+  <Legal lang={lang} page="terms" />
+</Base>

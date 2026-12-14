@@ -1,0 +1,6 @@
+# Read by Cloudflare Pages (D8, D35): no other site may show the app in a frame, and links out carry no path.
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000

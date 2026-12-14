@@ -1,0 +1,140 @@
+---
+import Logo from '../components/Logo.astro';
+import { href, langName, langs, strings, type Lang } from '../i18n';
+import '../styles/global.css';
+
+interface Props {
+  lang: Lang;
+  /** null on the 404 page: it has no translated twins, so the language switch goes home. */
+  page: '' | 'privacy' | 'terms' | null;
+  title: string;
+  description: string;
+}
+const { lang, page, title, description } = Astro.props;
+const t = strings[lang].nav;
+const sections = page === '';
+const year = new Date().getFullYear();
+// The Flutter app. Sign-in (/login) arrives with the Firebase project; until then this opens the app shell.
+const appUrl = '/app';
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {page !== null && langs.map((l) => <link rel="alternate" hreflang={l} href={href(l, page)} />)}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Sans+Telugu:wght@400;500;600;700;800&display=swap"
+    />
+    <script is:inline>
+      // Set the theme before first paint: saved choice, else the device setting.
+      (() => {
+        const saved = localStorage.getItem('theme');
+        const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.documentElement.classList.add('js');
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="sr-only" href="#main">{t.skip}</a>
+    <header class="top">
+      <nav class="wrap nav" aria-label="Main">
+        <a href={href(lang, '')} class="brand" aria-label="InvoicePal"><Logo /><span class="disp brand-name">InvoicePal</span></a>
+        {sections && (
+          <div class="links" id="nav-links">
+            <a href="#how">{t.how}</a>
+            <a href="#features">{t.features}</a>
+            <a href="#languages">{t.languages}</a>
+            <a href="#faq">{t.faq}</a>
+          </div>
+        )}
+        <div class="actions">
+          <label>
+            <span class="sr-only">{t.language}</span>
+            <select id="lang-select" class="lang">
+              {langs.map((l) => <option value={href(l, page ?? '')} selected={l === lang} lang={l}>{langName[l]}</option>)}
+            </select>
+          </label>
+          <button type="button" class="icon-btn" id="theme-toggle" aria-label={t.theme}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg>
+          </button>
+          <a href={appUrl} class="btn btn-g hide-sm">{t.signIn}</a>
+          <a href={appUrl} class="btn btn-p hide-xs">{t.getStarted}</a>
+          {sections && (
+            <button type="button" class="icon-btn menu-btn" id="menu-toggle" aria-label={t.menu} aria-expanded="false" aria-controls="nav-links">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+            </button>
+          )}
+        </div>
+      </nav>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <span>© {year} InvoicePal</span>
+        <span class="foot-links"><a href={href(lang, 'privacy')}>{t.privacy}</a><a href={href(lang, 'terms')}>{t.terms}</a></span>
+      </div>
+    </footer>
+    <script is:inline>
+      document.getElementById('theme-toggle').addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem('theme', next);
+      });
+      document.getElementById('lang-select').addEventListener('change', (e) => {
+        location.href = e.target.value + location.hash;
+      });
+      const menu = document.getElementById('menu-toggle');
+      if (menu) {
+        menu.addEventListener('click', () => {
+          const open = menu.getAttribute('aria-expanded') !== 'true';
+          menu.setAttribute('aria-expanded', String(open));
+          document.getElementById('nav-links').classList.toggle('open', open);
+        });
+      }
+      // Reveal sections as they scroll into view.
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+      }, { threshold: 0.15 });
+      document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+    </script>
+    <style>
+      .top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--bd); }
+      .nav { padding-top: 12px; padding-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+      .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--tx); font-size: 21px; font-weight: 700; }
+      .links { display: flex; flex-wrap: wrap; gap: 24px; font-size: 15px; flex: 1 1 auto; }
+      .links a { color: var(--mt); text-decoration: none; }
+      .links a:hover { color: var(--tx); }
+      .actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+      .menu-btn { display: none; }
+      .lang {
+        min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--bd); background: var(--sf);
+        color: var(--tx); font: 500 14px 'Noto Sans', 'Noto Sans Devanagari', 'Noto Sans Telugu', sans-serif;
+      }
+      .foot { border-top: 1px solid var(--bd); }
+      .foot-row { padding-top: 28px; padding-bottom: 28px; display: flex; flex-wrap: wrap; gap: 16px 28px; justify-content: space-between; font-size: 14px; color: var(--mt); }
+      .foot-links { display: flex; gap: 24px; }
+      .foot-links a { color: var(--mt); }
+      @media (max-width: 767px) {
+        .hide-sm { display: none; }
+        .actions { gap: 8px; }
+        .menu-btn { display: grid; }
+        .links { display: none; order: 3; flex-basis: 100%; flex-direction: column; gap: 4px; }
+        .links.open { display: flex; }
+        .links a { padding: 10px 0; }
+      }
+      @media (max-width: 420px) {
+        .hide-xs { display: none; }
+        /* Logo mark only, so the header stays on one row at 360 px (as in the app). */
+        .brand-name { display: none; }
+      }
+    </style>
+  </body>
+</html>

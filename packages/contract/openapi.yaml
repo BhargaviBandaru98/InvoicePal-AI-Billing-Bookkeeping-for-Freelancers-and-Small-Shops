@@ -5,7 +5,11 @@ info:
   description: >-
     The single contract between the InvoicePal apps and the API. The server must match it,
     and the Dart client is generated from it. Phase 0 covers health checks and the shared
-    error shape; each later phase adds its endpoints here first.
+    error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers, items,
+    invoices, payments and the udhaar ledger; Phase 3 adds captures (bills read from text,
+    and later voice and photos).
+    Each later phase adds its endpoints here first. Every signed-in operation can also answer 429 with
+    rate_limited and a Retry-After header: an account has 300 requests a minute (D35).
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -15,6 +19,50 @@ servers:
 tags:
   - name: system
     description: Health and readiness
+  - name: auth
+    description: Sign-in with a Firebase ID token (Google sign-in, decision D2)
+  - name: business
+    description: The signed-in owner's business (one business per owner)
+  - name: masters
+    description: >-
+      Customers and items of the owner's business (F3). Edits send the whole record with PUT,
+      because the generated Dart client cannot send null in a partial update (decision D12).
+  - name: invoices
+    description: >-
+      Invoices (F2). A draft has no number; Issue gives it the next number of the financial year,
+      copies the customer and business details, and lowers stock (FR-2.3, FR-3.4, FR-9.1). All tax is
+      worked out by the API (FR-2.4); an issued invoice is never edited, only cancelled (FR-2.9).
+      Issue also queues the PDF; Share returns the customer's link and a WhatsApp link (D14).
+  - name: payments
+    description: >-
+      Payments, adjustments and the udhaar ledger (F5, D15). A general payment pays the oldest unpaid bills
+      and udhaar first; mistakes are voided with a reason, never deleted. Also the dashboard figures.
+  - name: reminders
+    description: >-
+      Payment reminders (F4, D25). They are worked out from the due date and the schedule; only sent and skipped
+      ones are stored. The owner sends each one from their own WhatsApp, and can be told each morning that some
+      are waiting (D26).
+  - name: expenses
+    description: >-
+      What the shop spent (F6, D27), listed one month at a time. The owner's own record, so it is edited with PUT and
+      can be deleted.
+  - name: reports
+    description: >-
+      The monthly summary with its PDF and CSV for the CA, and the items sold most (F7, FR-9.3, D33). Figures are
+      worked out when asked for, never stored.
+  - name: captures
+    description: >-
+      A bill the owner types (and later speaks or snaps) for the agents to read (F1, D18). The capture is saved
+      at once and read by a worker job; the app asks for it about every 1.5 s and shows its step.
+  - name: staff
+    description: >-
+      For InvoicePal's own staff, not shop owners (D10, D23): the Google accounts named in the server's
+      STAFF_EMAILS. The only operations that read across businesses; phone numbers are hidden.
+  - name: public
+    description: >-
+      What the customer opens from WhatsApp: the invoice page and its PDF, no sign-in (D14). These paths
+      are served at the API's root, not under /v1, and answer with HTML or PDF.
+# Health and readiness are public; every other operation names its security below.
 security: []
 paths:
   /health:
@@ -62,8 +110,1920 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Readiness'
+  /auth/session:
+    post:
+      tags: [auth]
+      operationId: createSession
+      summary: Start a session
+      description: >-
+        Called after Google sign-in. Verifies the Firebase ID token, creates the user on first
+        sign-in and returns the user with their business (null until business setup is done).
+        There is no refresh endpoint: the Firebase SDK refreshes the ID token.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: Signed in.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: The signed-in user and their business
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The signed-in user.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /account/deletion:
+    post:
+      tags: [auth]
+      operationId: requestAccountDeletion
+      summary: Delete the account and everything in it, 30 days from now (D36)
+      description: >-
+        Sets `user.deletionDate`. Until that day everything works as before and the owner can change their mind; asking
+        again keeps the first date.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletion'
+      responses:
+        '200':
+          description: The session, with the date.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    delete:
+      tags: [auth]
+      operationId: cancelAccountDeletion
+      summary: Keep the account after all (D36)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The session, with no date.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /business/export:
+    get:
+      tags: [business]
+      operationId: exportBusiness
+      summary: All the shop's records as one ZIP file (D36)
+      description: >-
+        Spreadsheets (CSV) of the shop, customers, items, bills, bill lines, payments and udhaar, and expenses; every
+        bill as a page that can be printed; and the photos of purchase bills. At most five an hour.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The ZIP file.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /business:
+    get:
+      tags: [business]
+      operationId: getBusiness
+      summary: The owner's business
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The business.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [business]
+      operationId: setUpBusiness
+      summary: Business setup (first sign-in only)
+      description: >-
+        Creates the owner's business and saves the owner's WhatsApp number, app language and
+        acceptance of the terms, in one transaction. An owner has exactly one business.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessSetup'
+      responses:
+        '201':
+          description: Business created.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: This owner already has a business.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [business]
+      operationId: updateBusiness
+      summary: Change business details
+      description: >-
+        Send the whole record (D12, D28); a cleared field is null. GST type, GSTIN and state are checked
+        together. Bills already issued keep the details they were issued with.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessUpdate'
+      responses:
+        '200':
+          description: The updated business.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Business'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /customers:
+    get:
+      tags: [masters]
+      operationId: listCustomers
+      summary: List customers, sorted by name
+      description: Archived customers are left out unless includeArchived is true.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/IncludeArchived'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of customers.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [masters]
+      operationId: createCustomer
+      summary: Add a customer
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerCreate'
+      responses:
+        '201':
+          description: The new customer.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /customers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [masters]
+      operationId: getCustomer
+      summary: One customer, archived or not
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The customer.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [masters]
+      operationId: updateCustomer
+      summary: Save a customer (the whole record; archiving too)
+      description: >-
+        Send every field; null clears an optional one. Archived customers stay on past invoices
+        (FR-3.3).
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerUpdate'
+      responses:
+        '200':
+          description: The saved customer.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /items:
+    get:
+      tags: [masters]
+      operationId: listItems
+      summary: List items, sorted by name
+      description: Archived items are left out unless includeArchived is true.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/IncludeArchived'
+        - name: lowStock
+          in: query
+          description: Only items whose stock is tracked and at or below their low-stock level (FR-9.2).
+          schema:
+            type: boolean
+            default: false
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of items.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [masters]
+      operationId: createItem
+      summary: Add a item
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreate'
+      responses:
+        '201':
+          description: The new item.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /items/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [masters]
+      operationId: getItem
+      summary: One item, archived or not
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The item.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [masters]
+      operationId: updateItem
+      summary: Save a item (the whole record; archiving too)
+      description: >-
+        Send every field; null clears an optional one. Archived items stay on past invoices
+        (FR-3.3). Stock quantity is not part of an edit: it is set once at creation and later changed only by bills and stock adjustments (D6, D32).
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemUpdate'
+      responses:
+        '200':
+          description: The saved item.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /items/{id}/stock-adjust:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [masters]
+      operationId: adjustStock
+      summary: Change an item's stock by hand (FR-9.1, D32)
+      description: >-
+        Adds what came in, takes away what was lost or used, or sets what was counted. Each change is kept as a stock
+        movement. Refused with invalid_state when the item's stock is not tracked.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjust'
+      responses:
+        '200':
+          description: The item with its new stock. A repeat with the same key changes nothing more.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices:
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: List invoices, newest first
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/InvoiceStatus'
+        - name: q
+          in: query
+          description: Part of the invoice number or of the customer's name, any case.
+          schema:
+            type: string
+            maxLength: 60
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of invoices.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoicePage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [invoices]
+      operationId: createInvoice
+      summary: Start a draft invoice (no number yet)
+      description: >-
+        A repeat with the same Idempotency-Key returns the draft made the first time instead of a
+        second one.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceDraft'
+      responses:
+        '201':
+          description: The new draft, with tax worked out.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '200':
+          description: The draft made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: One invoice
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The invoice.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [invoices]
+      operationId: updateInvoice
+      summary: Save a draft (the whole draft)
+      description: Only a draft can be saved; anything else gets 409 invalid_state.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceDraft'
+      responses:
+        '200':
+          description: The saved draft, with tax worked out.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/issue:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [invoices]
+      operationId: issueInvoice
+      summary: Confirm a draft (number it, date it, copy details, lower stock)
+      description: >-
+        Runs in one database transaction. The invoice date is today in India; the due date must not be
+        before it. Needs at least one line.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The issued invoice.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [invoices]
+      operationId: cancelInvoice
+      summary: Cancel an issued invoice (its number is kept) and put stock back
+      description: >-
+        Refused with 409 has_payments while money is paid on it: void those payments first (D15).
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCancel'
+      responses:
+        '200':
+          description: The cancelled invoice.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/share:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [invoices]
+      operationId: shareInvoice
+      summary: The customer's link, a prefilled message and a WhatsApp link (FR-2.8)
+      description: >-
+        For an issued, part-paid or paid invoice. Queues the PDF in the chosen language if it is not made yet.
+        The WhatsApp link goes to the customer's WhatsApp number when the master has one.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceShare'
+      responses:
+        '200':
+          description: The links to share.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLink'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/payments:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [payments]
+      operationId: listInvoicePayments
+      summary: Payments and adjustments recorded against this invoice, newest first, voided ones included
+      description: >-
+        Only those recorded against the bill. A general payment that paid it shows in the customer's
+        ledger; the bill's paidPaise counts both.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The entries.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LedgerEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /invoices/{id}/reminders:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [reminders]
+      operationId: getInvoiceReminders
+      summary: The bill's reminders, planned, sent and skipped (FR-4.5)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The reminders, earliest first.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceReminders'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [reminders]
+      operationId: setInvoiceReminders
+      summary: Give the bill its own schedule, or the shop's again (FR-4.1)
+      description: Only for an unpaid bill with a customer.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceReminderChange'
+      responses:
+        '200':
+          description: The bill's reminders after the change.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceReminders'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [reminders]
+      operationId: recordReminder
+      summary: Record the reminder that is due as sent or skipped (FR-4.5)
+      description: >-
+        Only the one reminder that is due now. Sent is refused outside 9 am to 8 pm in India with `quiet_hours`
+        (FR-4.3). A reminder already sent or skipped keeps its first answer, so a repeat never counts twice.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReminderAction'
+      responses:
+        '200':
+          description: The bill's reminders after the change.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceReminders'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /reminders:
+    get:
+      tags: [reminders]
+      operationId: listDueReminders
+      summary: The reminders to send now, with the WhatsApp message ready (FR-4.2)
+      description: >-
+        At most one per unpaid bill, the longest overdue first, at most 100; `total` counts them all.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The reminders.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DueReminders'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /devices:
+    post:
+      tags: [reminders]
+      operationId: registerDevice
+      summary: Notify the owner on this device when reminders are waiting (FR-4.2, D26)
+      description: >-
+        Sent when the owner turns notifications on, and again each time the app opens or its language changes. A
+        device is removed when Firebase says it is gone; the app ends its registration there.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Device'
+      responses:
+        '204':
+          description: Saved.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /payments:
+    post:
+      tags: [payments]
+      operationId: recordPayment
+      summary: Record a payment or an adjustment (FR-5.2)
+      description: >-
+        Against a bill (invoiceId), or a general one for a customer (customerId) that pays their oldest
+        unpaid bills and udhaar first; what is left over is advance credit (D15). Against a bill it may not
+        be more than what is left to pay on it. Updates the bills' status (Part-paid, Paid) in one
+        transaction. A repeat with the same Idempotency-Key returns the entry made the first time.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentCreate'
+      responses:
+        '201':
+          description: The new entry.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '200':
+          description: The entry made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /ledger/{id}/void:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [payments]
+      operationId: voidLedgerEntry
+      summary: Void a payment, adjustment or udhaar entry recorded by mistake
+      description: >-
+        The entry stays, marked voided with the reason; what it paid or owed is undone and advance credit is
+        applied again oldest first (D15). Nothing is ever deleted.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerVoid'
+      responses:
+        '200':
+          description: The voided entry.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidState'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /customers/{id}/ledger:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [payments]
+      operationId: getCustomerLedger
+      summary: The customer's udhaar ledger, newest first (FR-5.1, FR-5.4)
+      description: Bills (cancelled ones marked voided), udhaar entries, payments and adjustments.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The ledger.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ledger'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [payments]
+      operationId: addUdhaar
+      summary: Record credit given without a bill, with a note (FR-5.3)
+      description: >-
+        Advance credit the customer has pays it at once (D15). A repeat with the same Idempotency-Key returns
+        the entry made the first time.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UdhaarCreate'
+      responses:
+        '201':
+          description: The new entry.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '200':
+          description: The entry made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntry'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /customers/{id}/statement:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      tags: [payments]
+      operationId: shareStatement
+      summary: A WhatsApp message with what the customer owes and links to unpaid bills (FR-5.4)
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceShare'
+      responses:
+        '200':
+          description: The message to share.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statement'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The customer owes nothing.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /dashboard:
+    get:
+      tags: [payments]
+      operationId: getDashboard
+      summary: Today's sales, money due and overdue, worked out from the database
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The figures.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /expenses:
+    get:
+      tags: [expenses]
+      operationId: listExpenses
+      summary: One month's expenses, newest first, with its totals (FR-6.1)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - name: month
+          in: query
+          description: YYYY-MM; the current month in India when left out.
+          schema:
+            type: string
+            pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      responses:
+        '200':
+          description: The month.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseMonth'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    post:
+      tags: [expenses]
+      operationId: createExpense
+      summary: Add an expense
+      description: The date is today or earlier in India. A repeat with the same Idempotency-Key returns the first one.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseFields'
+      responses:
+        '201':
+          description: The new expense.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '200':
+          description: The expense made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /expenses/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [expenses]
+      operationId: getExpense
+      summary: One expense
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The expense.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    put:
+      tags: [expenses]
+      operationId: updateExpense
+      summary: Save an expense (the whole record)
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseFields'
+      responses:
+        '200':
+          description: The saved expense.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    delete:
+      tags: [expenses]
+      operationId: deleteExpense
+      summary: Delete an expense for good
+      security:
+        - firebaseIdToken: []
+      responses:
+        '204':
+          description: Deleted.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /expense-choices:
+    get:
+      tags: [expenses]
+      operationId: getExpenseChoices
+      summary: What the expense form offers, read from the shop's expenses (FR-6.2, FR-6.3)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The vendors and the owner's own categories.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseChoices'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /reports/monthly:
+    get:
+      tags: [reports]
+      operationId: getMonthlyReport
+      summary: One month's sales, GST, expenses and profit (FR-7.1, D33)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+        - $ref: '#/components/parameters/ReportLanguage'
+      responses:
+        '200':
+          description: The figures, worked out now from the bills and expenses.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReport'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /reports/monthly/explain:
+    post:
+      tags: [reports]
+      operationId: explainMonth
+      summary: Have the month explained in a few sentences (FR-7.2, D33)
+      description: >-
+        The worker writes the text; ask for the report again until its state is ready or failed. Refused with
+        invalid_state for a month with nothing in it or while AI is off.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplainMonth'
+      responses:
+        '202':
+          description: The text as it is now; writing after a first request.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Explanation'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /reports/monthly/file:
+    get:
+      tags: [reports]
+      operationId: getMonthlyReportFile
+      summary: The month as a PDF or CSV file for the CA (FR-7.3, D33)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/ReportMonth'
+        - $ref: '#/components/parameters/ReportLanguage'
+        - name: format
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ReportFormat'
+      responses:
+        '200':
+          description: The file.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: The PDF is being made; ask again in a few seconds. The body is empty.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /insights:
+    get:
+      tags: [reports]
+      operationId: getInsights
+      summary: The items sold most this week and this month (FR-9.3, D33)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: At most five items for each order; cancelled bills are left out.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insights'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /uploads:
+    post:
+      tags: [captures]
+      operationId: createUpload
+      summary: A short-lived link to upload a voice note or photo straight to file storage (FR-1.1, D20)
+      description: >-
+        The app PUTs the file to uploadUrl with the headers given, then creates a capture with the fileKey. The link
+        works for 15 minutes; storage refuses a file of another type or size than given here.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadCreate'
+      responses:
+        '201':
+          description: Where to upload the file.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Upload'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /captures:
+    post:
+      tags: [captures]
+      operationId: createCapture
+      summary: Save a typed bill, voice note or photo for the agents to read (FR-1.1, FR-1.2)
+      description: >-
+        Saved with status queued and returned at once; a worker job reads it (D18). A voice note or photo is
+        uploaded first (POST /uploads) and named by its fileKey (D20). A repeat with the same Idempotency-Key returns
+        the capture made the first time.
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureCreate'
+      responses:
+        '201':
+          description: The new capture.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capture'
+        '200':
+          description: The capture made earlier with this Idempotency-Key.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capture'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /captures/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [captures]
+      operationId: getCapture
+      summary: A capture's status, step and what was read from it (FR-1.3)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The capture.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capture'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /captures/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [captures]
+      operationId: getCapturePhoto
+      summary: The bill photo of a capture (FR-6.1, D30)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The photo as it was uploaded.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /ai/usage:
+    get:
+      tags: [captures]
+      operationId: getAiUsage
+      summary: Whether AI reading is on, and how many AI captures the business has left today (D19)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: Today's AI captures, counted by the day in India.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiUsage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /staff/agent-runs:
+    get:
+      tags: [staff]
+      operationId: listAgentRuns
+      summary: Agent steps of every business, newest first (D10, D23)
+      security:
+        - firebaseIdToken: []
+      parameters:
+        - name: show
+          in: query
+          description: All tries, only the failed ones, or only the slow ones (10 seconds or more).
+          schema:
+            $ref: '#/components/schemas/AgentRunFilter'
+        - name: q
+          in: query
+          description: Part of the business's name, any case.
+          schema:
+            type: string
+            maxLength: 60
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of tries, without their output.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunPage'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /staff/agent-runs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      tags: [staff]
+      operationId: getAgentRun
+      summary: The whole run a try belongs to, step by step with outputs (D10, D23)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The capture and every try made for it, oldest first.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /i/{token}:
+    servers:
+      - url: http://localhost:8080
+        description: Local development (public pages are not under /v1)
+    parameters:
+      - $ref: '#/components/parameters/ShareToken'
+      - $ref: '#/components/parameters/PageLanguage'
+    get:
+      tags: [public]
+      operationId: getInvoicePage
+      summary: The customer's invoice page (HTML)
+      responses:
+        '200':
+          description: The invoice, a PDF download link and the amount due.
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: No invoice has this link.
+          content:
+            text/html:
+              schema:
+                type: string
+        '429':
+          description: Too many requests from this address.
+          content:
+            text/html:
+              schema:
+                type: string
+  /i/{token}/pdf:
+    servers:
+      - url: http://localhost:8080
+        description: Local development (public pages are not under /v1)
+    parameters:
+      - $ref: '#/components/parameters/ShareToken'
+      - $ref: '#/components/parameters/PageLanguage'
+    get:
+      tags: [public]
+      operationId: getInvoicePdf
+      summary: The invoice PDF
+      responses:
+        '200':
+          description: The PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '202':
+          description: The PDF is being made; the page reloads itself in a few seconds.
+          content:
+            text/html:
+              schema:
+                type: string
+        '404':
+          description: No invoice has this link.
+          content:
+            text/html:
+              schema:
+                type: string
+        '429':
+          description: Too many requests from this address.
+          content:
+            text/html:
+              schema:
+                type: string
+  /assets/{file}:
+    servers:
+      - url: http://localhost:8080
+        description: Local development (public pages are not under /v1)
+    parameters:
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]+\.woff2$'
+    get:
+      tags: [public]
+      operationId: getPublicAsset
+      summary: Fonts of the customer page (its styles are inline)
+      responses:
+        '200':
+          description: The font, cached for a year.
+          content:
+            font/woff2:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: No such file.
+          content:
+            text/plain:
+              schema:
+                type: string
 components:
+  parameters:
+    ShareToken:
+      name: token
+      in: path
+      required: true
+      description: The bill's unguessable link token.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{32}$'
+    PageLanguage:
+      name: lang
+      in: query
+      required: false
+      description: Language of the page or PDF; the bill's language when left out.
+      schema:
+        $ref: '#/components/schemas/Language'
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{24}$'
+    SearchQuery:
+      name: q
+      in: query
+      description: Part of the name (or an alternate name of an item, or a customer's WhatsApp number), any case.
+      schema:
+        type: string
+        maxLength: 60
+    ReportMonth:
+      name: month
+      in: query
+      required: true
+      description: YYYY-MM.
+      schema:
+        type: string
+        pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+    ReportLanguage:
+      name: language
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Language'
+    IncludeArchived:
+      name: includeArchived
+      in: query
+      schema:
+        type: boolean
+        default: false
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A new random value for each invoice the owner starts, reused when the request is retried.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{16,64}$'
+  securitySchemes:
+    firebaseIdToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Firebase ID token from Google sign-in, sent as `Authorization: Bearer <token>`."
   responses:
+    Unauthorized:
+      description: The Firebase ID token is missing, invalid or expired.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Signed in, but not one of InvoicePal's staff.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: No such record in this business (or business setup is not done yet).
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    SetupRequired:
+      description: The owner has not finished business setup yet.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationFailed:
+      description: The body failed validation; `details` names each field.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InvalidState:
+      description: The invoice is not in a state that allows this (for example, saving an issued invoice).
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: Too many requests; try again later.
+      headers:
+        x-request-id:
+          $ref: '#/components/headers/RequestId'
+        retry-after:
+          description: Seconds to wait.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     ClientError:
       description: The request was malformed (for example, invalid JSON) or the route does not exist.
       headers:
@@ -114,9 +2074,1787 @@ components:
             code:
               type: string
               description: Stable machine-readable code; the app maps it to a translated message.
-              enum: [invalid_json, payload_too_large, not_found, internal]
+              enum:
+                - invalid_json
+                - payload_too_large
+                - not_found
+                - internal
+                - unauthorized
+                - forbidden
+                - validation_failed
+                - setup_required
+                - business_exists
+                - rate_limited
+                - invalid_state
+                - has_payments
+                - nothing_due
+                - quiet_hours
             message:
               type: string
               description: English text for logs and developers, not shown to users.
             requestId:
               type: string
+            details:
+              type: array
+              description: For validation_failed, one entry per invalid field.
+              items:
+                type: object
+                required: [path, message]
+                properties:
+                  path:
+                    type: string
+                    description: Dotted field path, e.g. address.pincode.
+                  message:
+                    type: string
+    Language:
+      type: string
+      enum: [en, hi, te]
+      description: English, Hindi or Telugu.
+    StateCode:
+      type: string
+      description: >-
+        GST state code (two digits, as in the first two digits of a GSTIN). 25 and 28 are old codes
+        and not accepted for new businesses.
+      enum: ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15',
+        '16', '17', '18', '19', '20', '21', '22', '23', '24', '26', '27', '29', '30', '31', '32',
+        '33', '34', '35', '36', '37', '38', '97']
+    GstType:
+      type: string
+      enum: [regular, composition, unregistered]
+      description: >-
+        Regular issues Tax Invoices and charges GST. Composition issues Bills of Supply and unregistered plain
+        bills; neither may charge GST (D28).
+    Gstin:
+      type: string
+      pattern: '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'
+      description: 15-character GSTIN; the API also checks its checksum and that it starts with the state code.
+    IndianMobile:
+      type: string
+      pattern: '^[6-9][0-9]{9}$'
+      description: 10-digit Indian mobile number without +91. Never logged, never sent to an AI.
+    InvoicePrefix:
+      type: string
+      pattern: '^[A-Z0-9]{1,3}$'
+      description: >-
+        1-3 capital letters or digits. Invoice numbers look like INV/2026-27/0001 and may be at
+        most 16 characters (FR-2.3), so the prefix is at most 3.
+    Address:
+      type: object
+      required: [line1, city, pincode]
+      additionalProperties: false
+      properties:
+        line1:
+          type: string
+          minLength: 1
+          maxLength: 120
+        line2:
+          type: string
+          maxLength: 120
+        city:
+          type: string
+          minLength: 1
+          maxLength: 60
+        pincode:
+          type: string
+          pattern: '^[1-9][0-9]{5}$'
+    ReminderSchedule:
+      type: object
+      required: [enabled, daysFromDue]
+      additionalProperties: false
+      description: When payment reminders go out (FR-4.1, D25).
+      properties:
+        enabled:
+          type: boolean
+        daysFromDue:
+          type: array
+          description: >-
+            Days from the due date, each once: -1 is the day before, 0 the due date, 3 three days after. Kept
+            while reminders are off.
+          minItems: 1
+          maxItems: 10
+          items:
+            type: integer
+            minimum: -30
+            maximum: 60
+    Device:
+      type: object
+      required: [installationId, language]
+      additionalProperties: false
+      properties:
+        installationId:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{10,200}$'
+          description: The Firebase Installation ID of this browser or phone.
+        language:
+          $ref: '#/components/schemas/Language'
+    ReminderStatus:
+      type: string
+      enum: [scheduled, due, sent, skipped, missed]
+      description: >-
+        due: the owner can send or skip it now. missed: its day passed and a later one took its place.
+    ReminderOff:
+      type: string
+      enum: [draft, cancelled, paid, no_customer, customer_off, bill_off, shop_off]
+      description: Why no more reminders are planned for the bill.
+    InvoiceReminder:
+      type: object
+      required: [daysFromDue, date, status, recordedAt]
+      properties:
+        daysFromDue:
+          type: integer
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        status:
+          $ref: '#/components/schemas/ReminderStatus'
+        recordedAt:
+          type: ['string', 'null']
+          format: date-time
+          description: When it was sent or skipped.
+    InvoiceReminders:
+      type: object
+      required: [offReason, own, reminders]
+      properties:
+        offReason:
+          oneOf:
+            - $ref: '#/components/schemas/ReminderOff'
+            - type: 'null'
+          description: Null while reminders are planned.
+        own:
+          oneOf:
+            - $ref: '#/components/schemas/ReminderSchedule'
+            - type: 'null'
+          description: The bill's own schedule; null when it uses the shop's.
+        reminders:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceReminder'
+    InvoiceReminderChange:
+      type: object
+      required: [own]
+      additionalProperties: false
+      properties:
+        own:
+          oneOf:
+            - $ref: '#/components/schemas/ReminderSchedule'
+            - type: 'null'
+          description: The bill's own schedule, or null for the shop's.
+    ReminderRecord:
+      type: string
+      enum: [sent, skipped]
+    ReminderAction:
+      type: object
+      required: [daysFromDue, status]
+      additionalProperties: false
+      properties:
+        daysFromDue:
+          type: integer
+          description: Which of the bill's reminders, as listed.
+        status:
+          $ref: '#/components/schemas/ReminderRecord'
+    DueReminder:
+      type: object
+      required: [invoiceId, invoiceNumber, customerName, dueDate, daysFromDue, amountPaise, hasWhatsapp, message, whatsappUrl]
+      properties:
+        invoiceId:
+          type: string
+        invoiceNumber:
+          type: string
+        customerName:
+          type: string
+        dueDate:
+          $ref: '#/components/schemas/IndiaDate'
+        daysFromDue:
+          type: integer
+        amountPaise:
+          type: integer
+          description: What is still to pay on the bill (FR-4.4).
+        hasWhatsapp:
+          type: boolean
+          description: False when the customer has no WhatsApp number; WhatsApp then asks for the contact.
+        message:
+          type: string
+          description: The text, in the customer's language, ending with the bill's link.
+        whatsappUrl:
+          type: string
+          format: uri
+          description: A wa.me link with the message.
+    DueReminders:
+      type: object
+      required: [total, data]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DueReminder'
+    User:
+      type: object
+      required: [id, name, email, phone, appLanguage, termsAcceptedAt, deletionDate]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Name from the Google account.
+        email:
+          type: ['string', 'null']
+        phone:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+          description: Owner's WhatsApp number; null until business setup.
+        appLanguage:
+          $ref: '#/components/schemas/Language'
+        termsAcceptedAt:
+          type: ['string', 'null']
+          format: date-time
+        deletionDate:
+          type: [string, 'null']
+          description: YYYY-MM-DD. The account is deleted on this day (D36); null when the owner did not ask for it.
+    Business:
+      type: object
+      required: [id, name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay, keepBills]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+          description: Null when unregistered.
+        billPhone:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+          description: The phone number printed on bills (D28); null prints none.
+        billLine:
+          type: ['string', 'null']
+          maxLength: 100
+          description: One more line printed under the shop's address, such as an FSSAI or drug licence number (D28).
+        invoicePrefix:
+          $ref: '#/components/schemas/InvoicePrefix'
+        language:
+          $ref: '#/components/schemas/Language'
+        reminderDefaults:
+          $ref: '#/components/schemas/ReminderSchedule'
+        monthStartDay:
+          $ref: '#/components/schemas/MonthStartDay'
+        keepBills:
+          $ref: '#/components/schemas/KeepBills'
+    KeepBills:
+      type: string
+      enum: [eight_years, ten_years, always]
+      description: >-
+        How long a bill is kept after its date (D36). Older bills that are paid or cancelled are deleted for good;
+        unpaid ones never are. At setup it is eight_years when left out.
+    AccountDeletion:
+      type: object
+      required: [confirm]
+      additionalProperties: false
+      properties:
+        confirm:
+          type: boolean
+          description: The owner confirmed it. Must be true.
+    MonthStartDay:
+      type: integer
+      minimum: 1
+      maximum: 28
+      description: >-
+        The day a month starts in the shop's reports (D34). With 15, November 2026 is 15 November to 14 December.
+        At setup it is 1 when left out.
+    Session:
+      type: object
+      required: [user, business, staff]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        business:
+          oneOf:
+            - $ref: '#/components/schemas/Business'
+            - type: 'null'
+          description: Null until business setup is done.
+        staff:
+          type: boolean
+          description: Whether this account is InvoicePal staff, who can open the Agent runs page (D23).
+    BusinessSetup:
+      type: object
+      required: [name, address, stateCode, gstType, invoicePrefix, language, reminderDefaults, ownerPhone, appLanguage, acceptTerms]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          $ref: '#/components/schemas/Gstin'
+        billPhone:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+          description: The phone number printed on bills (D28); null prints none.
+        billLine:
+          type: ['string', 'null']
+          maxLength: 100
+          description: One more line printed under the shop's address, such as an FSSAI or drug licence number (D28).
+        invoicePrefix:
+          $ref: '#/components/schemas/InvoicePrefix'
+        language:
+          $ref: '#/components/schemas/Language'
+        reminderDefaults:
+          $ref: '#/components/schemas/ReminderSchedule'
+        monthStartDay:
+          $ref: '#/components/schemas/MonthStartDay'
+        keepBills:
+          $ref: '#/components/schemas/KeepBills'
+        ownerPhone:
+          $ref: '#/components/schemas/IndianMobile'
+        appLanguage:
+          $ref: '#/components/schemas/Language'
+        acceptTerms:
+          type: boolean
+          description: >-
+            The owner ticked "I agree to the Terms and Privacy policy" (DPDP Act consent). Must be true;
+            false is refused with validation_failed. (A plain boolean, not `const: true`: the Dart
+            generator turns const into an enum that is sent as the string "true".)
+    BusinessUpdate:
+      type: object
+      required: [name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay, keepBills]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+          description: Null when unregistered.
+        billPhone:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+          description: The phone number printed on bills (D28); null prints none.
+        billLine:
+          type: ['string', 'null']
+          maxLength: 100
+          description: One more line printed under the shop's address, such as an FSSAI or drug licence number (D28).
+        invoicePrefix:
+          $ref: '#/components/schemas/InvoicePrefix'
+        language:
+          $ref: '#/components/schemas/Language'
+        reminderDefaults:
+          $ref: '#/components/schemas/ReminderSchedule'
+        monthStartDay:
+          $ref: '#/components/schemas/MonthStartDay'
+        keepBills:
+          $ref: '#/components/schemas/KeepBills'
+    Unit:
+      type: string
+      description: >-
+        Unit of quantity, stored as its GST Unit Quantity Code (UQC) for GST returns (decision D12):
+        pieces, kilograms, grams, quintal, litres, millilitres, metres, box, pack, dozen, bag,
+        bottles, set, pairs, others (services and anything else).
+      enum: [PCS, KGS, GMS, QTL, LTR, MLT, MTR, BOX, PAC, DOZ, BAG, BTL, SET, PRS, OTH]
+    Paise:
+      type: integer
+      minimum: 0
+      maximum: 1000000000
+      description: Money in whole paise (100 = Rs 1). Never a decimal.
+    Quantity:
+      type: integer
+      minimum: 0
+      maximum: 1000000000000
+      description: Quantity in thousandths of the unit (2500 = 2.5 kg), so decimals never need floats (D12).
+    GstRate:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: >-
+        GST rate in hundredths of a percent (1800 = 18%, 25 = 0.25%). Stored on each item, not
+        hard-coded, because slabs change (FR-2.5).
+    HsnSac:
+      type: string
+      pattern: '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'
+      description: HSN code (goods) or SAC (services, starting 99); 4, 6 or 8 digits.
+    Alias:
+      type: string
+      minLength: 1
+      maxLength: 60
+    Customer:
+      type: object
+      required: [id, name, whatsapp, gstin, stateCode, address, language, remindersOff, archived, balancePaise, oldestUnpaidDate]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        whatsapp:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          oneOf:
+            - $ref: '#/components/schemas/Address'
+            - type: 'null'
+        language:
+          $ref: '#/components/schemas/Language'
+        remindersOff:
+          type: boolean
+          description: The customer gets no payment reminders (FR-4.5).
+        archived:
+          type: boolean
+        balancePaise:
+          type: integer
+          description: What the customer owes on the udhaar ledger; negative when paid in advance (FR-5.1).
+        oldestUnpaidDate:
+          description: Date of the oldest bill or udhaar entry not fully paid (FR-5.4).
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
+    CustomerCreate:
+      type: object
+      required: [name, stateCode]
+      additionalProperties: false
+      description: >-
+        Name and state are required (the app fills in the shop's state). A GSTIN must be valid and
+        belong to the state. Language defaults to the business's customer language.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        whatsapp:
+          $ref: '#/components/schemas/IndianMobile'
+        gstin:
+          $ref: '#/components/schemas/Gstin'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          $ref: '#/components/schemas/Address'
+        language:
+          $ref: '#/components/schemas/Language'
+        remindersOff:
+          type: boolean
+          default: false
+    CustomerUpdate:
+      type: object
+      required: [name, whatsapp, gstin, stateCode, address, language, remindersOff, archived]
+      additionalProperties: false
+      description: The whole customer; null clears an optional field.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        whatsapp:
+          oneOf:
+            - $ref: '#/components/schemas/IndianMobile'
+            - type: 'null'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          oneOf:
+            - $ref: '#/components/schemas/Address'
+            - type: 'null'
+        language:
+          $ref: '#/components/schemas/Language'
+        remindersOff:
+          type: boolean
+        archived:
+          type: boolean
+    CustomerPage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page; null on the last page.
+    Item:
+      type: object
+      required: [id, name, aliases, hsnSac, unit, ratePaise, rateIncludesTax, gstRate, trackStock, stockQty, lowStockAt, archived]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        aliases:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alias'
+          description: Other names, in any language (chawal, चावल), used to match spoken or typed items.
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+          description: True when the rate already includes GST (MRP-style price).
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        trackStock:
+          type: boolean
+        stockQty:
+          type: integer
+          description: Current stock in thousandths of the unit. Can go below zero after sales (D13).
+        lowStockAt:
+          oneOf:
+            - $ref: '#/components/schemas/Quantity'
+            - type: 'null'
+          description: Warn when stock falls to this level; null for no warning.
+        archived:
+          type: boolean
+    ItemCreate:
+      type: object
+      required: [name, unit, ratePaise, rateIncludesTax, gstRate]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        aliases:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Alias'
+        hsnSac:
+          $ref: '#/components/schemas/HsnSac'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        trackStock:
+          type: boolean
+          default: false
+        stockQty:
+          $ref: '#/components/schemas/Quantity'
+        lowStockAt:
+          $ref: '#/components/schemas/Quantity'
+    ItemUpdate:
+      type: object
+      required: [name, aliases, hsnSac, unit, ratePaise, rateIncludesTax, gstRate, trackStock, lowStockAt, archived]
+      additionalProperties: false
+      description: The whole item except its stock quantity; null clears an optional field.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        aliases:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Alias'
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        trackStock:
+          type: boolean
+        lowStockAt:
+          oneOf:
+            - $ref: '#/components/schemas/Quantity'
+            - type: 'null'
+        archived:
+          type: boolean
+    StockAction:
+      type: string
+      enum: [add, remove, count]
+      description: add what came in, remove what went out other than by a bill, count to set what is on the shelf.
+    StockAdjust:
+      type: object
+      required: [action, qty]
+      additionalProperties: false
+      properties:
+        action:
+          $ref: '#/components/schemas/StockAction'
+        qty:
+          description: Above zero to add or remove; a count may be zero.
+          allOf:
+            - $ref: '#/components/schemas/Quantity'
+    ItemPage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page; null on the last page.
+    InvoiceStatus:
+      type: string
+      enum: [draft, issued, partially_paid, paid, cancelled]
+      description: partially_paid and paid are set by payments (a later branch of Phase 2).
+    DocType:
+      type: string
+      enum: [tax_invoice, bill_of_supply]
+      description: Tax invoice for a regular GST business; bill of supply for composition or unregistered (FR-2.1).
+    IndiaDate:
+      type: string
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      description: A calendar date in India, YYYY-MM-DD.
+    Discount:
+      type: object
+      required: [kind, value]
+      additionalProperties: false
+      description: >-
+        Off one line, before tax. kind amount: value in paise; kind percent: value in hundredths of a
+        percent (500 = 5%). On a price that includes GST it comes off the price first.
+      properties:
+        kind:
+          type: string
+          enum: [amount, percent]
+        value:
+          type: integer
+          minimum: 0
+          maximum: 10000000000
+    InvoiceLineInput:
+      type: object
+      required: [itemId, name, hsnSac, unit, qty, ratePaise, rateIncludesTax, gstRate, discount]
+      additionalProperties: false
+      description: >-
+        One line as the owner set it. The app fills it from the item; the owner may change the rate.
+        itemId is null for a one-off line that is not in the item list.
+      properties:
+        itemId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000000000
+          description: Thousandths of the unit.
+        ratePaise:
+          $ref: '#/components/schemas/Paise'
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          $ref: '#/components/schemas/GstRate'
+        discount:
+          oneOf:
+            - $ref: '#/components/schemas/Discount'
+            - type: 'null'
+    InvoiceLine:
+      type: object
+      required: [itemId, name, hsnSac, unit, qty, ratePaise, rateIncludesTax, gstRate, discount,
+        grossPaise, discountPaise, taxablePaise, cgstPaise, sgstPaise, igstPaise, totalPaise]
+      description: A line with its amounts, worked out by the API (FR-2.4, FR-2.6).
+      properties:
+        itemId:
+          type: ['string', 'null']
+        name:
+          type: string
+        hsnSac:
+          oneOf:
+            - $ref: '#/components/schemas/HsnSac'
+            - type: 'null'
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+        ratePaise:
+          type: integer
+        rateIncludesTax:
+          type: boolean
+        gstRate:
+          type: integer
+        discount:
+          oneOf:
+            - $ref: '#/components/schemas/Discount'
+            - type: 'null'
+        grossPaise:
+          type: integer
+          description: qty x rate, before discount.
+        discountPaise:
+          type: integer
+        taxablePaise:
+          type: integer
+        cgstPaise:
+          type: integer
+        sgstPaise:
+          type: integer
+        igstPaise:
+          type: integer
+        totalPaise:
+          type: integer
+          description: Taxable value plus tax.
+    InvoiceTotals:
+      type: object
+      required: [taxablePaise, cgstPaise, sgstPaise, igstPaise, subtotalPaise, roundOffPaise, totalPaise]
+      properties:
+        taxablePaise:
+          type: integer
+        cgstPaise:
+          type: integer
+        sgstPaise:
+          type: integer
+        igstPaise:
+          type: integer
+        subtotalPaise:
+          type: integer
+          description: Before rounding.
+        roundOffPaise:
+          type: integer
+          description: From -49 to +50, shown as its own line (FR-2.6).
+        totalPaise:
+          type: integer
+          description: Rounded to the rupee.
+    InvoiceDraft:
+      type: object
+      required: [customerId, dueDate, notes, lines]
+      additionalProperties: false
+      description: >-
+        The whole draft. customerId null is a walk-in (cash) sale, supplied in the shop's own state.
+      properties:
+        customerId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        dueDate:
+          $ref: '#/components/schemas/IndiaDate'
+        notes:
+          type: ['string', 'null']
+          maxLength: 500
+        lines:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/InvoiceLineInput'
+    InvoiceCancel:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: ['string', 'null']
+          maxLength: 200
+    InvoiceShare:
+      type: object
+      required: [language]
+      additionalProperties: false
+      properties:
+        language:
+          description: Language of the link, message and PDF; null for the bill's language.
+          oneOf:
+            - $ref: '#/components/schemas/Language'
+            - type: 'null'
+    ShareLink:
+      type: object
+      required: [url, language, message, whatsappUrl]
+      properties:
+        url:
+          type: string
+          format: uri
+          description: The customer's invoice page.
+        language:
+          $ref: '#/components/schemas/Language'
+        message:
+          type: string
+          description: Prefilled WhatsApp text in that language, ending with the link.
+        whatsappUrl:
+          type: string
+          format: uri
+          description: A wa.me link with the message; to the customer's WhatsApp number when known.
+    PaymentMode:
+      type: string
+      enum: [cash, upi, bank, other]
+    LedgerKind:
+      type: string
+      enum: [bill, udhaar, payment, adjustment]
+      description: >-
+        bill and udhaar add to what the customer owes; payment (money received) and adjustment (a write-off
+        or settlement discount, no money) reduce it.
+    Amount:
+      type: integer
+      minimum: 1
+      maximum: 100000000000
+      description: Money in whole paise, more than zero, at most Rs 100 crore.
+    PaymentCreate:
+      type: object
+      required: [customerId, invoiceId, kind, amountPaise, date, mode, note]
+      additionalProperties: false
+      description: >-
+        Give exactly one: invoiceId to record against a bill (the customer is taken from the bill), or
+        customerId for a general payment. A walk-in bill takes payments only against the bill.
+      properties:
+        customerId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        invoiceId:
+          type: ['string', 'null']
+          pattern: '^[0-9a-f]{24}$'
+        kind:
+          type: string
+          enum: [payment, adjustment]
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        mode:
+          description: Required for a payment; null for an adjustment.
+          oneOf:
+            - $ref: '#/components/schemas/PaymentMode'
+            - type: 'null'
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+    UdhaarCreate:
+      type: object
+      required: [amountPaise, date, note]
+      additionalProperties: false
+      properties:
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        note:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: What the credit was for.
+    LedgerVoid:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+    LedgerEntry:
+      type: object
+      required: [id, kind, date, amountPaise, paidPaise, mode, note, invoiceId, invoiceNumber, customerId, voided,
+        voidReason, createdAt]
+      properties:
+        id:
+          type: string
+          description: The entry's ID; for a bill, the invoice ID.
+        kind:
+          $ref: '#/components/schemas/LedgerKind'
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        amountPaise:
+          type: integer
+        paidPaise:
+          type: integer
+          description: For a bill or udhaar entry, how much of it is paid; 0 for the others.
+        mode:
+          oneOf:
+            - $ref: '#/components/schemas/PaymentMode'
+            - type: 'null'
+        note:
+          type: ['string', 'null']
+        invoiceId:
+          type: ['string', 'null']
+          description: The bill, for a bill or a payment recorded against one.
+        invoiceNumber:
+          type: ['string', 'null']
+        customerId:
+          type: ['string', 'null']
+          description: Null for a payment on a walk-in bill.
+        voided:
+          type: boolean
+          description: A voided entry or a cancelled bill; it counts for nothing.
+        voidReason:
+          type: ['string', 'null']
+        createdAt:
+          type: string
+          format: date-time
+    Ledger:
+      type: object
+      required: [customerId, balancePaise, advancePaise, oldestUnpaidDate, entries]
+      properties:
+        customerId:
+          type: string
+        balancePaise:
+          type: integer
+          description: What the customer owes; negative when they have paid in advance (FR-5.1).
+        advancePaise:
+          type: integer
+          minimum: 0
+          description: Paid in advance, not yet used by a bill or udhaar entry.
+        oldestUnpaidDate:
+          description: Date of the oldest bill or udhaar entry not fully paid (FR-5.4).
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
+        entries:
+          type: array
+          description: Newest first.
+          items:
+            $ref: '#/components/schemas/LedgerEntry'
+    Statement:
+      type: object
+      required: [language, message, whatsappUrl]
+      properties:
+        language:
+          $ref: '#/components/schemas/Language'
+        message:
+          type: string
+          description: What is owed, since when, and each unpaid bill's link, in that language.
+        whatsappUrl:
+          type: string
+          format: uri
+    Dashboard:
+      type: object
+      required: [today, todaySalesPaise, todayBillCount, receivablePaise, overduePaise, overdueBillCount, lowStockCount]
+      properties:
+        today:
+          $ref: '#/components/schemas/IndiaDate'
+        todaySalesPaise:
+          type: integer
+          description: Total of bills issued today and not cancelled.
+        todayBillCount:
+          type: integer
+        receivablePaise:
+          type: integer
+          description: Left to pay on all bills and udhaar entries, walk-in bills included (FR-5.4).
+        overduePaise:
+          type: integer
+          description: Left to pay on bills past their due date.
+        overdueBillCount:
+          type: integer
+        lowStockCount:
+          type: integer
+          description: Items at or below their low-stock level (FR-9.2).
+    PartyCustomer:
+      type: object
+      required: [name, gstin, stateCode, address]
+      description: The customer's details as copied onto the invoice (FR-3.4).
+      properties:
+        name:
+          type: string
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        address:
+          oneOf:
+            - $ref: '#/components/schemas/Address'
+            - type: 'null'
+    PartySeller:
+      type: object
+      required: [name, address, stateCode, gstType, gstin, phone, line]
+      description: The business's details as copied onto the invoice when issued.
+      properties:
+        name:
+          type: string
+        address:
+          $ref: '#/components/schemas/Address'
+        stateCode:
+          $ref: '#/components/schemas/StateCode'
+        gstType:
+          $ref: '#/components/schemas/GstType'
+        gstin:
+          oneOf:
+            - $ref: '#/components/schemas/Gstin'
+            - type: 'null'
+        phone:
+          type: ['string', 'null']
+          description: The business's billPhone; null on bills issued before D28.
+        line:
+          type: ['string', 'null']
+          description: The business's billLine; null on bills issued before D28.
+    Invoice:
+      type: object
+      required: [id, status, docType, number, financialYear, invoiceDate, dueDate, customerId, customer,
+        seller, placeOfSupply, interState, lines, totals, paidPaise, notes, language, captureId, createdAt, issuedAt,
+        cancelledAt, cancelReason]
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/InvoiceStatus'
+        docType:
+          $ref: '#/components/schemas/DocType'
+        number:
+          type: ['string', 'null']
+          description: Null on a draft; e.g. INV/2026-27/0001 once issued (FR-2.3).
+        financialYear:
+          type: ['string', 'null']
+          description: e.g. 2026-27; null on a draft.
+        invoiceDate:
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
+          description: Null on a draft.
+        dueDate:
+          $ref: '#/components/schemas/IndiaDate'
+        customerId:
+          type: ['string', 'null']
+        customer:
+          oneOf:
+            - $ref: '#/components/schemas/PartyCustomer'
+            - type: 'null'
+          description: Null for a walk-in sale.
+        seller:
+          oneOf:
+            - $ref: '#/components/schemas/PartySeller'
+            - type: 'null'
+          description: Null on a draft.
+        placeOfSupply:
+          $ref: '#/components/schemas/StateCode'
+        interState:
+          type: boolean
+          description: True when IGST applies.
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+        totals:
+          $ref: '#/components/schemas/InvoiceTotals'
+        paidPaise:
+          type: integer
+          minimum: 0
+          description: >-
+            Paid so far by payments against the bill and general payments applied to it (D15). The status is
+            Part-paid while it is less than the total and Paid when it reaches it.
+        notes:
+          type: ['string', 'null']
+        captureId:
+          type: ['string', 'null']
+          description: >-
+            The capture this draft was made from by the Ledger agent (D21), kept for audit with its file and reading
+            (FR-1.6); null for a bill made by hand.
+        language:
+          description: >-
+            Language of the customer's page and PDF, copied on Issue: the customer's preferred language, or the
+            shop's bill language for a walk-in sale (FR-8.2). Null on a draft.
+          oneOf:
+            - $ref: '#/components/schemas/Language'
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        issuedAt:
+          type: ['string', 'null']
+          format: date-time
+        cancelledAt:
+          type: ['string', 'null']
+          format: date-time
+        cancelReason:
+          type: ['string', 'null']
+    InvoicePage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page; null on the last page.
+    ExpenseCategory:
+      type: string
+      enum: [stock_purchase, rent, utilities, salaries, transport, supplies, repairs, other]
+      description: The categories of FR-6.2; the app names them in the owner's language.
+    ExpenseFields:
+      type: object
+      required: [date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note, captureId]
+      additionalProperties: false
+      properties:
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        vendor:
+          type: ['string', 'null']
+          maxLength: 100
+          description: Who was paid.
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        gstPaise:
+          type: integer
+          minimum: 0
+          description: The GST included in the amount, less than the amount; 0 when there is no GST bill.
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+        mode:
+          $ref: '#/components/schemas/PaymentMode'
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+        captureId:
+          type: ['string', 'null']
+          description: >-
+            The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
+            an expense with no photo.
+    Expense:
+      type: object
+      required: [id, date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note, captureId]
+      properties:
+        id:
+          type: string
+        date:
+          $ref: '#/components/schemas/IndiaDate'
+        vendor:
+          type: ['string', 'null']
+          maxLength: 100
+          description: Who was paid.
+        amountPaise:
+          $ref: '#/components/schemas/Amount'
+        gstPaise:
+          type: integer
+          minimum: 0
+          description: The GST included in the amount, less than the amount; 0 when there is no GST bill.
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+        mode:
+          $ref: '#/components/schemas/PaymentMode'
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+        captureId:
+          type: ['string', 'null']
+          description: >-
+            The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
+            an expense with no photo.
+    ExpenseCategoryTotal:
+      type: object
+      required: [category, ownCategory, amountPaise, count]
+      properties:
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+        amountPaise:
+          type: integer
+        count:
+          type: integer
+    ExpenseMonth:
+      type: object
+      required: [month, totalPaise, gstPaise, categories, expenses]
+      properties:
+        month:
+          type: string
+          description: YYYY-MM.
+        totalPaise:
+          type: integer
+        gstPaise:
+          type: integer
+          description: The GST included in the total.
+        categories:
+          type: array
+          description: The sum of each category used in the month, the largest first.
+          items:
+            $ref: '#/components/schemas/ExpenseCategoryTotal'
+        expenses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Expense'
+    ReportFormat:
+      type: string
+      enum: [pdf, csv]
+    ExplainMonth:
+      type: object
+      required: [month, language]
+      additionalProperties: false
+      properties:
+        month:
+          type: string
+          pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+        language:
+          $ref: '#/components/schemas/Language'
+    MonthSales:
+      type: object
+      required: [billCount, taxablePaise, cgstPaise, sgstPaise, igstPaise, gstPaise]
+      description: Bills dated in the month and not cancelled.
+      properties:
+        billCount:
+          type: integer
+        taxablePaise:
+          type: integer
+          description: Sales before GST.
+        cgstPaise:
+          type: integer
+        sgstPaise:
+          type: integer
+        igstPaise:
+          type: integer
+        gstPaise:
+          type: integer
+          description: CGST, SGST and IGST together.
+    MonthExpenses:
+      type: object
+      required: [totalPaise, gstPaise, countedPaise, categories]
+      properties:
+        totalPaise:
+          type: integer
+          description: What was paid, GST included.
+        gstPaise:
+          type: integer
+          description: The GST included in the total.
+        countedPaise:
+          type: integer
+          description: What the profit takes off; without the GST, unless gstIsCost.
+        categories:
+          type: array
+          description: The sum of each category, GST included, the largest first.
+          items:
+            $ref: '#/components/schemas/ExpenseCategoryTotal'
+    ExplanationState:
+      type: string
+      enum: ['off', none, writing, ready, failed]
+      description: off while AI is off; none when no text was asked for since the figures last changed.
+    Explanation:
+      type: object
+      required: [state, text]
+      properties:
+        state:
+          $ref: '#/components/schemas/ExplanationState'
+        text:
+          type: ['string', 'null']
+          description: Only when ready. A model wrote the words, code the figures.
+    MonthlyReport:
+      type: object
+      required: [month, from, to, sales, expenses, gstIsCost, profitPaise, explanation]
+      description: A summary, not a GST return.
+      properties:
+        month:
+          type: string
+          description: YYYY-MM, the month the first day is in.
+        from:
+          $ref: '#/components/schemas/IndiaDate'
+        to:
+          $ref: '#/components/schemas/IndiaDate'
+        sales:
+          $ref: '#/components/schemas/MonthSales'
+        expenses:
+          $ref: '#/components/schemas/MonthExpenses'
+        gstIsCost:
+          type: boolean
+          description: The shop charged no GST in the month, so the GST it paid is part of its costs.
+        profitPaise:
+          type: integer
+          description: Sales less the counted expenses; below zero for a loss.
+        explanation:
+          $ref: '#/components/schemas/Explanation'
+    SoldItem:
+      type: object
+      required: [name, unit, qty, revenuePaise]
+      properties:
+        name:
+          type: string
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+          description: Thousandths of the unit.
+        revenuePaise:
+          type: integer
+          description: Before GST, after discounts.
+    TopSellers:
+      type: object
+      required: [from, byQuantity, byRevenue]
+      properties:
+        from:
+          $ref: '#/components/schemas/IndiaDate'
+        byQuantity:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoldItem'
+        byRevenue:
+          type: array
+          items:
+            $ref: '#/components/schemas/SoldItem'
+    Insights:
+      type: object
+      required: [today, week, month]
+      properties:
+        today:
+          $ref: '#/components/schemas/IndiaDate'
+        week:
+          description: From Monday to today.
+          allOf:
+            - $ref: '#/components/schemas/TopSellers'
+        month:
+          description: From the day the shop's month starts (D34) to today.
+          allOf:
+            - $ref: '#/components/schemas/TopSellers'
+    ExpenseVendor:
+      type: object
+      required: [name, category, ownCategory]
+      description: Someone the shop has paid, with the category of their expense saved last.
+      properties:
+        name:
+          type: string
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+        ownCategory:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 40
+          description: The owner's own category name; only with category other.
+    ExpenseChoices:
+      type: object
+      required: [vendors, ownCategories]
+      properties:
+        vendors:
+          type: array
+          description: At most 200, the ones used last first.
+          items:
+            $ref: '#/components/schemas/ExpenseVendor'
+        ownCategories:
+          type: array
+          items:
+            type: string
+    CaptureIntent:
+      type: string
+      description: What the owner chose before the capture.
+      enum: [sale, expense]
+    CaptureStatus:
+      type: string
+      description: queued → processing → ready or failed (D18).
+      enum: [queued, processing, ready, failed]
+    CaptureStep:
+      type: string
+      description: >-
+        The step running now, shown on the progress screen: transcribing (voice), extracting (reading items
+        and prices), matching (to the owner's lists), checking_gst.
+      enum: [transcribing, extracting, matching, checking_gst]
+    CaptureFlag:
+      type: object
+      required: [code, line, said]
+      description: >-
+        customer_not_matched / item_not_matched: not in the owner's lists (an unmatched item has GST rate 0 and no HSN
+        until the owner picks an item or sets them); customer_match_low / item_match_low: matched, but not surely;
+        customer_matched_by_ai / item_matched_by_ai: matched by a model, to be confirmed; unit_differs: said in another
+        unit than the item's; no_rate: no price said and none in the list; low_confidence: the reading was unsure;
+        total_differs: the total said differs from the bill's by more than one rupee; discount_dropped: the discount
+        said was more than the line.
+      properties:
+        code:
+          type: string
+          enum: [customer_not_matched, customer_match_low, customer_matched_by_ai, item_not_matched, item_match_low,
+            item_matched_by_ai, unit_differs, no_rate, low_confidence, total_differs, discount_dropped]
+        line:
+          type: ['integer', 'null']
+          minimum: 0
+          description: The draft line it is about, from 0; null for the customer or the total.
+        said:
+          type: ['string', 'null']
+          description: What was said or written, e.g. the name or the total, for the owner to compare.
+    CaptureError:
+      type: string
+      description: >-
+        extraction_failed: the bill could not be read; transcription_failed: the voice note could not be turned
+        into text; ai_unavailable: a voice note needs AI, which is switched off, not set up or used up for today;
+        processing_failed: the server could not finish it. The owner then makes the bill by hand.
+      enum: [extraction_failed, transcription_failed, ai_unavailable, processing_failed]
+    CaptureKind:
+      type: string
+      enum: [text, audio, image]
+    CaptureCreate:
+      type: object
+      required: [kind, intent]
+      additionalProperties: false
+      description: kind text needs text; kind audio or image needs the fileKey of an upload of that kind.
+      properties:
+        kind:
+          $ref: '#/components/schemas/CaptureKind'
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: The bill as typed, in English, Hindi or Telugu, e.g. "Ravi ko 2 kilo chawal 120".
+        fileKey:
+          type: string
+          maxLength: 200
+          description: From POST /uploads, after the file was uploaded.
+    UploadKind:
+      type: string
+      enum: [audio, image]
+    UploadCreate:
+      type: object
+      required: [kind, contentType, size]
+      additionalProperties: false
+      properties:
+        kind:
+          $ref: '#/components/schemas/UploadKind'
+        contentType:
+          type: string
+          description: >-
+            audio/webm, audio/ogg, audio/mp4, audio/mpeg or audio/wav for a voice note (up to 2 minutes);
+            image/jpeg or image/png for a photo.
+        size:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+          description: Bytes; at most 10 MB (FR-1.1).
+    Upload:
+      type: object
+      required: [fileKey, uploadUrl, headers, expiresAt]
+      properties:
+        fileKey:
+          type: string
+        uploadUrl:
+          type: string
+          description: PUT the file's bytes here.
+        headers:
+          type: object
+          description: Headers the PUT must send, exactly as given.
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+    ExtractionParty:
+      type: object
+      required: [name, confidence]
+      properties:
+        name:
+          type: ['string', 'null']
+          description: The customer for a sale or the vendor for an expense, as said; null if none was named.
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+    ExtractionItem:
+      type: object
+      required: [name, quantity, unit, rate, discount, confidence]
+      properties:
+        name:
+          type: string
+          description: The item as said.
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+        unit:
+          type: ['string', 'null']
+          description: A unit code (see Unit) from our own parser; as said from a model; null if none.
+        rate:
+          type: ['number', 'null']
+          minimum: 0
+          description: Rupees for one unit, as said (a decimal; the bill is made in paise later). Null if none.
+        discount:
+          type: ['number', 'null']
+          minimum: 0
+          description: Rupees off the line, as said.
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Below 0.75 the app highlights the field (FR-1.4).
+    Extraction:
+      type: object
+      description: >-
+        What was read from the capture, in the one schema our own parser (D17) and every model must return.
+        Amounts are rupees as said; the draft invoice turns them into paise.
+      required: [intent, language, party, items, statedTotal, notes]
+      properties:
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        language:
+          type: string
+          enum: [en, hi, te, mixed]
+        party:
+          $ref: '#/components/schemas/ExtractionParty'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExtractionItem'
+        statedTotal:
+          type: ['number', 'null']
+          description: A total the owner said or wrote, in rupees; null if none.
+        notes:
+          type: ['string', 'null']
+    CaptureExpense:
+      type: object
+      required: [date, vendor, amountPaise, gstPaise, category, mode]
+      description: >-
+        What was read from the photo of a purchase bill (D30) or a note about an expense (D31), for the owner to
+        check and save as an expense. Null where it could not be read.
+      properties:
+        date:
+          description: The date on the bill or said in the note; null also when it is after today in India.
+          oneOf:
+            - $ref: '#/components/schemas/IndiaDate'
+            - type: 'null'
+        vendor:
+          type: ['string', 'null']
+          maxLength: 100
+          description: Who gave the bill, in the spelling of the shop's earlier expenses when it is one of them.
+        amountPaise:
+          description: The final total of the bill, GST included.
+          oneOf:
+            - $ref: '#/components/schemas/Amount'
+            - type: 'null'
+        gstPaise:
+          type: integer
+          minimum: 0
+          description: CGST and SGST, or IGST, of the whole bill; 0 when none was read.
+        category:
+          description: The AI's suggestion (FR-6.3). The category last used for the vendor comes first.
+          oneOf:
+            - $ref: '#/components/schemas/ExpenseCategory'
+            - type: 'null'
+        mode:
+          description: How it was paid, when a note says so; never read from a photo.
+          oneOf:
+            - $ref: '#/components/schemas/PaymentMode'
+            - type: 'null'
+    Capture:
+      type: object
+      required: [id, kind, intent, status, step, text, fileKey, transcript, extraction, expense, sure, aiBusyUntil, invoiceId,
+        flags, error, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CaptureKind'
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        status:
+          $ref: '#/components/schemas/CaptureStatus'
+        step:
+          description: The step running now; null when queued, ready or failed.
+          oneOf:
+            - $ref: '#/components/schemas/CaptureStep'
+            - type: 'null'
+        text:
+          type: ['string', 'null']
+          description: The typed bill.
+        fileKey:
+          type: ['string', 'null']
+          description: The voice note or photo, kept with the capture for audit (FR-1.6).
+        transcript:
+          type: ['string', 'null']
+          description: What the voice note said; null until the transcribing step is done.
+        extraction:
+          description: >-
+            What was read; null until the extracting step is done, and null on a ready photo that no provider could
+            read, which the owner then enters by hand.
+          oneOf:
+            - $ref: '#/components/schemas/Extraction'
+            - type: 'null'
+        expense:
+          description: >-
+            What was read of an expense (D30, D31), which has no extraction. Null until then, for every other
+            capture, and on a ready one that could not be read.
+          oneOf:
+            - $ref: '#/components/schemas/CaptureExpense'
+            - type: 'null'
+        sure:
+          type: ['boolean', 'null']
+          description: >-
+            Whether every part was read and matched with confidence; when false the owner finishes the draft
+            by hand (D17, D18). For the photo of an expense: the date, vendor and amount were all read with confidence
+            (D30); for a note about one, the amount (D31). Null until the extracting step is done.
+        aiBusyUntil:
+          type: ['string', 'null']
+          format: date-time
+          description: >-
+            Set while every AI provider is out of quota: the capture waits until about then and the owner may
+            finish the bill by hand meanwhile (D19). Null otherwise.
+        invoiceId:
+          type: ['string', 'null']
+          description: >-
+            The draft invoice the Ledger agent made from a sale's reading (D21): matched customer and items, HSN,
+            GST rate and split. Null until then, for an expense and when there is no reading to draft.
+        flags:
+          type: array
+          description: What the owner must check on the draft before issuing it (FR-1.4); empty when nothing.
+          items:
+            $ref: '#/components/schemas/CaptureFlag'
+        error:
+          description: Why the capture failed; null unless failed.
+          oneOf:
+            - $ref: '#/components/schemas/CaptureError'
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AgentRunFilter:
+      type: string
+      enum: [all, failed, slow]
+    AgentRun:
+      type: object
+      description: One try of one agent step (D10, D18).
+      required: [id, businessId, businessName, agent, version, step, captureId, model, promptVersion, tokens, costPaise,
+        durationMs, error, createdAt]
+      properties:
+        id:
+          type: string
+        businessId:
+          type: string
+        businessName:
+          type: ['string', 'null']
+        agent:
+          type: string
+          description: extractor, ledger, or capture for a job that failed as a whole.
+        version:
+          type: string
+        step:
+          type: string
+        captureId:
+          type: ['string', 'null']
+        model:
+          type: ['string', 'null']
+          description: Provider and model that answered; null when our own code did the step.
+        promptVersion:
+          type: ['string', 'null']
+        tokens:
+          type: ['integer', 'null']
+        costPaise:
+          type: integer
+          minimum: 0
+        durationMs:
+          type: integer
+          minimum: 0
+        error:
+          type: ['string', 'null']
+          description: Why this try failed; null when it worked.
+        output:
+          type: ['string', 'null']
+          description: >-
+            The step's checked output as JSON text, phone numbers hidden; null when the try failed. Left out of lists.
+        createdAt:
+          type: string
+          format: date-time
+    AgentRunPage:
+      type: object
+      required: [data, nextOffset]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentRun'
+        nextOffset:
+          type: ['integer', 'null']
+          description: Offset of the next page, or null on the last page.
+    AgentRunCapture:
+      type: object
+      required: [id, kind, intent, status, error, input, createdAt]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CaptureKind'
+        intent:
+          $ref: '#/components/schemas/CaptureIntent'
+        status:
+          $ref: '#/components/schemas/CaptureStatus'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/CaptureError'
+            - type: 'null'
+        input:
+          type: ['string', 'null']
+          description: The typed bill or what the voice note said, phone numbers hidden; null for a photo.
+        createdAt:
+          type: string
+          format: date-time
+    AgentRunDetail:
+      type: object
+      required: [capture, runs]
+      properties:
+        capture:
+          description: What the agents read; null when the run was not for a capture.
+          oneOf:
+            - $ref: '#/components/schemas/AgentRunCapture'
+            - type: 'null'
+        runs:
+          type: array
+          description: Every try made for the capture, oldest first.
+          items:
+            $ref: '#/components/schemas/AgentRun'
+    AiUsage:
+      type: object
+      required: [enabled, limit, used, left]
+      properties:
+        enabled:
+          type: boolean
+          description: AI reading is switched on and a provider is set up; when false bills are read by our own parser only.
+        limit:
+          type: integer
+          minimum: 0
+          description: AI captures the business may make each day.
+        used:
+          type: integer
+          minimum: 0
+        left:
+          type: integer
+          minimum: 0

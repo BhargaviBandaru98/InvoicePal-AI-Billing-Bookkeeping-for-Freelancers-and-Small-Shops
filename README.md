@@ -45,6 +45,7 @@ npm run worker:ping --workspace services/api   # sends a test job to the worker
 npm run lint
 npm run typecheck
 npm test                                              # unit tests
+npm run eval:agents                                   # how well the agents read the test bills (D24)
 npm run test:integration --workspace services/api     # real MongoDB and Redis (needs Docker)
 npm run contract:lint                                 # OpenAPI file
 npm run contract:dart                                 # generates the Dart client into packages/api_client_dart

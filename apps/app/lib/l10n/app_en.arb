@@ -1,0 +1,2252 @@
+{
+  "@@locale": "en",
+  "appTitle": "InvoicePal",
+  "@appTitle": {
+    "description": "Product name; not translated"
+  },
+  "navDashboard": "Dashboard",
+  "@navDashboard": {
+    "description": "Sidebar item"
+  },
+  "navHome": "Home",
+  "@navHome": {
+    "description": "Phone bottom bar item for the dashboard"
+  },
+  "navInvoices": "Invoices",
+  "@navInvoices": {
+    "description": "Navigation item"
+  },
+  "navCustomers": "Customers",
+  "@navCustomers": {
+    "description": "Navigation item"
+  },
+  "navItems": "Items",
+  "@navItems": {
+    "description": "Navigation item: products and services"
+  },
+  "navExpenses": "Expenses",
+  "@navExpenses": {
+    "description": "Navigation item"
+  },
+  "navReports": "Reports",
+  "@navReports": {
+    "description": "Navigation item"
+  },
+  "navSettings": "Settings",
+  "@navSettings": {
+    "description": "Navigation item"
+  },
+  "navMore": "More",
+  "@navMore": {
+    "description": "Phone bottom bar item that opens the other screens"
+  },
+  "newBill": "New bill",
+  "@newBill": {
+    "description": "Main action: start a new invoice"
+  },
+  "searchHint": "Search invoices, customers, items",
+  "@searchHint": {
+    "description": "Search box placeholder"
+  },
+  "search": "Search",
+  "@search": {
+    "description": "Search button label for screen readers"
+  },
+  "help": "Help",
+  "@help": {
+    "description": "Help button label"
+  },
+  "comingSoonBody": "This part of InvoicePal is being built.",
+  "@comingSoonBody": {
+    "description": "Placeholder screen body"
+  },
+  "helpComingSoon": "A guide that helps you find your way around is coming in a later version.",
+  "@helpComingSoon": {
+    "description": "Shown when Help is tapped before the guide exists"
+  },
+  "language": "Language",
+  "@language": {
+    "description": "Language picker label"
+  },
+  "theme": "Theme",
+  "@theme": {
+    "description": "Theme picker label"
+  },
+  "themeSystem": "System",
+  "@themeSystem": {
+    "description": "Theme follows the device setting"
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+    "description": "Light theme"
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+    "description": "Dark theme"
+  },
+  "switchTheme": "Switch light or dark theme",
+  "@switchTheme": {
+    "description": "Theme toggle button label for screen readers"
+  },
+  "profile": "Profile",
+  "@profile": {
+    "description": "Profile button label"
+  },
+  "speakBill": "Speak a bill",
+  "@speakBill": {
+    "description": "Quick action: create a bill by voice"
+  },
+  "speakBillHint": "English, हिन्दी, తెలుగు",
+  "@speakBillHint": {
+    "description": "Languages accepted; keep each in its own script"
+  },
+  "snapBill": "Snap a bill",
+  "@snapBill": {
+    "description": "Quick action: create a bill from a photo"
+  },
+  "snapBillHint": "Photo of a written bill",
+  "@snapBillHint": {
+    "description": "Quick action subtitle"
+  },
+  "typeBill": "Type a bill",
+  "@typeBill": {
+    "description": "Quick action: type a bill"
+  },
+  "typeBillHint": "One line or the full form",
+  "@typeBillHint": {
+    "description": "Quick action subtitle"
+  },
+  "newBillHow": "How do you want to make this bill?",
+  "@newBillHow": {
+    "description": "Title of the New bill sheet"
+  },
+  "recentInvoices": "Recent invoices",
+  "@recentInvoices": {
+    "description": "Dashboard section title"
+  },
+  "viewAll": "View all",
+  "@viewAll": {
+    "description": "Link to the full list"
+  },
+  "noInvoicesTitle": "No invoices yet",
+  "@noInvoicesTitle": {
+    "description": "Empty state title"
+  },
+  "noInvoicesBody": "Your first bill will show here.",
+  "@noInvoicesBody": {
+    "description": "Empty state body"
+  },
+  "notFoundTitle": "Page not found",
+  "@notFoundTitle": {
+    "description": "404 title"
+  },
+  "notFoundBody": "This link doesn't lead anywhere.",
+  "@notFoundBody": {
+    "description": "404 body"
+  },
+  "backToDashboard": "Back to dashboard",
+  "@backToDashboard": {
+    "description": "404 button"
+  },
+  "statusPaid": "Paid",
+  "@statusPaid": {
+    "description": "Invoice status"
+  },
+  "statusPartPaid": "Part paid",
+  "@statusPartPaid": {
+    "description": "Invoice status"
+  },
+  "statusDue": "Due",
+  "@statusDue": {
+    "description": "Invoice status: not yet overdue"
+  },
+  "statusOverdue": "Overdue",
+  "@statusOverdue": {
+    "description": "Invoice status: past due date"
+  },
+  "statusDraft": "Draft",
+  "@statusDraft": {
+    "description": "Invoice status: not issued yet"
+  },
+  "settingsAppearance": "Appearance",
+  "@settingsAppearance": {
+    "description": "Settings section title"
+  },
+  "settingsSaved": "Saved",
+  "@settingsSaved": {
+    "description": "Toast after a setting changes"
+  },
+  "loginTitle": "Bills, payments and GST, in your language",
+  "@loginTitle": {
+    "description": "Login screen headline"
+  },
+  "loginBody": "Sign in to start billing. Choose bills with GST or without, as your shop needs.",
+  "@loginBody": {
+    "description": "Login screen line under the headline"
+  },
+  "continueWithGoogle": "Continue with Google",
+  "@continueWithGoogle": {
+    "description": "Google sign-in button"
+  },
+  "signInFailed": "Sign-in didn't finish. Please try again.",
+  "@signInFailed": {
+    "description": "Google sign-in was closed or failed"
+  },
+  "termsLink": "Terms of use",
+  "@termsLink": {
+    "description": "Link to the terms page"
+  },
+  "privacyLink": "Privacy policy",
+  "@privacyLink": {
+    "description": "Link to the privacy page"
+  },
+  "sessionFailedTitle": "Can't reach InvoicePal",
+  "@sessionFailedTitle": {
+    "description": "Signed in with Google but the API could not be reached"
+  },
+  "sessionFailedBody": "Check your internet connection and try again.",
+  "@sessionFailedBody": {
+    "description": "Advice under sessionFailedTitle"
+  },
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Retry button"
+  },
+  "signOut": "Sign out",
+  "@signOut": {
+    "description": "Sign-out action"
+  },
+  "loading": "Loading…",
+  "@loading": {
+    "description": "Shown while the session loads"
+  },
+  "setupTitle": "Set up your business",
+  "@setupTitle": {
+    "description": "Business setup screen title"
+  },
+  "setupStep": "Step {step} of 3",
+  "@setupStep": {
+    "description": "Progress in the three-step setup",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      }
+    }
+  },
+  "setupStepBusiness": "Your business",
+  "@setupStepBusiness": {
+    "description": "Setup step 1 title"
+  },
+  "setupStepGst": "GST",
+  "@setupStepGst": {
+    "description": "Setup step 2 title"
+  },
+  "setupStepPreferences": "Language and reminders",
+  "@setupStepPreferences": {
+    "description": "Setup step 3 title"
+  },
+  "businessName": "Business name",
+  "@businessName": {
+    "description": "Field label"
+  },
+  "addressLine1": "Address",
+  "@addressLine1": {
+    "description": "Field label"
+  },
+  "addressLine1Hint": "Shop number, street",
+  "@addressLine1Hint": {
+    "description": "Hint in the address field"
+  },
+  "addressLine2": "Area or landmark (optional)",
+  "@addressLine2": {
+    "description": "Field label"
+  },
+  "city": "City or town",
+  "@city": {
+    "description": "Field label"
+  },
+  "pincode": "PIN code",
+  "@pincode": {
+    "description": "Field label"
+  },
+  "state": "State",
+  "@state": {
+    "description": "Field label for the Indian state"
+  },
+  "gstType": "Does your shop have a GST number?",
+  "@gstType": {
+    "description": "Setup and shop details: the question that decides whether the shop sees GST (D28)"
+  },
+  "gstRegular": "Yes, I charge GST",
+  "@gstRegular": {
+    "description": "Answer to \"Does your shop have a GST number?\" (D28)"
+  },
+  "gstRegularHelp": "You set a GST rate on each item. The bill adds up CGST, SGST or IGST for you.",
+  "@gstRegularHelp": {
+    "description": "Help under the choice: a shop that charges GST"
+  },
+  "gstComposition": "Yes, composition scheme",
+  "@gstComposition": {
+    "description": "Answer to \"Does your shop have a GST number?\" (D28)"
+  },
+  "gstCompositionHelp": "You pay a small tax yourself. Your bills show no GST.",
+  "@gstCompositionHelp": {
+    "description": "Help under the choice: composition scheme"
+  },
+  "gstUnregistered": "No GST number",
+  "@gstUnregistered": {
+    "description": "Answer to \"Does your shop have a GST number?\" (D28)"
+  },
+  "gstUnregisteredHelp": "Your bills show no GST. Right for most kirana shops, freelancers and home businesses.",
+  "@gstUnregisteredHelp": {
+    "description": "Help under the choice: no GST number"
+  },
+  "gstin": "GSTIN",
+  "@gstin": {
+    "description": "Field label"
+  },
+  "gstinHint": "15 characters",
+  "@gstinHint": {
+    "description": "Hint in the GSTIN field"
+  },
+  "invoicePrefix": "Invoice number prefix",
+  "@invoicePrefix": {
+    "description": "Field label"
+  },
+  "invoicePrefixHelp": "Up to 3 letters or digits. Your bills will be numbered like {example}.",
+  "@invoicePrefixHelp": {
+    "description": "Help under the prefix field; example is a full invoice number",
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "appLanguageLabel": "Language for this app",
+  "@appLanguageLabel": {
+    "description": "Field label"
+  },
+  "customerLanguage": "Language for bills and messages to customers",
+  "@customerLanguage": {
+    "description": "Field label"
+  },
+  "ownerPhone": "Your WhatsApp number",
+  "@ownerPhone": {
+    "description": "Field label"
+  },
+  "ownerPhoneHelp": "10 digits. Used for WhatsApp messages about your bills.",
+  "@ownerPhoneHelp": {
+    "description": "Help under the phone field"
+  },
+  "printPhone": "Print this number on my bills",
+  "@printPhone": {
+    "description": "Setup: switch to print the owner's number on bills (D28)"
+  },
+  "remindersLabel": "Payment reminders",
+  "@remindersLabel": {
+    "description": "Switch label"
+  },
+  "remindersHelp": "Remind customers politely when a bill is due. You can change this later.",
+  "@remindersHelp": {
+    "description": "Help under the reminders switch"
+  },
+  "acceptTerms": "I agree to the Terms of use and Privacy policy",
+  "@acceptTerms": {
+    "description": "Consent checkbox at setup"
+  },
+  "back": "Back",
+  "@back": {
+    "description": "Button"
+  },
+  "next": "Next",
+  "@next": {
+    "description": "Button"
+  },
+  "finishSetup": "Start billing",
+  "@finishSetup": {
+    "description": "Last setup button"
+  },
+  "errRequired": "Fill this in",
+  "@errRequired": {
+    "description": "Validation"
+  },
+  "errPincode": "Enter a 6-digit PIN code",
+  "@errPincode": {
+    "description": "Validation"
+  },
+  "errPhone": "Enter a 10-digit mobile number",
+  "@errPhone": {
+    "description": "Validation"
+  },
+  "errPrefix": "1 to 3 capital letters or digits",
+  "@errPrefix": {
+    "description": "Validation"
+  },
+  "errGstinFormat": "This doesn't look like a GSTIN",
+  "@errGstinFormat": {
+    "description": "Validation"
+  },
+  "errGstinChecksum": "Check this GSTIN; one character looks wrong",
+  "@errGstinChecksum": {
+    "description": "Validation"
+  },
+  "errGstinState": "This GSTIN belongs to another state",
+  "@errGstinState": {
+    "description": "Validation"
+  },
+  "errAcceptTerms": "Please agree to continue",
+  "@errAcceptTerms": {
+    "description": "Validation"
+  },
+  "errChooseState": "Choose your state",
+  "@errChooseState": {
+    "description": "Validation"
+  },
+  "errCheckField": "Check this",
+  "@errCheckField": {
+    "description": "The API rejected this field"
+  },
+  "setupFailed": "Couldn't save. Please try again.",
+  "@setupFailed": {
+    "description": "Saving the setup failed"
+  },
+  "account": "Account",
+  "@account": {
+    "description": "Settings section"
+  },
+  "signedInAs": "Signed in as {name}",
+  "@signedInAs": {
+    "description": "Who is signed in",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addCustomer": "Add customer",
+  "@addCustomer": {
+    "description": "Button"
+  },
+  "editCustomer": "Edit customer",
+  "@editCustomer": {
+    "description": "Form title"
+  },
+  "searchCustomers": "Search by name or number",
+  "@searchCustomers": {
+    "description": "Search box on Customers"
+  },
+  "noCustomersTitle": "No customers yet",
+  "@noCustomersTitle": {
+    "description": "Empty Customers list"
+  },
+  "noCustomersBody": "Add the people you bill often, so bills fill in faster.",
+  "@noCustomersBody": {
+    "description": "Empty Customers list"
+  },
+  "customerName": "Customer name",
+  "@customerName": {
+    "description": "Field"
+  },
+  "whatsappOptional": "WhatsApp number (optional)",
+  "@whatsappOptional": {
+    "description": "Field"
+  },
+  "gstinOptional": "GSTIN (optional)",
+  "@gstinOptional": {
+    "description": "Field"
+  },
+  "addressOptional": "Address (optional)",
+  "@addressOptional": {
+    "description": "Section heading"
+  },
+  "customerLanguageLabel": "Language for this customer's bills and messages",
+  "@customerLanguageLabel": {
+    "description": "Field"
+  },
+  "errAddressIncomplete": "Fill in address, city and PIN code, or leave them all empty",
+  "@errAddressIncomplete": {
+    "description": "Validation"
+  },
+  "addItem": "Add item",
+  "@addItem": {
+    "description": "Button"
+  },
+  "editItem": "Edit item",
+  "@editItem": {
+    "description": "Form title"
+  },
+  "searchItems": "Search items",
+  "@searchItems": {
+    "description": "Search box on Items"
+  },
+  "noItemsTitle": "No items yet",
+  "@noItemsTitle": {
+    "description": "Empty Items list"
+  },
+  "noItemsBody": "Add what you sell, with its price and GST rate.",
+  "@noItemsBody": {
+    "description": "Empty Items list"
+  },
+  "noItemsBodyNoGst": "Add what you sell, with its price.",
+  "@noItemsBodyNoGst": {
+    "description": "Empty items list of a shop that does not charge GST"
+  },
+  "itemName": "Item name",
+  "@itemName": {
+    "description": "Field"
+  },
+  "itemAliases": "Other names (optional)",
+  "@itemAliases": {
+    "description": "Field"
+  },
+  "itemAliasesHelp": "Separate with commas, in any language: chawal, चावल",
+  "@itemAliasesHelp": {
+    "description": "Help under Other names"
+  },
+  "hsnSacOptional": "HSN/SAC code (optional)",
+  "@hsnSacOptional": {
+    "description": "Field"
+  },
+  "errHsnSac": "HSN/SAC is 4, 6 or 8 digits",
+  "@errHsnSac": {
+    "description": "Validation"
+  },
+  "unitLabel": "Unit",
+  "@unitLabel": {
+    "description": "Field"
+  },
+  "priceLabel": "Price (₹)",
+  "@priceLabel": {
+    "description": "Field"
+  },
+  "rateIncludesTax": "Price includes GST",
+  "@rateIncludesTax": {
+    "description": "Switch"
+  },
+  "rateIncludesTaxHelp": "Keep on for MRP-style prices; the bill works out the tax inside the price.",
+  "@rateIncludesTaxHelp": {
+    "description": "Help under the switch"
+  },
+  "gstRateLabel": "GST rate",
+  "@gstRateLabel": {
+    "description": "Field"
+  },
+  "gstRateOther": "Other",
+  "@gstRateOther": {
+    "description": "Chip for a rate not in the list"
+  },
+  "gstRatePercent": "GST rate (%)",
+  "@gstRatePercent": {
+    "description": "Field for another rate"
+  },
+  "errGstRate": "Enter a rate from 0 to 100",
+  "@errGstRate": {
+    "description": "Validation"
+  },
+  "errAmount": "Enter an amount like 60 or 60.50",
+  "@errAmount": {
+    "description": "Validation"
+  },
+  "errQuantity": "Enter a number with up to 3 decimals",
+  "@errQuantity": {
+    "description": "Validation"
+  },
+  "trackStock": "Track stock",
+  "@trackStock": {
+    "description": "Switch"
+  },
+  "openingStock": "Opening stock",
+  "@openingStock": {
+    "description": "Field"
+  },
+  "stockNow": "Stock now: {qty}",
+  "@stockNow": {
+    "description": "Shown on the edit form",
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      }
+    }
+  },
+  "stockChangeLater": "Save the item first, then open it to set its stock.",
+  "@stockChangeLater": {
+    "description": "Help on the edit form"
+  },
+  "lowStockAt": "Warn when stock falls to (optional)",
+  "@lowStockAt": {
+    "description": "Field"
+  },
+  "lowStock": "Low stock",
+  "@lowStock": {
+    "description": "Badge"
+  },
+  "inStock": "{qty} in stock",
+  "@inStock": {
+    "description": "Item list line",
+    "placeholders": {
+      "qty": {
+        "type": "String"
+      }
+    }
+  },
+  "pricePerUnit": "{price} / {unit}",
+  "@pricePerUnit": {
+    "description": "Item list line, e.g. ₹60.00 / kg",
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "showArchived": "Show archived",
+  "@showArchived": {
+    "description": "Filter chip"
+  },
+  "archivedBadge": "Archived",
+  "@archivedBadge": {
+    "description": "Badge"
+  },
+  "archive": "Archive",
+  "@archive": {
+    "description": "Button"
+  },
+  "unarchive": "Restore",
+  "@unarchive": {
+    "description": "Button"
+  },
+  "archiveHelp": "Archived records leave your lists but stay on old bills.",
+  "@archiveHelp": {
+    "description": "Help next to Archive"
+  },
+  "noMatches": "Nothing matches “{query}”",
+  "@noMatches": {
+    "description": "Search found nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Button"
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button"
+  },
+  "saved": "Saved",
+  "@saved": {
+    "description": "Toast"
+  },
+  "saveFailed": "Couldn't save. Check your connection and try again.",
+  "@saveFailed": {
+    "description": "Toast"
+  },
+  "loadFailed": "Couldn't load the list.",
+  "@loadFailed": {
+    "description": "List could not load"
+  },
+  "loadMore": "Show more",
+  "@loadMore": {
+    "description": "Button under a long list"
+  },
+  "unitPcs": "pcs",
+  "@unitPcs": {
+    "description": "Unit PCS"
+  },
+  "unitKgs": "kg",
+  "@unitKgs": {
+    "description": "Unit KGS"
+  },
+  "unitGms": "g",
+  "@unitGms": {
+    "description": "Unit GMS"
+  },
+  "unitQtl": "quintal",
+  "@unitQtl": {
+    "description": "Unit QTL"
+  },
+  "unitLtr": "litre",
+  "@unitLtr": {
+    "description": "Unit LTR"
+  },
+  "unitMlt": "ml",
+  "@unitMlt": {
+    "description": "Unit MLT"
+  },
+  "unitMtr": "metre",
+  "@unitMtr": {
+    "description": "Unit MTR"
+  },
+  "unitBox": "box",
+  "@unitBox": {
+    "description": "Unit BOX"
+  },
+  "unitPac": "pack",
+  "@unitPac": {
+    "description": "Unit PAC"
+  },
+  "unitDoz": "dozen",
+  "@unitDoz": {
+    "description": "Unit DOZ"
+  },
+  "unitBag": "bag",
+  "@unitBag": {
+    "description": "Unit BAG"
+  },
+  "unitBtl": "bottle",
+  "@unitBtl": {
+    "description": "Unit BTL"
+  },
+  "unitSet": "set",
+  "@unitSet": {
+    "description": "Unit SET"
+  },
+  "unitPrs": "pair",
+  "@unitPrs": {
+    "description": "Unit PRS"
+  },
+  "unitOth": "other / service",
+  "@unitOth": {
+    "description": "Unit OTH (services and anything else)"
+  },
+  "invoicesSearch": "Search by bill number or customer",
+  "@invoicesSearch": {
+    "description": "Search box on the bills list"
+  },
+  "filterAll": "All",
+  "@filterAll": {
+    "description": "Filter chip: every bill"
+  },
+  "statusIssued": "Issued",
+  "@statusIssued": {
+    "description": "Filter chip: issued bills"
+  },
+  "statusCancelled": "Cancelled",
+  "@statusCancelled": {
+    "description": "Status of a cancelled bill"
+  },
+  "docTaxInvoice": "Tax invoice",
+  "@docTaxInvoice": {
+    "description": "Document type of a regular GST business (FR-2.1)"
+  },
+  "docBillOfSupply": "Bill of supply",
+  "@docBillOfSupply": {
+    "description": "Document type of a composition or unregistered business (FR-2.1)"
+  },
+  "docBill": "Bill",
+  "@docBill": {
+    "description": "Document type of a shop with no GST number (D28)"
+  },
+  "draftBill": "Draft bill",
+  "@draftBill": {
+    "description": "Title of the editor for a saved draft"
+  },
+  "walkIn": "Walk-in customer",
+  "@walkIn": {
+    "description": "A sale with no customer chosen"
+  },
+  "walkInHint": "Cash sale, no name needed",
+  "@walkInHint": {
+    "description": "Explains the walk-in choice"
+  },
+  "chooseCustomer": "Choose customer",
+  "@chooseCustomer": {
+    "description": "Opens the customer picker"
+  },
+  "billTo": "Bill to",
+  "@billTo": {
+    "description": "Heading above the customer on a bill"
+  },
+  "itemsHeading": "Items",
+  "@itemsHeading": {
+    "description": "Heading above the bill lines"
+  },
+  "addLine": "Add item",
+  "@addLine": {
+    "description": "Adds a line to the bill"
+  },
+  "chooseItem": "Choose item",
+  "@chooseItem": {
+    "description": "Title of the item picker"
+  },
+  "noLines": "Add the items you are selling.",
+  "@noLines": {
+    "description": "Shown when a bill has no lines"
+  },
+  "qtyIn": "Qty ({unit})",
+  "@qtyIn": {
+    "description": "Quantity field of a line",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "kg"
+      }
+    }
+  },
+  "rateRupees": "Rate (₹)",
+  "@rateRupees": {
+    "description": "Rate field of a line"
+  },
+  "discountOptional": "Discount (₹ or %)",
+  "@discountOptional": {
+    "description": "Discount field of a line"
+  },
+  "errDiscount": "Enter an amount like 10, or a percent like 5%",
+  "@errDiscount": {
+    "description": "Discount field error"
+  },
+  "removeLine": "Remove",
+  "@removeLine": {
+    "description": "Removes a line from the bill"
+  },
+  "dueDate": "Due date",
+  "@dueDate": {
+    "description": "Label of the due date"
+  },
+  "dueOn": "Due {date}",
+  "@dueOn": {
+    "description": "Due date on a bill row",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "18-12-2026"
+      }
+    }
+  },
+  "notesOptional": "Note on the bill (optional)",
+  "@notesOptional": {
+    "description": "Notes field"
+  },
+  "taxableValue": "Taxable value",
+  "@taxableValue": {
+    "description": "Totals: amount before GST"
+  },
+  "roundOff": "Round off",
+  "@roundOff": {
+    "description": "Totals: rounding to the rupee (FR-2.6)"
+  },
+  "grandTotal": "Total",
+  "@grandTotal": {
+    "description": "Totals: amount to pay"
+  },
+  "saveDraft": "Save draft",
+  "@saveDraft": {
+    "description": "Saves the bill without a number"
+  },
+  "issueBill": "Confirm and issue",
+  "@issueBill": {
+    "description": "Issues the bill (step 7 of the flow)"
+  },
+  "issueTitle": "Issue this bill?",
+  "@issueTitle": {
+    "description": "Confirm dialog title"
+  },
+  "issueBody": "It gets the next bill number and can't be changed after this. To correct it later, cancel it and make a new one.",
+  "@issueBody": {
+    "description": "Confirm dialog text (FR-2.9)"
+  },
+  "issuedToast": "Bill {number} issued",
+  "@issuedToast": {
+    "description": "After issuing",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "cancelBill": "Cancel bill",
+  "@cancelBill": {
+    "description": "Cancels an issued bill"
+  },
+  "cancelTitle": "Cancel bill {number}?",
+  "@cancelTitle": {
+    "description": "Cancel dialog title",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "cancelBody": "The number stays, marked as cancelled, and the stock comes back. You can then make a new bill.",
+  "@cancelBody": {
+    "description": "Cancel dialog text"
+  },
+  "cancelReason": "Reason (optional)",
+  "@cancelReason": {
+    "description": "Cancel reason field"
+  },
+  "keepBill": "Keep bill",
+  "@keepBill": {
+    "description": "Closes the cancel dialog without cancelling"
+  },
+  "cancelledToast": "Bill cancelled",
+  "@cancelledToast": {
+    "description": "After cancelling"
+  },
+  "billDate": "Bill date",
+  "@billDate": {
+    "description": "Invoice date label"
+  },
+  "placeOfSupply": "Place of supply",
+  "@placeOfSupply": {
+    "description": "GST place of supply label"
+  },
+  "errDuePast": "The due date is before today",
+  "@errDuePast": {
+    "description": "Issue refused: due date in the past"
+  },
+  "errNoLines": "Add at least one item",
+  "@errNoLines": {
+    "description": "Issue refused: no lines"
+  },
+  "cancelledOn": "Cancelled on {date}",
+  "@cancelledOn": {
+    "description": "Shown on a cancelled bill",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "11-12-2026"
+      }
+    }
+  },
+  "reasonLabel": "Reason: {reason}",
+  "@reasonLabel": {
+    "description": "Cancel reason on a bill",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "Wrong rate"
+      }
+    }
+  },
+  "shareBill": "Share",
+  "@shareBill": {
+    "description": "Opens the share dialog for an issued bill"
+  },
+  "shareTitle": "Share bill {number}",
+  "@shareTitle": {
+    "description": "Title of the share dialog",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "shareLanguage": "Language of the bill",
+  "@shareLanguage": {
+    "description": "Label above the language choices for the customer page and PDF"
+  },
+  "shareMessageLabel": "Message",
+  "@shareMessageLabel": {
+    "description": "Label above the prefilled WhatsApp message"
+  },
+  "openWhatsApp": "Open WhatsApp",
+  "@openWhatsApp": {
+    "description": "Opens WhatsApp with the message"
+  },
+  "copyLink": "Copy link",
+  "@copyLink": {
+    "description": "Copies the customer link"
+  },
+  "linkCopied": "Link copied",
+  "@linkCopied": {
+    "description": "Toast after copying the link"
+  },
+  "shareFailed": "Couldn't get the link. Check your connection and try again.",
+  "@shareFailed": {
+    "description": "Shown when the share link cannot be fetched"
+  },
+  "closeDialog": "Close",
+  "@closeDialog": {
+    "description": "Closes a dialog"
+  },
+  "recordPayment": "Record payment",
+  "@recordPayment": {
+    "description": "Button and dialog title to record money received"
+  },
+  "amountLabel": "Amount (₹)",
+  "@amountLabel": {
+    "description": "Money field label"
+  },
+  "entryDate": "Date",
+  "@entryDate": {
+    "description": "Date of a payment or udhaar entry"
+  },
+  "modeCash": "Cash",
+  "@modeCash": {
+    "description": "Payment mode"
+  },
+  "modeUpi": "UPI",
+  "@modeUpi": {
+    "description": "Payment mode"
+  },
+  "modeBank": "Bank",
+  "@modeBank": {
+    "description": "Payment mode"
+  },
+  "modeOther": "Other",
+  "@modeOther": {
+    "description": "Payment mode"
+  },
+  "modeAdjustment": "Discount / write-off",
+  "@modeAdjustment": {
+    "description": "An adjustment: reduces what is owed, no money received"
+  },
+  "noteOptional": "Note (optional)",
+  "@noteOptional": {
+    "description": "Optional note field"
+  },
+  "paymentSaved": "Payment saved",
+  "@paymentSaved": {
+    "description": "Toast after recording a payment"
+  },
+  "amountTooMuch": "More than is left to pay on this bill",
+  "@amountTooMuch": {
+    "description": "Error under the amount field"
+  },
+  "amountNeeded": "Enter an amount above zero",
+  "@amountNeeded": {
+    "description": "Error under the amount field"
+  },
+  "paidSoFar": "Paid {amount}",
+  "@paidSoFar": {
+    "description": "Amount paid on a bill",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹100.00"
+      }
+    }
+  },
+  "leftToPay": "Left to pay {amount}",
+  "@leftToPay": {
+    "description": "Amount still due on a bill",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹136.00"
+      }
+    }
+  },
+  "paymentsHeading": "Payments",
+  "@paymentsHeading": {
+    "description": "Heading over the list of payments on a bill"
+  },
+  "voidEntry": "Void",
+  "@voidEntry": {
+    "description": "Button to void a payment or udhaar entry recorded by mistake"
+  },
+  "voidTitle": "Void this entry?",
+  "@voidTitle": {
+    "description": "Title of the void dialog"
+  },
+  "voidBody": "It stays in the ledger, crossed out, and no longer counts.",
+  "@voidBody": {
+    "description": "Explains voiding"
+  },
+  "voidReason": "Reason",
+  "@voidReason": {
+    "description": "Required reason for voiding"
+  },
+  "keepEntry": "Keep it",
+  "@keepEntry": {
+    "description": "Closes the void dialog without voiding"
+  },
+  "voidedToast": "Entry voided",
+  "@voidedToast": {
+    "description": "Toast after voiding"
+  },
+  "voidedReason": "Voided: {reason}",
+  "@voidedReason": {
+    "description": "Shown under a voided entry",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "Wrong amount"
+      }
+    }
+  },
+  "hasPaymentsError": "Void the payments on this bill first",
+  "@hasPaymentsError": {
+    "description": "Cancel refused because money is paid on the bill"
+  },
+  "addUdhaar": "Add udhaar",
+  "@addUdhaar": {
+    "description": "Button and dialog title: credit given without a bill"
+  },
+  "udhaarNote": "What was it for?",
+  "@udhaarNote": {
+    "description": "Required note on an udhaar entry"
+  },
+  "udhaarSaved": "Udhaar added",
+  "@udhaarSaved": {
+    "description": "Toast after adding udhaar"
+  },
+  "noteNeeded": "Write what it was for",
+  "@noteNeeded": {
+    "description": "Error when the udhaar note is empty"
+  },
+  "kindBill": "Bill {number}",
+  "@kindBill": {
+    "description": "Ledger row for a bill",
+    "placeholders": {
+      "number": {
+        "type": "String",
+        "example": "INV/2026-27/0001"
+      }
+    }
+  },
+  "kindUdhaar": "Udhaar",
+  "@kindUdhaar": {
+    "description": "Ledger row for credit given without a bill"
+  },
+  "kindPayment": "Payment",
+  "@kindPayment": {
+    "description": "Ledger row for money received"
+  },
+  "balanceDue": "Owes {amount}",
+  "@balanceDue": {
+    "description": "Customer balance when they owe money",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹436.00"
+      }
+    }
+  },
+  "balanceAdvance": "Advance {amount}",
+  "@balanceAdvance": {
+    "description": "Customer balance when they paid in advance",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "₹78.00"
+      }
+    }
+  },
+  "balanceClear": "Nothing due",
+  "@balanceClear": {
+    "description": "Customer balance of zero"
+  },
+  "unpaidSince": "Unpaid since {date}",
+  "@unpaidSince": {
+    "description": "Oldest unpaid date",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "11-12-2026"
+      }
+    }
+  },
+  "ledgerHeading": "Ledger",
+  "@ledgerHeading": {
+    "description": "Heading over the customer ledger"
+  },
+  "noLedgerEntries": "No bills or payments yet",
+  "@noLedgerEntries": {
+    "description": "Empty ledger"
+  },
+  "shareStatement": "Share statement",
+  "@shareStatement": {
+    "description": "Button: send what the customer owes on WhatsApp"
+  },
+  "statementTitle": "Statement for {name}",
+  "@statementTitle": {
+    "description": "Title of the statement dialog",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Ravi Kumar"
+      }
+    }
+  },
+  "dashTodaySales": "Today's sales",
+  "@dashTodaySales": {
+    "description": "Dashboard figure"
+  },
+  "dashBillCount": "Bills: {count}",
+  "@dashBillCount": {
+    "description": "Number of bills under a dashboard figure",
+    "placeholders": {
+      "count": {
+        "type": "String",
+        "example": "3"
+      }
+    }
+  },
+  "dashMoneyDue": "Money due",
+  "@dashMoneyDue": {
+    "description": "Dashboard figure: left to pay on all bills and udhaar"
+  },
+  "dashOverdue": "Overdue",
+  "@dashOverdue": {
+    "description": "Dashboard figure: left to pay on bills past their due date"
+  },
+  "copyMessage": "Copy message",
+  "@copyMessage": {
+    "description": "Copies the statement message"
+  },
+  "messageCopied": "Message copied",
+  "@messageCopied": {
+    "description": "Toast after copying the statement message"
+  },
+  "reasonNeeded": "Write a reason",
+  "@reasonNeeded": {
+    "description": "Error when the void reason is empty"
+  },
+  "captureVoiceTitle": "Speak the bill",
+  "@captureVoiceTitle": {
+    "description": "Capture screen title, voice"
+  },
+  "capturePhotoTitle": "Snap the bill",
+  "@capturePhotoTitle": {
+    "description": "Capture screen title, photo"
+  },
+  "captureTextTitle": "Type the bill",
+  "@captureTextTitle": {
+    "description": "Capture screen title, typed"
+  },
+  "voiceHowTo": "Say the customer, then each item with its quantity and price. For example: Ravi ko 2 kilo chawal, 60 rupaye kilo.",
+  "@voiceHowTo": {
+    "description": "How to speak a bill"
+  },
+  "startRecording": "Start recording",
+  "@startRecording": {
+    "description": "Button"
+  },
+  "stopAndSend": "Stop and send",
+  "@stopAndSend": {
+    "description": "Button while recording"
+  },
+  "recordingTime": "{time} of 2:00",
+  "@recordingTime": {
+    "description": "Recording clock; time is like 0:42",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "0:42"
+      }
+    }
+  },
+  "micDenied": "Allow the microphone to record a note, or type the bill.",
+  "@micDenied": {
+    "description": "Microphone not allowed"
+  },
+  "nothingRecorded": "Nothing was recorded. Try again.",
+  "@nothingRecorded": {
+    "description": "Empty recording"
+  },
+  "photoHowTo": "A clear photo of a written bill, with its items, quantities and prices.",
+  "@photoHowTo": {
+    "description": "How to snap a bill"
+  },
+  "takePhoto": "Take photo",
+  "@takePhoto": {
+    "description": "Button"
+  },
+  "choosePhoto": "Choose photo",
+  "@choosePhoto": {
+    "description": "Button"
+  },
+  "photoWrongType": "Choose a JPG or PNG photo.",
+  "@photoWrongType": {
+    "description": "Wrong file type"
+  },
+  "fileTooLarge": "The file is over 10 MB.",
+  "@fileTooLarge": {
+    "description": "File too large"
+  },
+  "textHowTo": "Write the bill in one line, in English, Hindi or Telugu.",
+  "@textHowTo": {
+    "description": "How to type a bill"
+  },
+  "textExample": "Ravi ko 2 kg chawal 60, 1 litre doodh 56",
+  "@textExample": {
+    "description": "Hint in the text box"
+  },
+  "makeTheBill": "Make the bill",
+  "@makeTheBill": {
+    "description": "Button that sends a typed bill"
+  },
+  "fillFullForm": "Fill in the full form",
+  "@fillFullForm": {
+    "description": "Opens the manual bill editor"
+  },
+  "aiLeft": "AI bills left today: {left} of {limit}",
+  "@aiLeft": {
+    "description": "Daily AI capture limit",
+    "placeholders": {
+      "left": {
+        "type": "String",
+        "example": "17"
+      },
+      "limit": {
+        "type": "String",
+        "example": "20"
+      }
+    }
+  },
+  "aiOff": "AI reading is switched off. Type the bill or fill in the form.",
+  "@aiOff": {
+    "description": "AI switched off"
+  },
+  "aiUsedUp": "Today's AI bills are used up. Type the bill or fill in the form.",
+  "@aiUsedUp": {
+    "description": "Daily AI limit reached"
+  },
+  "stepUploading": "Uploading",
+  "@stepUploading": {
+    "description": "Progress step"
+  },
+  "stepListening": "Listening to your note",
+  "@stepListening": {
+    "description": "Progress step"
+  },
+  "stepReading": "Reading items and prices",
+  "@stepReading": {
+    "description": "Progress step"
+  },
+  "stepMatching": "Matching to your lists",
+  "@stepMatching": {
+    "description": "Progress step"
+  },
+  "stepGst": "Checking GST",
+  "@stepGst": {
+    "description": "Progress step"
+  },
+  "stepTotals": "Adding up the bill",
+  "@stepTotals": {
+    "description": "Capture progress, in place of 'Checking GST' for a shop that does not charge it"
+  },
+  "stepReady": "Draft ready",
+  "@stepReady": {
+    "description": "Progress step"
+  },
+  "aiBusy": "AI is busy right now. We will try again at {time}. You can fill in the bill yourself meanwhile.",
+  "@aiBusy": {
+    "description": "Every AI provider out of quota",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "3:45 PM"
+      }
+    }
+  },
+  "takingLong": "This is taking longer than usual. Keep waiting, or fill in the bill yourself.",
+  "@takingLong": {
+    "description": "Capture stuck"
+  },
+  "fillYourself": "Fill in the bill yourself",
+  "@fillYourself": {
+    "description": "Opens the manual editor"
+  },
+  "captureNoReading": "We could not read this bill. Fill it in yourself.",
+  "@captureNoReading": {
+    "description": "Ready with no draft"
+  },
+  "captureNotHeard": "We could not hear a bill in the note. Try again, or type it.",
+  "@captureNotHeard": {
+    "description": "transcription_failed"
+  },
+  "captureNoAi": "AI is not available now, so the note could not be read. Type the bill instead.",
+  "@captureNoAi": {
+    "description": "ai_unavailable"
+  },
+  "captureFailed": "Something went wrong reading this bill. Try again, or fill it in yourself.",
+  "@captureFailed": {
+    "description": "Other capture failure"
+  },
+  "sendFailed": "Could not send. Check the internet and try again.",
+  "@sendFailed": {
+    "description": "Upload or create failed"
+  },
+  "checkBeforeIssue": "Check before you issue",
+  "@checkBeforeIssue": {
+    "description": "Review card title on a drafted bill"
+  },
+  "youSaid": "You said: {text}",
+  "@youSaid": {
+    "description": "Transcript of a voice note",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "Ravi ko 2 kilo chawal"
+      }
+    }
+  },
+  "youWrote": "You wrote: {text}",
+  "@youWrote": {
+    "description": "Typed bill text",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "Ravi ko 2 kilo chawal"
+      }
+    }
+  },
+  "readFromPhoto": "Read from your photo",
+  "@readFromPhoto": {
+    "description": "Source of a draft"
+  },
+  "allMatched": "Everything matched your lists. Check the bill and issue it.",
+  "@allMatched": {
+    "description": "No flags on a draft"
+  },
+  "flagCustomerNotMatched": "\"{said}\" is not in your customers. Choose the customer.",
+  "@flagCustomerNotMatched": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Suresh"
+      }
+    }
+  },
+  "flagCustomerLow": "Check the customer. You said \"{said}\".",
+  "@flagCustomerLow": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Ravi"
+      }
+    }
+  },
+  "flagCustomerAi": "AI chose this customer for \"{said}\". Check it.",
+  "@flagCustomerAi": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Ravi"
+      }
+    }
+  },
+  "flagItemNotMatched": "\"{said}\" is not in your items, so it has GST 0% and no HSN. Choose an item.",
+  "@flagItemNotMatched": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "biscuits"
+      }
+    }
+  },
+  "flagItemNotMatchedNoGst": "\"{said}\" is not in your items. Check it, or choose an item.",
+  "@flagItemNotMatchedNoGst": {
+    "description": "Review: an item that is not in the list, for a shop that does not charge GST",
+    "placeholders": {
+      "said": {
+        "type": "String"
+      }
+    }
+  },
+  "flagItemLow": "Check this item. You said \"{said}\".",
+  "@flagItemLow": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "chawl"
+      }
+    }
+  },
+  "flagItemAi": "AI chose this item for \"{said}\". Check it.",
+  "@flagItemAi": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "kandi pappu"
+      }
+    }
+  },
+  "flagUnit": "You said \"{said}\", which is not this item's unit. Check the quantity and rate.",
+  "@flagUnit": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "bag"
+      }
+    }
+  },
+  "flagNoRate": "No price was said. Enter the rate.",
+  "@flagNoRate": {
+    "description": "Review flag"
+  },
+  "flagUnsure": "Not read clearly: \"{said}\". Check it.",
+  "@flagUnsure": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "Ravi"
+      }
+    }
+  },
+  "flagTotal": "You said the total was ₹{said}, but the bill comes to a different total.",
+  "@flagTotal": {
+    "description": "Review flag",
+    "placeholders": {
+      "said": {
+        "type": "String",
+        "example": "300"
+      }
+    }
+  },
+  "flagDiscount": "The discount said was more than the line, so it was left out.",
+  "@flagDiscount": {
+    "description": "Review flag"
+  },
+  "agentRuns": "Agent runs",
+  "@agentRuns": {
+    "description": "Staff page: what each agent step did"
+  },
+  "agentRunsHint": "For InvoicePal staff: what each reading step did, for every shop.",
+  "@agentRunsHint": {
+    "description": "Under the link to the staff page in Settings"
+  },
+  "agentRunsSearch": "Search by business name",
+  "@agentRunsSearch": {
+    "description": "Search box on the staff page"
+  },
+  "agentRunsEmpty": "No runs to show",
+  "@agentRunsEmpty": {
+    "description": "Empty list on the staff page"
+  },
+  "runsFailed": "Failed",
+  "@runsFailed": {
+    "description": "Filter and tag: the step failed"
+  },
+  "runsSlow": "Slow (10 s or more)",
+  "@runsSlow": {
+    "description": "Filter: steps of 10 seconds or more"
+  },
+  "runOwnCode": "No AI model",
+  "@runOwnCode": {
+    "description": "No model was used for the step"
+  },
+  "runTokens": "{count} tokens",
+  "@runTokens": {
+    "description": "Tokens a model used",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "700"
+      }
+    }
+  },
+  "runPrompt": "Prompt {version}",
+  "@runPrompt": {
+    "description": "Version of the prompt used",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "extract-3"
+      }
+    }
+  },
+  "runInput": "What the agents read",
+  "@runInput": {
+    "description": "Heading above the typed or spoken bill"
+  },
+  "runPhoto": "No text: a photo, or a voice note not heard yet.",
+  "@runPhoto": {
+    "description": "The capture was a photo, or a voice note with no words yet"
+  },
+  "runStatus": "{status, select, queued{Waiting} processing{Being read} ready{Ready} failed{Failed} other{{status}}}",
+  "@runStatus": {
+    "description": "Where the capture stands",
+    "placeholders": {
+      "status": {
+        "type": "String",
+        "example": "ready"
+      }
+    }
+  },
+  "runSteps": "Steps",
+  "@runSteps": {
+    "description": "Heading above the steps of one run"
+  },
+  "runNoBusiness": "Deleted business",
+  "@runNoBusiness": {
+    "description": "The business of a run no longer exists"
+  },
+  "remindersTitle": "Reminders to send",
+  "@remindersTitle": {
+    "description": "Title of the list of payment reminders due now"
+  },
+  "remindersHint": "One tap opens WhatsApp with the message ready.",
+  "@remindersHint": {
+    "description": "Line above the list of reminders"
+  },
+  "reminderHours": "Reminders can be sent from 9 am to 8 pm.",
+  "@reminderHours": {
+    "description": "Shown outside the sending hours"
+  },
+  "noRemindersTitle": "Nothing to send now",
+  "@noRemindersTitle": {
+    "description": "Empty list of reminders"
+  },
+  "noRemindersBody": "Reminders show here when a bill is due.",
+  "@noRemindersBody": {
+    "description": "Empty list of reminders, second line"
+  },
+  "reminderSend": "Send on WhatsApp",
+  "@reminderSend": {
+    "description": "Button: opens WhatsApp with the reminder"
+  },
+  "reminderSkip": "Skip",
+  "@reminderSkip": {
+    "description": "Button: do not send this reminder"
+  },
+  "openBill": "Open bill",
+  "@openBill": {
+    "description": "Button: opens the bill"
+  },
+  "reminderNoNumber": "No WhatsApp number: choose the contact in WhatsApp",
+  "@reminderNoNumber": {
+    "description": "Customer without a WhatsApp number"
+  },
+  "whatsappNotOpened": "WhatsApp did not open. The reminder is not marked as sent.",
+  "@whatsappNotOpened": {
+    "description": "WhatsApp could not be opened"
+  },
+  "reminderSentToast": "Marked as sent",
+  "@reminderSentToast": {
+    "description": "After a reminder was opened in WhatsApp"
+  },
+  "reminderSkippedToast": "Reminder skipped",
+  "@reminderSkippedToast": {
+    "description": "After a reminder was skipped"
+  },
+  "dashReminders": "Reminders to send: {count}",
+  "@dashReminders": {
+    "description": "Home card: how many reminders are due",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "dashRemindersHint": "Ask for payment on WhatsApp",
+  "@dashRemindersHint": {
+    "description": "Home card, second line"
+  },
+  "reminderBefore": "{count, plural, =1{1 day before} other{{count} days before}}",
+  "@reminderBefore": {
+    "description": "Reminder day before the due date",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderOnDue": "On the due date",
+  "@reminderOnDue": {
+    "description": "Reminder on the due date"
+  },
+  "reminderAfter": "{count, plural, =1{1 day after} other{{count} days after}}",
+  "@reminderAfter": {
+    "description": "Reminder day after the due date",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderSent": "Sent",
+  "@reminderSent": {
+    "description": "Reminder status"
+  },
+  "reminderSkipped": "Skipped",
+  "@reminderSkipped": {
+    "description": "Reminder status"
+  },
+  "reminderMissed": "Not sent",
+  "@reminderMissed": {
+    "description": "Reminder status: its day passed and a later one took its place"
+  },
+  "reminderPlanned": "Planned",
+  "@reminderPlanned": {
+    "description": "Reminder status: its day has not come"
+  },
+  "reminderOpenList": "Send or skip",
+  "@reminderOpenList": {
+    "description": "Button on a due reminder: opens the list of reminders"
+  },
+  "remindersChange": "Change",
+  "@remindersChange": {
+    "description": "Button: change the bill's reminder schedule"
+  },
+  "remindersForBill": "Reminders for this bill",
+  "@remindersForBill": {
+    "description": "Title of the bill's schedule dialog"
+  },
+  "remindersAsShop": "As in Settings",
+  "@remindersAsShop": {
+    "description": "The bill uses the shop's reminder days"
+  },
+  "remindersOwnDays": "Other days",
+  "@remindersOwnDays": {
+    "description": "The bill has its own reminder days"
+  },
+  "remindersNone": "No reminders",
+  "@remindersNone": {
+    "description": "The bill gets no reminders"
+  },
+  "reminderPickDay": "Choose at least one day",
+  "@reminderPickDay": {
+    "description": "No reminder day is chosen"
+  },
+  "remindersOffCustomer": "This customer gets no reminders. Change it in the customer's details.",
+  "@remindersOffCustomer": {
+    "description": "Why a bill has no reminders"
+  },
+  "remindersOffBill": "Reminders are off for this bill.",
+  "@remindersOffBill": {
+    "description": "Why a bill has no reminders"
+  },
+  "remindersOffShop": "Reminders are off in Settings.",
+  "@remindersOffShop": {
+    "description": "Why a bill has no reminders"
+  },
+  "remindersSettingsHelp": "Choose the days to remind customers about unpaid bills. You send each reminder yourself.",
+  "@remindersSettingsHelp": {
+    "description": "Settings: help under the reminders switch"
+  },
+  "customerRemindersHelp": "Turn off if the customer asks not to be reminded.",
+  "@customerRemindersHelp": {
+    "description": "Customer form: help under the reminders switch"
+  },
+  "notifyLabel": "Notify me on this device",
+  "@notifyLabel": {
+    "description": "Settings, reminders card: switch that turns the morning notification on"
+  },
+  "notifyHelp": "At 9 am, on days when there is a new reminder to send.",
+  "@notifyHelp": {
+    "description": "Settings: help under the notification switch"
+  },
+  "notifyNotAllowed": "Notifications are not allowed. Allow them for this site in your browser, then turn this on.",
+  "@notifyNotAllowed": {
+    "description": "Toast: the owner or the browser did not allow notifications"
+  },
+  "addExpense": "Add expense",
+  "@addExpense": {
+    "description": "Button and form title: add an expense"
+  },
+  "editExpense": "Edit expense",
+  "@editExpense": {
+    "description": "Form title: change an expense"
+  },
+  "noExpensesTitle": "No expenses this month",
+  "@noExpensesTitle": {
+    "description": "Empty month on the Expenses screen"
+  },
+  "noExpensesBody": "Add what the shop pays for, like stock, rent or transport.",
+  "@noExpensesBody": {
+    "description": "Help under the empty Expenses screen"
+  },
+  "expenseTotal": "Total spent",
+  "@expenseTotal": {
+    "description": "Above the sum of the expenses shown"
+  },
+  "expenseGstIncluded": "GST included: {amount}",
+  "@expenseGstIncluded": {
+    "description": "Under the total: the GST that is part of it",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "previousMonth": "Previous month",
+  "@previousMonth": {
+    "description": "Tooltip of the arrow to the month before"
+  },
+  "nextMonth": "Next month",
+  "@nextMonth": {
+    "description": "Tooltip of the arrow to the month after"
+  },
+  "expenseAmount": "Amount paid, with GST (₹)",
+  "@expenseAmount": {
+    "description": "Expense form: the amount paid"
+  },
+  "expenseVendor": "Paid to (optional)",
+  "@expenseVendor": {
+    "description": "Expense form: who was paid"
+  },
+  "expenseCategory": "Category",
+  "@expenseCategory": {
+    "description": "Expense form: heading of the categories"
+  },
+  "expenseCategoryRemembered": "Same as the last time you paid them. Change it if needed.",
+  "@expenseCategoryRemembered": {
+    "description": "Expense form: why a category is already chosen"
+  },
+  "expenseCategoryNeeded": "Choose a category",
+  "@expenseCategoryNeeded": {
+    "description": "Expense form: no category is chosen"
+  },
+  "expenseOwnCategory": "Your own category name (optional)",
+  "@expenseOwnCategory": {
+    "description": "Expense form: name of a new category of the owner"
+  },
+  "expenseOwnCategoryHelp": "For example: Tea and snacks. It is offered again next time.",
+  "@expenseOwnCategoryHelp": {
+    "description": "Expense form: help under the own category name"
+  },
+  "expenseMode": "Paid by",
+  "@expenseMode": {
+    "description": "Expense form: heading of the payment modes"
+  },
+  "expenseGst": "GST in this amount (optional)",
+  "@expenseGst": {
+    "description": "Expense form: the GST in the amount"
+  },
+  "expenseGstHelp": "Only if you have a GST bill. Copy it from the bill.",
+  "@expenseGstHelp": {
+    "description": "Expense form: help under the GST field"
+  },
+  "expenseGstTooMuch": "GST must be less than the amount",
+  "@expenseGstTooMuch": {
+    "description": "Expense form: the GST is not less than the amount"
+  },
+  "deleteExpense": "Delete",
+  "@deleteExpense": {
+    "description": "Button: delete an expense"
+  },
+  "deleteExpenseTitle": "Delete this expense?",
+  "@deleteExpenseTitle": {
+    "description": "Title of the question before deleting"
+  },
+  "deleteExpenseBody": "It is removed for good and cannot be brought back.",
+  "@deleteExpenseBody": {
+    "description": "Warning before deleting an expense"
+  },
+  "expenseDeleted": "Expense deleted",
+  "@expenseDeleted": {
+    "description": "Toast after deleting an expense"
+  },
+  "categoryStock": "Stock purchase",
+  "@categoryStock": {
+    "description": "Expense category"
+  },
+  "categoryRent": "Rent",
+  "@categoryRent": {
+    "description": "Expense category"
+  },
+  "categoryUtilities": "Electricity and utilities",
+  "@categoryUtilities": {
+    "description": "Expense category"
+  },
+  "categorySalaries": "Salaries",
+  "@categorySalaries": {
+    "description": "Expense category"
+  },
+  "categoryTransport": "Transport",
+  "@categoryTransport": {
+    "description": "Expense category"
+  },
+  "categorySupplies": "Supplies",
+  "@categorySupplies": {
+    "description": "Expense category"
+  },
+  "categoryRepairs": "Repairs",
+  "@categoryRepairs": {
+    "description": "Expense category"
+  },
+  "categoryOther": "Other",
+  "@categoryOther": {
+    "description": "Expense category: none of the others"
+  },
+  "shopDetails": "Shop details",
+  "@shopDetails": {
+    "description": "Settings: the shop's name, address and what is printed on bills (D28)"
+  },
+  "shopDetailsHint": "Name, address, phone and GST on your bills",
+  "@shopDetailsHint": {
+    "description": "Settings: under 'Shop details'"
+  },
+  "shopDetailsHelp": "These are printed on your new bills. Bills already made stay as they are.",
+  "@shopDetailsHelp": {
+    "description": "Shop details form: what the fields are for"
+  },
+  "billPhone": "Phone number on bills (optional)",
+  "@billPhone": {
+    "description": "Shop details form"
+  },
+  "billLine": "One more line on bills (optional)",
+  "@billLine": {
+    "description": "Shop details form"
+  },
+  "billLineHelp": "For example your FSSAI or drug licence number, or shop timings.",
+  "@billLineHelp": {
+    "description": "Shop details form"
+  },
+  "setItemGstRates": "Saved. Now set the GST rate on each of your items.",
+  "@setItemGstRates": {
+    "description": "After a shop starts charging GST: its items still have rate 0"
+  },
+  "expensePhotoHowTo": "A clear photo of a bill you paid, with the shop's name, the date and the total.",
+  "@expensePhotoHowTo": {
+    "description": "How to snap a purchase bill"
+  },
+  "stepReadingExpense": "Reading the shop, date and total",
+  "@stepReadingExpense": {
+    "description": "Progress step while the photo of an expense is read"
+  },
+  "expenseRead": "Read from your photo. Check it, then save.",
+  "@expenseRead": {
+    "description": "On the expense form, filled from a photo that was read well"
+  },
+  "expenseReadUnsure": "Some of the bill was hard to read. Check the amount, the date and the shop with your bill.",
+  "@expenseReadUnsure": {
+    "description": "On the expense form, filled from a photo that was hard to read"
+  },
+  "expenseNotRead": "We could not read this bill. Fill it in yourself; the photo is kept with it.",
+  "@expenseNotRead": {
+    "description": "On the expense form, when the photo could not be read"
+  },
+  "expenseCategorySuggested": "Our guess. Change it if needed.",
+  "@expenseCategorySuggested": {
+    "description": "Under the category that AI suggested"
+  },
+  "seeBillPhoto": "See the bill photo",
+  "@seeBillPhoto": {
+    "description": "Opens the photo kept with an expense"
+  },
+  "photoNotLoaded": "The photo could not be loaded.",
+  "@photoNotLoaded": {
+    "description": "When the photo of a bill cannot be shown"
+  },
+  "speakExpense": "Speak",
+  "@speakExpense": {
+    "description": "Expenses page: opens the recorder"
+  },
+  "expenseVoiceTitle": "Speak the expense",
+  "@expenseVoiceTitle": {
+    "description": "Page title"
+  },
+  "expenseTextTitle": "Type the expense",
+  "@expenseTextTitle": {
+    "description": "Page title"
+  },
+  "expenseVoiceHowTo": "Say who you paid, how much and for what. For example: Auto Anna ko kal 80 diye, UPI se.",
+  "@expenseVoiceHowTo": {
+    "description": "How to speak an expense"
+  },
+  "expenseTextHowTo": "Write the expense in one line, in English, Hindi or Telugu.",
+  "@expenseTextHowTo": {
+    "description": "How to type an expense"
+  },
+  "expenseTextExample": "Paid Ramesh 500 for petrol yesterday",
+  "@expenseTextExample": {
+    "description": "Example in the empty field"
+  },
+  "readExpenseNote": "Continue",
+  "@readExpenseNote": {
+    "description": "Sends the typed expense to be read"
+  },
+  "typeInstead": "Type it instead",
+  "@typeInstead": {
+    "description": "On the page to speak an expense"
+  },
+  "expenseAiOff": "AI reading is not available now. Fill in the form.",
+  "@expenseAiOff": {
+    "description": "AI is switched off, or used up for today"
+  },
+  "expenseNoteRead": "Filled from your note. Check it, then save.",
+  "@expenseNoteRead": {
+    "description": "On the expense form, filled from a note"
+  },
+  "expenseNoteUnsure": "We are not sure we read your note right. Check the amount and the date.",
+  "@expenseNoteUnsure": {
+    "description": "On the expense form, filled from a note that was hard to read"
+  },
+  "expenseNoteNotRead": "We could not read the note. Fill in the expense yourself.",
+  "@expenseNoteNotRead": {
+    "description": "When a note about an expense could not be read"
+  },
+  "changeStock": "Change stock",
+  "@changeStock": {
+    "description": "Button and title: change an item's stock by hand"
+  },
+  "stockCameIn": "Came in",
+  "@stockCameIn": {
+    "description": "Stock was added"
+  },
+  "stockWentOut": "Went out",
+  "@stockWentOut": {
+    "description": "Stock was lost, spoiled or used, not billed"
+  },
+  "stockCounted": "I counted",
+  "@stockCounted": {
+    "description": "Sets the stock to what is on the shelf"
+  },
+  "stockWentOutHelp": "Damaged, returned or used in the shop. Bills lower stock on their own.",
+  "@stockWentOutHelp": {
+    "description": "Under Went out"
+  },
+  "stockQuantity": "Quantity ({unit})",
+  "@stockQuantity": {
+    "description": "Amount of stock",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "dashLowStock": "{count, plural, =1{1 item is low on stock} other{{count} items are low on stock}}",
+  "@dashLowStock": {
+    "description": "Dashboard card",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noLowStock": "Nothing is low on stock",
+  "@noLowStock": {
+    "description": "Empty low-stock list"
+  },
+  "reportSales": "Sales",
+  "@reportSales": {
+    "description": "Monthly summary"
+  },
+  "reportSalesBeforeGst": "Sales before GST",
+  "@reportSalesBeforeGst": {
+    "description": "Monthly summary"
+  },
+  "reportExpensesBeforeGst": "Expenses before GST",
+  "@reportExpensesBeforeGst": {
+    "description": "Monthly summary"
+  },
+  "reportProfit": "Profit",
+  "@reportProfit": {
+    "description": "Monthly summary"
+  },
+  "reportLoss": "Loss",
+  "@reportLoss": {
+    "description": "Monthly summary, when expenses are more than sales"
+  },
+  "reportTotal": "Total",
+  "@reportTotal": {
+    "description": "Monthly summary: the sum of the lines above"
+  },
+  "reportGstCollected": "GST collected",
+  "@reportGstCollected": {
+    "description": "Monthly summary"
+  },
+  "reportExpensesPaid": "Expenses, as paid",
+  "@reportExpensesPaid": {
+    "description": "Monthly summary: each category, GST included"
+  },
+  "reportHowBeforeGst": "Sales less expenses, both before GST.",
+  "@reportHowBeforeGst": {
+    "description": "Under the profit"
+  },
+  "reportHowNoGst": "Sales less everything you paid.",
+  "@reportHowNoGst": {
+    "description": "Under the profit, for a shop that charges no GST"
+  },
+  "reportForCa": "For your CA",
+  "@reportForCa": {
+    "description": "Above the PDF and CSV buttons"
+  },
+  "reportNotReturn": "A summary, not a GST return.",
+  "@reportNotReturn": {
+    "description": "Above the PDF and CSV buttons"
+  },
+  "reportPdf": "Save PDF",
+  "@reportPdf": {
+    "description": "Button"
+  },
+  "reportCsv": "Save CSV (Excel)",
+  "@reportCsv": {
+    "description": "Button"
+  },
+  "reportMakingFile": "Making the file…",
+  "@reportMakingFile": {
+    "description": "Instead of the button text while waiting"
+  },
+  "reportFileFailed": "The file could not be made. Try again in a minute.",
+  "@reportFileFailed": {
+    "description": "Message"
+  },
+  "reportEmptyTitle": "Nothing in this month",
+  "@reportEmptyTitle": {
+    "description": "Monthly summary without bills and expenses"
+  },
+  "reportEmptyBody": "Bills you issue and expenses you add show up here.",
+  "@reportEmptyBody": {
+    "description": "Monthly summary without bills and expenses"
+  },
+  "explainTitle": "In simple words",
+  "@explainTitle": {
+    "description": "Card with a short text about the month"
+  },
+  "explainHint": "Get a few sentences about how the month went.",
+  "@explainHint": {
+    "description": "Above the button"
+  },
+  "explainButton": "Explain this month",
+  "@explainButton": {
+    "description": "Button"
+  },
+  "explainWriting": "Writing…",
+  "@explainWriting": {
+    "description": "While the text is being written"
+  },
+  "explainFailed": "It could not be written now. Try again later.",
+  "@explainFailed": {
+    "description": "Message"
+  },
+  "explainLimit": "Today's AI limit is used up. Try again tomorrow.",
+  "@explainLimit": {
+    "description": "Message"
+  },
+  "explainNote": "AI wrote the words. The figures are from your bills and expenses.",
+  "@explainNote": {
+    "description": "Under the text"
+  },
+  "topSellers": "Top sellers",
+  "@topSellers": {
+    "description": "Card title"
+  },
+  "topThisWeek": "This week",
+  "@topThisWeek": {
+    "description": "Choice"
+  },
+  "topThisMonth": "This month",
+  "@topThisMonth": {
+    "description": "Choice"
+  },
+  "topByMoney": "By money",
+  "@topByMoney": {
+    "description": "Choice"
+  },
+  "topByQuantity": "By quantity",
+  "@topByQuantity": {
+    "description": "Choice"
+  },
+  "topNone": "Nothing sold yet.",
+  "@topNone": {
+    "description": "No items in the period"
+  },
+  "monthStartsOn": "Month starts on day {day}",
+  "@monthStartsOn": {
+    "description": "Button that changes the first day of the month in reports",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "monthStartTitle": "When does your month start?",
+  "@monthStartTitle": {
+    "description": "Dialog title"
+  },
+  "monthStartHelp": "With day 15, the November report is from 15 November to 14 December.",
+  "@monthStartHelp": {
+    "description": "In the dialog"
+  },
+  "monthStartDay": "Day of the month",
+  "@monthStartDay": {
+    "description": "Field label"
+  },
+  "monthStartGst": "GST is filed for calendar months. For your CA, keep day 1.",
+  "@monthStartGst": {
+    "description": "In the dialog"
+  },
+  "yourData": "Your data",
+  "@yourData": {
+    "description": "Card title in Settings"
+  },
+  "keepBillsTitle": "How long should we keep your bills?",
+  "@keepBillsTitle": {
+    "description": "In setup and Settings"
+  },
+  "keepBills8": "8 years",
+  "@keepBills8": {
+    "description": "Choice of how long bills are kept"
+  },
+  "keepBills10": "10 years",
+  "@keepBills10": {
+    "description": "Choice of how long bills are kept"
+  },
+  "keepBillsAlways": "As long as I have an account",
+  "@keepBillsAlways": {
+    "description": "Choice of how long bills are kept"
+  },
+  "keepBillsHelp": "Paid and cancelled bills older than this are deleted for good. Unpaid bills are never deleted.",
+  "@keepBillsHelp": {
+    "description": "Below the choices"
+  },
+  "keepBillsLater": "You can change this later in Settings.",
+  "@keepBillsLater": {
+    "description": "After keepBillsHelp, in setup only"
+  },
+  "downloadData": "Download my data",
+  "@downloadData": {
+    "description": "Button"
+  },
+  "downloadDataHint": "One ZIP file with your customers, items, bills, payments, udhaar, expenses and purchase photos.",
+  "@downloadDataHint": {
+    "description": "Below the button"
+  },
+  "downloadDataFailed": "Couldn't download your data. Check your connection and try again.",
+  "@downloadDataFailed": {
+    "description": "Message"
+  },
+  "downloadDataLimit": "Too many downloads. Try again in an hour.",
+  "@downloadDataLimit": {
+    "description": "Message"
+  },
+  "deleteAccount": "Delete my account",
+  "@deleteAccount": {
+    "description": "Button"
+  },
+  "deleteAccountTitle": "Delete your account?",
+  "@deleteAccountTitle": {
+    "description": "Dialog title"
+  },
+  "deleteAccountBody": "Your shop and everything in it will be deleted for good after 30 days. Until then you can use the app as usual and change your mind.",
+  "@deleteAccountBody": {
+    "description": "In the dialog"
+  },
+  "deleteAccountFirst": "Download your data first. A GST-registered shop must keep its records for 6 years after the yearly return is due.",
+  "@deleteAccountFirst": {
+    "description": "In the dialog"
+  },
+  "deletionOn": "Your account will be deleted on {date}",
+  "@deletionOn": {
+    "description": "Shown when the owner asked to delete the account",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletionHint": "Everything in your shop will be deleted for good. Download your data in Settings before that day.",
+  "@deletionHint": {
+    "description": "Below deletionOn"
+  },
+  "keepAccount": "Keep my account",
+  "@keepAccount": {
+    "description": "Button that undoes the deletion"
+  },
+  "accountKept": "Your account will not be deleted",
+  "@accountKept": {
+    "description": "Message"
+  }
+}

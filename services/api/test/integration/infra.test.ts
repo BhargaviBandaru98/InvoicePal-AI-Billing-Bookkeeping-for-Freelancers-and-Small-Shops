@@ -8,9 +8,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectMongo, disconnectMongo, pingMongo } from '../../src/data/mongo.js';
 import { createApp } from '../../src/http/app.js';
-import { createSystemQueue, QUEUE, redisConnection } from '../../src/queue/queues.js';
+import { createReminderQueue, createSystemQueue, QUEUE, queueBase } from '../../src/queue/queues.js';
 import { createRedis } from '../../src/queue/redis.js';
-import { processSystemJob } from '../../src/worker/processors/system.js';
+import { systemProcessor } from '../../src/worker/processors/system.js';
+import { fakeAccounts, memoryStores, pdfDeps } from '../fakes.js';
 
 let mongo: StartedMongoDBContainer;
 let redisC: StartedRedisContainer;
@@ -35,6 +36,9 @@ describe('infrastructure', () => {
     const redis = createRedis(redisUrl);
     await redis.connect();
     const app = createApp({
+      accounts: fakeAccounts(),
+      ...memoryStores(),
+      ...pdfDeps(),
       logger: pino({ level: 'silent' }),
       version: 'test',
       checks: [
@@ -58,9 +62,10 @@ describe('infrastructure', () => {
   });
 
   it('runs a job from the queue on the worker', async () => {
-    const queue = createSystemQueue(redisUrl);
-    const events = new QueueEvents(QUEUE.system, { connection: redisConnection(redisUrl) });
-    const worker = new Worker(QUEUE.system, processSystemJob, { connection: redisConnection(redisUrl) });
+    const base = queueBase(redisUrl, 'bull');
+    const queue = createSystemQueue(base);
+    const events = new QueueEvents(QUEUE.system, base);
+    const worker = new Worker(QUEUE.system, systemProcessor(null), base);
     try {
       await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
       const job = await queue.add('ping', { sentAt: '2026-12-10T00:00:00.000Z' });
@@ -69,6 +74,29 @@ describe('infrastructure', () => {
     } finally {
       await worker.close();
       await events.close();
+      await queue.close();
+    }
+  });
+
+  it('plans the 9 am sweep once, and one notification per shop and day (D26)', async () => {
+    const queue = createSystemQueue(queueBase(redisUrl, 'reminders'));
+    const reminders = createReminderQueue(queue);
+    try {
+      await reminders.scheduleSweep();
+      await reminders.scheduleSweep(); // Every start of the worker does this.
+      const [sweep, ...others] = await queue.getJobSchedulers();
+      expect(others).toEqual([]);
+      expect(sweep?.name).toBe('reminders.sweep');
+      expect(new Date(sweep?.next ?? 0).toISOString()).toMatch(/T03:30:00\.000Z$/); // 9 am in India
+
+      await reminders.notify(['b1', 'b2'], '2026-12-18');
+      await reminders.notify(['b1'], '2026-12-18');
+      const waiting = await queue.getWaiting();
+      expect(waiting.map((job) => job.data).toSorted((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))).toEqual(
+        [{ businessId: 'b1' }, { businessId: 'b2' }],
+      );
+      await reminders.notify([], '2026-12-18');
+    } finally {
       await queue.close();
     }
   });
