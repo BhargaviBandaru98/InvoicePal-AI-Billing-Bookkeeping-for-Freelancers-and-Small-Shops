@@ -22,9 +22,13 @@ Build it with the server's address and the project's web settings (Firebase cons
 cd apps/app
 flutter build web --release --dart-define-from-file=<your settings file>.json
 cd ../..
+npm run build --workspace apps/site
+node -e "fs.cpSync('apps/site/dist','apps/app/build/web',{recursive:true,filter:f=>!/dist.(index.html|404.html|_headers)$/.test(f)})"
 npx firebase-tools login
 npx firebase-tools deploy --only hosting --project invoicepal-f8de7
 ```
+
+The `node` line adds the Terms and Privacy pages next to the app.
 
 The settings file, kept out of Git, has `API_BASE_URL` (`https://<your address>.onrender.com/v1`), `FIREBASE_API_KEY`,
 `FIREBASE_APP_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_PROJECT_ID` and `FIREBASE_AUTH_DOMAIN`.
@@ -32,5 +36,11 @@ The settings file, kept out of Git, has `API_BASE_URL` (`https://<your address>.
 ## 4. Photos and voice notes (once)
 The B2 bucket must accept uploads from the web app's address: put it in `CORS_ORIGINS` and run `npm run storage:cors -- --apply`.
 
-## Before a demo
-Open the server's `/v1/health` page two minutes earlier, so it is awake.
+## Keep it awake
+An UptimeRobot monitor (type HTTP(s), every 5 minutes) on `https://<your address>.onrender.com/v1/health`. This uses almost all
+of Render's 750 free hours a month, which every free web service in the workspace shares. Without it, open that page two
+minutes before a demo.
+
+## If the database refuses the server
+"Could not connect to any servers in your MongoDB Atlas cluster": `0.0.0.0/0` must be **Active** under Network Access. It is
+inactive while the cluster is paused: resume it, then deploy again in Render.
