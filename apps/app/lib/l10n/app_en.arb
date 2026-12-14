@@ -2248,5 +2248,13 @@
   "accountKept": "Your account will not be deleted",
   "@accountKept": {
     "description": "Message"
+  },
+  "sendPdf": "Send PDF",
+  "@sendPdf": {
+    "description": "Button in the share dialog, phones only"
+  },
+  "sendPdfFailed": "The PDF didn't arrive. Try again in a minute.",
+  "@sendPdfFailed": {
+    "description": "Message"
   }
 }

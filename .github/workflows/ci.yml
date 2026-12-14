@@ -69,7 +69,7 @@ jobs:
   app:
     name: Flutter app
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: apps/app
@@ -109,6 +109,14 @@ jobs:
         run: flutter test
       - name: Web build
         run: flutter build web --release
+      # A test build for a phone on a USB cable, against the services on the developer's computer (apps/app/README.md).
+      - name: Android build
+        run: flutter build apk --debug --dart-define=AUTH_EMULATOR=localhost:9099
+      - uses: actions/upload-artifact@v4
+        with:
+          name: invoicepal-test-apk
+          path: apps/app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
 
   e2e:
     name: End-to-end (browser)

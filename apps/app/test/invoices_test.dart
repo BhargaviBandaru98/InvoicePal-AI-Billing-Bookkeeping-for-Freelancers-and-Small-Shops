@@ -47,6 +47,7 @@ Future<void> openIssuedBill(
   ({FakeMasterApi masters, FakeInvoiceApi invoices, FakeAccountApi account}) shop, {
   Size size = desktop,
   Map<String, Object> saved = en,
+  Future<void> Function(Uint8List, String, String)? sharePdf,
 }) async {
   final draft = await shop.invoices.create(
     'k' * 32,
@@ -74,6 +75,7 @@ Future<void> openIssuedBill(
   await shop.invoices.issue(draft.id);
   await pumpApp(
     tester,
+    sharePdf: sharePdf,
     size: size,
     saved: saved,
     location: '/app/invoices/${draft.id}',
@@ -279,6 +281,25 @@ void main() {
       expect(copied, 'https://bills.test/i/${'t' * 32}?lang=en');
       await tapText(tester, 'Close');
       expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('on a phone, Share sends the PDF itself once it is made, with its message', (tester) async {
+      final shop = regularShop();
+      final sent = <(String, String)>[];
+      await openIssuedBill(tester, shop, sharePdf: (_, name, text) async => sent.add((name, text)));
+      shop.invoices.pdfWaits = 1;
+      await tapText(tester, 'Share');
+      await tester.tap(find.text('Send PDF'));
+      await tester.pump();
+      expect(sent, isEmpty);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(sent.single.$1, 'INV-2026-27-0001.pdf');
+      expect(sent.single.$2, contains('INV/2026-27/0001'));
+
+      shop.invoices.failWith = const ApiError('network');
+      await tapText(tester, 'Send PDF');
+      expect(find.text("The PDF didn't arrive. Try again in a minute."), findsOneWidget);
     });
 
     testWidgets('Share says so when the link cannot be fetched, and tries again', (tester) async {

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api.dart';
+import '../../core/files.dart';
 import '../../core/session.dart';
 import '../../core/settings.dart' show languageName;
 import '../../domain/invoice_maths.dart' as maths;
@@ -864,10 +865,14 @@ class _ShareDialog extends ConsumerStatefulWidget {
   ConsumerState<_ShareDialog> createState() => _ShareDialogState();
 }
 
+/// How often the dialog asks, every two seconds, whether the PDF is there.
+const _pdfTries = 30;
+
 class _ShareDialogState extends ConsumerState<_ShareDialog> {
   late Language _language = widget.invoice.language ?? Language.en;
   ShareLink? _link;
   bool _failed = false;
+  bool _sending = false;
   int _asked = 0;
 
   @override
@@ -887,6 +892,25 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
       if (mounted && asked == _asked) setState(() => _link = link);
     } catch (_) {
       if (mounted && asked == _asked) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _sendPdf(ShareLink link, Future<void> Function(Uint8List, String, String) send) async {
+    final l = AppLocalizations.of(context);
+    setState(() => _sending = true);
+    try {
+      Uint8List? bytes;
+      for (var i = 0; i < _pdfTries && bytes == null; i++) {
+        if (i > 0) await Future<void>.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
+        bytes = await ref.read(invoiceApiProvider).pdf(link);
+      }
+      if (bytes == null) throw const ApiError('network');
+      await send(bytes, '${(widget.invoice.number ?? 'bill').replaceAll('/', '-')}.pdf', link.message);
+    } catch (_) {
+      if (mounted) showToast(context, l.sendPdfFailed);
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
   }
 
@@ -945,6 +969,14 @@ class _ShareDialogState extends ConsumerState<_ShareDialog> {
           icon: const Icon(Icons.link),
           label: Text(l.copyLink),
         ),
+        if (ref.watch(sharePdfProvider) case final send?)
+          TextButton.icon(
+            onPressed: link == null || _sending ? null : () => _sendPdf(link, send),
+            icon: _sending
+                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.picture_as_pdf_outlined),
+            label: Text(l.sendPdf),
+          ),
         FilledButton.icon(
           onPressed: link == null ? null : () => launchUrl(Uri.parse(link.whatsappUrl)),
           icon: const Icon(Icons.chat),

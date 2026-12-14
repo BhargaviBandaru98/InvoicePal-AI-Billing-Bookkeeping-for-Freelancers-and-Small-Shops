@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Voice notes; Android asks the owner at the first one. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
-        android:label="invoicepal_app"
+        android:label="InvoicePal"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

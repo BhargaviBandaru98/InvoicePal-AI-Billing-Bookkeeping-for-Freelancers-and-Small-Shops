@@ -517,6 +517,13 @@ class FakeInvoiceApi implements InvoiceApi {
           ..message = message
           ..whatsappUrl = 'https://wa.me/?text=${Uri.encodeComponent(message)}');
       });
+
+  /// How many times the PDF is still being made before it is there.
+  int pdfWaits = 0;
+
+  @override
+  Future<Uint8List?> pdf(ShareLink link) =>
+      _answer(() => pdfWaits-- > 0 ? null : Uint8List.fromList('%PDF-'.codeUnits));
 }
 
 /// Payments, udhaar and the ledger without a server, with the API's rules (D15): a payment against a bill

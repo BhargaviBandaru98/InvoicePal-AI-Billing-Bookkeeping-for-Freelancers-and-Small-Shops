@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
+import '../../core/files.dart';
 import '../../core/session.dart';
 import '../../domain/numbers.dart';
 import '../../l10n/app_localizations.dart';
@@ -18,11 +18,6 @@ import '../invoices/invoice_common.dart' show currentBusiness, isoDate, showDate
 import '../reminders/reminders_screen.dart' show nowProvider;
 import 'month_start_dialog.dart';
 import 'top_sellers.dart';
-
-/// Saves a file where the browser keeps downloads. Widget tests replace it.
-final saveFileProvider = Provider<Future<void> Function(Uint8List bytes, String name, String type)>(
-  (ref) => (bytes, name, type) => XFile.fromData(bytes, name: name, mimeType: type).saveTo(name),
-);
 
 /// How often the page asks whether the text or the PDF is there, and how often at most for the PDF.
 const reportPollEvery = Duration(seconds: 2);
