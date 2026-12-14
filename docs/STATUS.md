@@ -17,15 +17,18 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
 - Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
   computer; CI does it) and nothing on a real phone, sign-in above all.
 
-- Branch `phase-7/render-deploy` (D37): the API and worker can run as one service (`src/all.ts`) on Render's free plan
+- Merged in PR 30 (D37): the API and worker can run as one service (`src/all.ts`) on Render's free plan
   (`render.yaml`), the web app goes to Firebase Hosting (`firebase.json`), and the app waits up to 90 s for a server that
   slept. Steps: `docs/deploy-render.md`. Checks: lint, typecheck, 436 API unit tests, 154 app tests, PDFs with the local
-  Chrome. **Not run yet:** the test with 512 MB and 0.1 CPU (CI), and nothing is deployed.
+  Chrome. The CI test with 512 MB and 0.1 CPU passed: ready after 43 s, a PDF
+  in 21 s, 301 MB at most. **Live since 2026-12-15:** the server at
+  `https://invoicepal-api.onrender.com`, the app at `https://invoicepal-f8de7.firebaseapp.com`. Tried there: sign-in with a real
+  Google account, shop setup, a typed bill read by the AI, issuing it, the customer's link and its PDF. **Not tried there:**
+  a photo, a voice note, reminders.
 - Branch `phase-7/sign-in-fix`: with the test sign-in and popups blocked, a release build stayed blank after signing in.
   It now shows "Sign-in didn't finish" instead; a debug build (`flutter run`) signs in by redirect, checked in a browser.
 
 ### Still to do for Phase 7
-- Sign-in with a real Google account, by popup and by redirect, tried on the deployed address.
 - Notifications on Android; a photo kept when Android closes the app behind the camera.
 - Offline: local database, sync endpoints, bill numbers per device, conflicts, captures waiting for the AI.
 - Release: a real Firebase project with the Android app, a signing key, the deployed API, `SITE_URL`, Play Store.
