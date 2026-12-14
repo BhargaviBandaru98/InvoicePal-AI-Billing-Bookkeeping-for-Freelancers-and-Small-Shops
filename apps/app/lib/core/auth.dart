@@ -86,6 +86,8 @@ class FirebaseAuthService implements AuthService {
         // Popups are blocked in some browsers (e.g. in-app browsers of WhatsApp and Instagram):
         // fall back to a full-page redirect. Firebase restores the sign-in when the page returns.
         if (e.code != 'popup-blocked' && e.code != 'operation-not-supported-in-this-environment') rethrow;
+        // With the emulator, only a debug build finds its way back from the redirect; others stay blank.
+        if (AppConfig.authEmulator.isNotEmpty && !kDebugMode) rethrow;
         await _auth.signInWithRedirect(provider);
       }
     } else {

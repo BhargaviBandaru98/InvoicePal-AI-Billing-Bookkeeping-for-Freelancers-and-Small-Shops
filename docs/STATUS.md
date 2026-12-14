@@ -17,7 +17,12 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
 - Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
   computer; CI does it) and nothing on a real phone, sign-in above all.
 
+- Branch `phase-7/sign-in-fix`: with the test sign-in and popups blocked, a release build stayed blank after signing in.
+  It now shows "Sign-in didn't finish" instead; a debug build (`flutter run`) signs in by redirect, checked in a browser.
+
 ### Still to do for Phase 7
+- Where popups are blocked, sign-in with the real Firebase project goes by redirect, and browsers that block third-party
+  storage need `FIREBASE_AUTH_DOMAIN` on the app's own address. Set this up and test it when the app is deployed.
 - Notifications on Android; a photo kept when Android closes the app behind the camera.
 - Offline: local database, sync endpoints, bill numbers per device, conflicts, captures waiting for the AI.
 - Release: a real Firebase project with the Android app, a signing key, the deployed API, `SITE_URL`, Play Store.
