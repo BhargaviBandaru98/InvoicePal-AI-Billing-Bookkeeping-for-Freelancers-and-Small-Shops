@@ -2142,5 +2142,30 @@
   "topNone": "Nothing sold yet.",
   "@topNone": {
     "description": "No items in the period"
+  },
+  "monthStartsOn": "Month starts on day {day}",
+  "@monthStartsOn": {
+    "description": "Button that changes the first day of the month in reports",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "monthStartTitle": "When does your month start?",
+  "@monthStartTitle": {
+    "description": "Dialog title"
+  },
+  "monthStartHelp": "With day 15, the November report is from 15 November to 14 December.",
+  "@monthStartHelp": {
+    "description": "In the dialog"
+  },
+  "monthStartDay": "Day of the month",
+  "@monthStartDay": {
+    "description": "Field label"
+  },
+  "monthStartGst": "GST is filed for calendar months. For your CA, keep day 1.",
+  "@monthStartGst": {
+    "description": "In the dialog"
   }
 }

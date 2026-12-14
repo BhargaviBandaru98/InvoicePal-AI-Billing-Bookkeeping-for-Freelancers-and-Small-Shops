@@ -51,7 +51,8 @@ void main() {
         ..invoicePrefix = 'INV'
         ..language = Language.te
         ..reminderDefaults.enabled = false
-        ..reminderDefaults.daysFromDue.replace([3]),
+        ..reminderDefaults.daysFromDue.replace([3])
+        ..monthStartDay = 15,
     );
     expect(standardSerializers.serializeWith(BusinessUpdate.serializer, settings), {
       'name': 'Lakshmi Kirana',
@@ -67,6 +68,7 @@ void main() {
         'enabled': false,
         'daysFromDue': [3],
       },
+      'monthStartDay': 15,
     });
   });
 

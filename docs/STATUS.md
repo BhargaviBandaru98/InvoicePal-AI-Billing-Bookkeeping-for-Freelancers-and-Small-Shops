@@ -85,6 +85,20 @@ _Last updated: 2026-12-12_
   script since deleted: an expense typed in one line, Change stock, the low-stock card, and the page, text and PDF in
   Telugu. **Not run:** the integration tests, and e2e with the real worker and queues (CI runs both).
 
+### Done in Phase 5 (branch `phase-5/report-month`, FR-7.1, asked for by the owner, D34)
+- Contract first: `monthStartDay` on the business; `from` and `to` on the monthly report.
+- The stores now read from one day to another (`reports.sales`, `expenses.between`); `periodOf` in
+  `src/domain/reports.ts` gives a month's days.
+- App: "Month starts on day 1" on the Reports page opens the choice (`month_start_dialog.dart`).
+- Checks: lint, typecheck, 415 API unit tests, 146 app tests, all 8 e2e tests in Chrome with jobs run inside an API
+  started without Redis, one of them changing the day. **Not run here:** the integration tests (CI).
+
+### What CI found when the Phase 5 branches were pushed (2026-12-12)
+- An integration test still expected version 6 of the Extractor (7 since D31): corrected.
+- The e2e photo test could not pass in CI: without an AI key the app offers no photo. `e2e/services.ts` now sets a
+  stand-in key when there is none.
+- Maven Central refused the Dart generator's download (HTTP 429): CI now tries again after 1 and 2 minutes.
+
 ### Next
 - Phase 5 is built. Before it is closed: CI on its branches, and the bills below.
 - Read the same bills with `photo-1` and compare with the table above; read the purchase bills with `expense-2`.

@@ -118,6 +118,7 @@ export const validSetup = () => ({
   invoicePrefix: 'INV',
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
+  monthStartDay: 1,
   ownerPhone: '9876543210',
   appLanguage: 'te',
   acceptTerms: true,
@@ -427,8 +428,8 @@ export function memoryReports(invoices: MemoryInvoices): ReportStore {
         r.invoiceDate <= to,
     );
   return {
-    async monthSales(businessId, month) {
-      const bills = sold(businessId, `${month}-01`, `${month}-31`);
+    async sales(businessId, from, to) {
+      const bills = sold(businessId, from, to);
       return {
         billCount: bills.length,
         taxablePaise: sum(bills, (b) => b.totals.taxablePaise),
@@ -957,9 +958,9 @@ export function memoryExpenses(): ExpenseStore {
       if (row) rows.splice(rows.indexOf(row), 1);
       return row !== undefined;
     },
-    async ofMonth(businessId, month) {
+    async between(businessId, from, to) {
       return rows
-        .filter((r) => r.businessId === businessId && r.date.startsWith(`${month}-`))
+        .filter((r) => r.businessId === businessId && r.date >= from && r.date <= to)
         .toReversed()
         .sort((a, b) => b.date.localeCompare(a.date))
         .map(strip);

@@ -3,17 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'tokens.dart';
 
-/// A month with arrows to the one before and the one after, never past [latest].
+/// A month with arrows to the one before and the one after, never past [latest]. [label] is shown instead of the
+/// month's name.
 class MonthPicker extends StatelessWidget {
-  const MonthPicker({super.key, required this.month, required this.latest, required this.onChanged});
+  const MonthPicker({super.key, required this.month, required this.latest, required this.onChanged, this.label});
   final DateTime month;
   final DateTime latest;
   final ValueChanged<DateTime> onChanged;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           tooltip: l.previousMonth,
@@ -23,7 +26,7 @@ class MonthPicker extends StatelessWidget {
         const SizedBox(width: Space.md),
         Flexible(
           child: Text(
-            MaterialLocalizations.of(context).formatMonthYear(month),
+            label ?? MaterialLocalizations.of(context).formatMonthYear(month),
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),

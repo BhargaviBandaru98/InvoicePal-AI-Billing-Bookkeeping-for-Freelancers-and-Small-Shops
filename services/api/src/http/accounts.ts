@@ -44,6 +44,7 @@ const businessJson = (b: BusinessRecord) => ({
   invoicePrefix: b.invoicePrefix,
   language: b.language,
   reminderDefaults: b.reminderDefaults,
+  monthStartDay: b.monthStartDay,
 });
 
 const sessionJson = (user: UserRecord, business: BusinessRecord | null, staff: boolean) => ({

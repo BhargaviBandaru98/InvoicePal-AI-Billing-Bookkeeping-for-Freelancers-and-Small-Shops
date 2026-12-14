@@ -245,4 +245,11 @@ test('adds up the month, saves it for the CA and lists the top sellers (F7, FR-9
   expect((await saves('Save CSV (Excel)')).toString('utf8')).toContain('1022.38');
   // The worker makes the PDF; the page waits for it.
   expect((await saves('Save PDF')).subarray(0, 5).toString()).toBe('%PDF-');
+
+  // The shop's month can start on another day (D34).
+  await page.getByRole('button', { name: 'Month starts on day 1' }).click();
+  await choose(page, 'Day of the month', '2');
+  await alert(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Month starts on day 2' })).toBeVisible();
+  await expect(page.getByText(/^02-\d{2}-\d{4} – 01-\d{2}-\d{4}$/)).toBeVisible();
 });

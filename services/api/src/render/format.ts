@@ -1,3 +1,5 @@
+import type { Period } from '../domain/reports.js';
+
 /** Indian number and date formats for the invoice (FR-8.3). Whole numbers in, text out; no floats. */
 
 /** 12345678 → "1,23,456" style grouping of a run of digits. */
@@ -46,6 +48,13 @@ export const monthName = (month: string, lang: keyof typeof LOCALES): string =>
     timeZone: 'UTC',
     numberingSystem: 'latn',
   }).format(new Date(`${month}-01T00:00:00Z`));
+
+/** "December 2026", or "15 November 2026 – 14 December 2026" for a shop whose month starts on another day (D34). */
+export function periodName({ month, from, to }: Period, lang: keyof typeof LOCALES): string {
+  if (from.endsWith('-01')) return monthName(month, lang);
+  const day = new Intl.DateTimeFormat(LOCALES[lang], { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' });
+  return [from, to].map((d) => day.format(new Date(`${d}T00:00:00Z`))).join(' – ');
+}
 
 /** "2026-12-18" → "18-12-2026". */
 export const indianDate = (iso: string): string => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;

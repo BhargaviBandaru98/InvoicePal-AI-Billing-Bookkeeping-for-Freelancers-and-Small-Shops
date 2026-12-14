@@ -38,3 +38,4 @@ changes only by editing both, with the new reason and the date.
 | [D31](D31-expense-from-note.md) | An expense said or typed in one line | Decided 2026-12-12 |
 | [D32](D32-stock-by-hand.md) | Stock by hand and the low-stock alert | Decided 2026-12-12 |
 | [D33](D33-monthly-summary.md) | Monthly summary, its files for the CA, and top sellers | Decided 2026-12-12 |
+| [D34](D34-report-month-start.md) | The day a month starts in the reports | Decided 2026-12-12 |

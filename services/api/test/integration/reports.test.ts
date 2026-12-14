@@ -96,7 +96,7 @@ describe('MongoDB report store', () => {
     await invoices.cancel(shopA, cancelled, null, new Date());
     await bill(shopB, '2026-11-10', [{ name: 'Oil', qty: 1000, taxablePaise: 700 }], 'bill_of_supply');
 
-    expect(await reports.monthSales(shopA, '2026-11')).toEqual({
+    expect(await reports.sales(shopA, '2026-11-01', '2026-11-30')).toEqual({
       billCount: 2,
       taxablePaise: 800,
       cgstPaise: 20,
@@ -104,8 +104,8 @@ describe('MongoDB report store', () => {
       igstPaise: 0,
       taxed: true,
     });
-    expect(await reports.monthSales(shopB, '2026-11')).toMatchObject({ billCount: 1, taxed: false });
-    expect(await reports.monthSales(shopB, '2026-10')).toMatchObject({ billCount: 0, taxablePaise: 0, taxed: null });
+    expect(await reports.sales(shopB, '2026-11-01', '2026-11-30')).toMatchObject({ billCount: 1, taxed: false });
+    expect(await reports.sales(shopB, '2026-10-01', '2026-10-31')).toMatchObject({ billCount: 0, taxablePaise: 0, taxed: null });
   });
 
   it('adds up what was sold by item, or by name when a line has none', async () => {

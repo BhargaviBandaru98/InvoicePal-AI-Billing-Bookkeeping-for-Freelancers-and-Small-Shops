@@ -33,6 +33,8 @@ export type BusinessFields = {
   language: Language;
   /** When payment reminders go out (D25). */
   reminderDefaults: ReminderSchedule;
+  /** The day a month starts in the shop's reports, 1 to 28 (D34). */
+  monthStartDay: number;
 };
 
 export type BusinessRecord = BusinessFields & { id: string };
@@ -95,6 +97,7 @@ const businessSchema = new Schema<BusinessDoc>(
     invoicePrefix: { type: String, required: true },
     language: { type: String, enum: LANGUAGES, required: true },
     reminderDefaults: { enabled: { type: Boolean, required: true }, daysFromDue: { type: [Number] } },
+    monthStartDay: { type: Number, min: 1, max: 28, default: 1 },
   },
   { timestamps: true },
 );
@@ -135,6 +138,8 @@ const toBusiness = (doc: BusinessDoc & { _id: Types.ObjectId }): BusinessRecord 
       ? [...doc.reminderDefaults.daysFromDue]
       : [...DEFAULT_REMINDER_DAYS],
   },
+  // Shops set up before D34 have none.
+  monthStartDay: doc.monthStartDay ?? 1,
 });
 
 const DUPLICATE_KEY = 11000;

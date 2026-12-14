@@ -21,6 +21,9 @@ export const addressSchema = z.strictObject({
   pincode: z.string().regex(/^[1-9][0-9]{5}$/, 'PIN code must be 6 digits'),
 });
 
+// Up to 28, so that every month has the day.
+const monthStartDay = z.number().int().min(1).max(28);
+
 const businessFields = {
   name: text(100),
   address: addressSchema,
@@ -47,6 +50,7 @@ const businessFields = {
   invoicePrefix: z.string().regex(/^[A-Z0-9]{1,3}$/, 'Invoice prefix is 1 to 3 capital letters or digits'),
   language,
   reminderDefaults: reminderScheduleSchema,
+  monthStartDay: monthStartDay.default(1),
 };
 
 type GstFields = { gstType: (typeof GST_TYPES)[number]; gstin: string | null; stateCode: string };
@@ -92,6 +96,7 @@ export const updateSchema = z
       .max(100)
       .nullable()
       .transform((v) => v || null),
+    monthStartDay,
   })
   .superRefine(checkGstFields);
 
