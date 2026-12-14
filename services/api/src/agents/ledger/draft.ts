@@ -52,6 +52,20 @@ const paise = (rupees: number) => Math.round(rupees * 100);
 /** Within 10 % of the shop's own price (D17). */
 const nearPrice = (rate: number, listRate: number) => listRate > 0 && Math.abs(rate - listRate) <= 0.1 * listRate;
 
+/** Whole rupees this low for a weight in grams are the price of one gram, when the shop has no price to compare with. */
+const GRAM_PRICE_MAX = 5;
+
+/** Whether a price said with grams or millilitres is of one of them, rather than of the line. */
+function perSmallUnit(rate: number, size: number, quantity: number, listRate: number): boolean {
+  if (rate <= 0) return false;
+  if (listRate === 0) return rate <= GRAM_PRICE_MAX;
+  const distance = (perUnit: number) => Math.abs(Math.log(perUnit / listRate));
+  return distance(rate / size) < distance(rate / quantity);
+}
+
+/** Weights and volumes are priced by the kilo and litre, so an item not in the list is put on the bill in them. */
+const BIG_UNIT: Partial<Record<Unit, Unit>> = { GMS: 'KGS', MLT: 'LTR' };
+
 /**
  * A reading's quantity and rate (rupees) in the item's own unit: "1 dozen eggs 84" is 12 pieces at ₹7, and no price
  * of a gram is rounded to a whole paisa. null when the units cannot be compared (litres of rice).
@@ -66,8 +80,10 @@ export function inItemUnit(
   const quantity = x.quantity * size;
   if (x.rate === null) return { quantity, rate: null, lineAmount: null };
   const listRate = item.ratePaise / 100;
-  // "250 g ghee 620": nobody names the price of one gram, so it is the price of a kilo, or of the whole line.
-  const rate = size >= 1 ? x.rate / size : nearPrice(x.rate, listRate) ? x.rate : x.rate / quantity;
+  // "250 g ghee 620": the price of a kilo, or of the whole line. A model may also work out the price of one gram from
+  // "500 g badam 200 rupees" and answer 0.40 (D24).
+  const rate =
+    size >= 1 ? x.rate / size : nearPrice(x.rate, listRate) ? x.rate : perSmallUnit(x.rate, size, quantity, listRate) ? x.rate / size : x.rate / quantity;
   // The other reading of the price, when the shop's own price says it is the right one: an amount for the whole line.
   const perLine = x.rate / quantity;
   return { quantity, rate, lineAmount: !nearPrice(rate, listRate) && nearPrice(perLine, listRate) ? perLine : null };
@@ -105,7 +121,9 @@ export function planDraft(
     const unitSaid = unitOf(x.unit);
     if (item && match) flags.push(...matchFlags(match, 'item', line, x.name));
     else flags.push({ code: 'item_not_matched', line, said: x.name });
-    const own = item ? inItemUnit(x, unitSaid, item) : null;
+    const bigUnit = unitSaid === null ? undefined : BIG_UNIT[unitSaid];
+    const priced = item ?? (bigUnit ? { unit: bigUnit, ratePaise: 0 } : null);
+    const own = priced ? inItemUnit(x, unitSaid, priced) : null;
     if (item && !own) flags.push({ code: 'unit_differs', line, said: x.unit });
     if (x.confidence < LOW_CONFIDENCE) flags.push({ code: 'low_confidence', line, said: x.name });
 
@@ -120,7 +138,7 @@ export function planDraft(
       itemId: item?.id ?? null,
       name: (item?.name ?? x.name).trim().slice(0, 100),
       hsnSac: item?.hsnSac ?? null,
-      unit: (own ? item?.unit : unitSaid) ?? 'PCS',
+      unit: (own ? priced?.unit : unitSaid) ?? 'PCS',
       qty: Math.max(1, Math.round((own?.quantity ?? x.quantity) * 1000)),
       ratePaise: ratePaise ?? 0,
       rateIncludesTax: item?.rateIncludesTax ?? true,

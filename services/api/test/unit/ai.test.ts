@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { groqSpeechAdapter } from '../../src/ai/adapters/groq.js';
 import { mask } from '../../src/ai/mask.js';
 import { ProviderLimited, retryAfterMs, type ModelCall } from '../../src/ai/model.js';
 import type { Provider, ProviderName } from '../../src/ai/providers.js';
@@ -138,5 +139,42 @@ describe('the AI router (D19)', () => {
     const routed = router.route(Reply, routeCall(controller.signal), async () => {});
     controller.abort(new Error('step timed out'));
     await expect(routed).rejects.toThrow('step timed out');
+  });
+});
+
+describe('Groq Whisper and the language of a note (D20)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Whisper answering with each language in turn; keeps the language each request named. */
+  async function hear(language: 'en' | 'hi' | 'te' | null, found: string[], avg_logprob = -0.2) {
+    const asked: (string | null)[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+      const named = (init.body as FormData).get('language');
+      asked.push(typeof named === 'string' ? named : null);
+      return Response.json({ text: `heard ${asked.length}`, language: found[asked.length - 1], segments: [{ avg_logprob }] });
+    });
+    const call = { model: 'whisper-test', bytes: new Uint8Array([1]), contentType: 'audio/wav', fileName: 'a.wav' };
+    const { text } = await groqSpeechAdapter('test').transcribe({ ...call, language, signal: new AbortController().signal });
+    return { asked, text };
+  }
+
+  it('lets an owner speak any of the three, whatever the app is in', async () => {
+    for (const language of ['en', 'te', null] as const) {
+      for (const found of ['English', 'Hindi', 'Telugu']) {
+        expect(await hear(language, [found])).toEqual({ asked: [null], text: 'heard 1' });
+      }
+    }
+  });
+
+  it('hears a note again when the language found is not one of ours', async () => {
+    expect(await hear('te', ['Tamil', 'Telugu'])).toEqual({ asked: [null, 'te'], text: 'heard 2' });
+    expect(await hear('hi', ['Tamil', 'Hindi'])).toEqual({ asked: [null, 'hi'], text: 'heard 2' });
+    expect((await hear(null, ['Tamil', 'Telugu'])).asked).toEqual([null, 'te']);
+    expect((await hear('en', ['Urdu', 'Hindi'])).asked).toEqual([null, 'hi']);
+  });
+
+  it('hears an unsure note again only when the app says what may be spoken', async () => {
+    expect((await hear('te', ['English', 'Telugu'], -1.4)).asked).toEqual([null, 'te']);
+    expect((await hear('en', ['English'], -1.4)).asked).toEqual([null]);
   });
 });

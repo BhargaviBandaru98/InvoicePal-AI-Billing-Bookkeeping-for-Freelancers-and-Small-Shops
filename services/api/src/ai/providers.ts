@@ -70,7 +70,7 @@ export function speechProvidersFromEnv(env: Env): SpeechProvider[] {
     ? [
         {
           name: 'groq',
-          model: env.GROQ_SPEECH_MODEL ?? 'whisper-large-v3-turbo',
+          model: env.GROQ_SPEECH_MODEL ?? 'whisper-large-v3',
           perMinute: 20,
           perDay: 2000,
           adapter: groqSpeechAdapter(env.GROQ_API_KEY),

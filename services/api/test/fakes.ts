@@ -506,6 +506,7 @@ export function memoryCaptures(clock: () => Date = () => new Date('2026-12-12T05
         intent: input.intent,
         text: input.kind === 'text' ? input.text : null,
         fileKey: input.kind === 'text' ? null : input.fileKey,
+        language: input.kind === 'audio' ? input.language : null,
         transcript: null,
         id: (0xc0000 + next++).toString(16).padStart(24, '0'),
         businessId,

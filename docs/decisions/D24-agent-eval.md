@@ -47,3 +47,8 @@ real notes will score lower. Voice notes and photos are not measured: there are 
 
 **Why these bars:** the owner reviews every draft before it is issued, so a highlighted mistake costs a few seconds and
 a silent one can reach a customer.
+
+**Changed (2026-12-15): the price of a weight.** For "500 g badam, 200 rupees" a model answered ₹0.40, the price of one
+gram, and the draft made ₹0.80 a kilo of it. A price said with grams or millilitres is now read as whichever of "one gram"
+and "the whole line" is nearer the shop's own price. An item not in the list goes on the bill in kilos or litres, with
+₹5 or less taken as the price of one gram. The eval's figures are the same as before.

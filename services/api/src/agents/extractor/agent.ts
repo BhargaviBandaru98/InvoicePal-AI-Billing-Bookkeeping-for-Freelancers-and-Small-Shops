@@ -3,6 +3,7 @@ import type { AiRouter, RouteCall } from '../../ai/router.js';
 import type { SpeechRouter } from '../../ai/speech.js';
 import { readCaptureFileKey } from '../../files/capture-files.js';
 import type { FileStore } from '../../files/store.js';
+import { LANGUAGES } from '../../data/accounts.js';
 import { UNITS } from '../../data/masters.js';
 import { askRouter, BusyOutput } from '../ask.js';
 import { CaptureExpense, Extraction } from '../extraction.js';
@@ -28,6 +29,8 @@ export type ExtractInput = z.infer<typeof ExtractInput>;
 
 export const PhotoInput = Lists.extend({ fileKey: z.string().min(1) });
 export const FileInput = z.object({ fileKey: z.string().min(1) });
+/** language: what the app is shown in, or null when it did not say (D20). */
+export const VoiceInput = FileInput.extend({ language: z.enum(LANGUAGES).nullable() });
 /** vendors: who the shop has paid before; today in India (YYYY-MM-DD), as a bill is never from a later day (D30). */
 export const ExpensePhotoInput = FileInput.extend({ vendors: z.array(z.string()), today: z.string() });
 
@@ -93,18 +96,18 @@ export function createExtractor(deps: { router: AiRouter; speech: SpeechRouter; 
   const { router, speech, files } = deps;
   return defineAgent({
     name: 'extractor',
-    version: '7',
+    version: '8',
     steps: {
       transcribe: defineStep({
         name: 'transcribe',
         captureStep: 'transcribing',
-        input: FileInput,
+        input: VoiceInput,
         output: TranscribeOutput,
         timeoutMs: 90_000,
         retries: 1,
         async run(input, context) {
           const file = await loadFile(files, input.fileKey);
-          const result = await speech.transcribe(file, context.signal, (failed) =>
+          const result = await speech.transcribe({ ...file, language: input.language }, context.signal, (failed) =>
             context.recordCall({ model: `${failed.provider}:${failed.model}`, durationMs: failed.durationMs, error: failed.error }),
           );
           if (result.kind === 'failed') throw new Error(result.error);

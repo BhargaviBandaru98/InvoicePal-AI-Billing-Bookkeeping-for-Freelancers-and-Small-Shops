@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Current phase: Phase 7 — Mobile app release (started); Phase 6 waits for a host
 
@@ -17,6 +17,15 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
 - Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
   computer; CI does it) and nothing on a real phone, sign-in above all.
 
+- Branch `phase-7/voice-language-demo-data`:
+  - A Telugu voice note came back in Tamil letters. Whisper now hears a note again in the app's language when its guess is
+    not English, Hindi or Telugu, or is unsure, and the model is `whisper-large-v3` (D20). Checked on the owner's six notes:
+    all came back in the right script. That is not a measure of accuracy.
+  - "500 g badam, 200 rupees" no longer becomes ₹0.80 a kilo when the model answers with the price of one gram (D24).
+  - `npm run demo:data --workspace services/api -- <businessId> --apply` fills one demo shop with a month of made-up bills,
+    payments, dues and expenses through the app's own stores; run again, it adds the bills of the days since. Run on the
+    owner's demo shop on 2026-12-15: 60 items, 18 customers without phone numbers, 245 bills.
+  - Checks: lint, typecheck, 440 API unit tests, the agent eval, 154 app tests. **Not run:** integration and e2e tests (CI).
 - Branch `phase-7/android-sign-in`: on Android, Google sign-in uses the phone's own account chooser
   (`google_sign_in_android`; not the `google_sign_in` package, which loads a Google script in the web app). The first APK failed
   on a real phone with "missing initial state", from Firebase's browser page. **Not tried on a phone yet.**

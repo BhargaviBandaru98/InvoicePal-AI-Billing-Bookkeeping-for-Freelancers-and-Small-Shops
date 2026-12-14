@@ -16,9 +16,9 @@
   `-- --apply` sets it. Set on the dev bucket on 2026-12-12.
 - **Development without S3.** The local folder signs its own links to `PUT /dev-uploads` on the API (HMAC with a
   key made at start, the same checks of expiry and type). That route does not exist when files are in S3.
-- **Speech-to-text (D4).** Groq Whisper `whisper-large-v3-turbo` (`GROQ_SPEECH_MODEL`), reported at 20 a minute and
-  2,000 a day free, with its own counters in the same Redis quotas as D19. The language is not given, as notes mix
-  Hindi, Telugu and English. Audio cannot be masked, so it goes only to providers that do not use our data; never to
+- **Speech-to-text (D4).** Groq Whisper `whisper-large-v3` (`GROQ_SPEECH_MODEL`), reported at 20 a minute and
+  2,000 a day free, with its own counters in the same Redis quotas as D19. The app sends the language it is shown in
+  (changed 2026-12-15, see below). Audio cannot be masked, so it goes only to providers that do not use our data; never to
   Gemini. Cloudflare Workers AI Whisper joins when it has a key.
 - **A voice note needs AI.** It counts as one of the business's AI captures (D19). With AI switched off, not set up
   or used up for today, the capture fails as `ai_unavailable` and the owner types the bill; if nothing usable is
@@ -39,3 +39,16 @@ when AI is off or busy.
 
 **Not decided here:** removing uploads that never became captures (a B2 lifecycle rule, with the staging bucket),
 checking a file's bytes against its type, and the two-minute limit on a voice note, which the app's recorder keeps.
+
+**Changed (2026-12-15): the language of a voice note.** Until now Whisper found the language itself, and it wrote a
+Telugu note down in Tamil letters, which no item or customer matches.
+- `POST /v1/captures` takes an optional `language` for a voice note: what the app is shown in.
+- Whisper still finds the language first. Always naming the app's was tried on the owner's own notes and spoiled the
+  ones spoken in English: they came back in Telugu letters, one without its quantity.
+- The note is heard once more in a named language when the one found is not ours, or when Whisper is unsure (average
+  log probability below -1, its own default) and the app is in Hindi or Telugu. The name is the app's language; with
+  the app in English or not saying, Telugu after Tamil, Kannada or Malayalam, and Hindi after any other. That second
+  call is not counted in our own quota.
+- The model is `whisper-large-v3` in place of `whisper-large-v3-turbo`: on the owner's Telugu notes it spelled more
+  words right. The free limits are reported the same.
+- Six short notes are no measure of accuracy; voice still has no figure (D24).

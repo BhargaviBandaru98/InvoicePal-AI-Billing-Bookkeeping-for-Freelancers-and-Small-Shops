@@ -185,6 +185,7 @@ void main() {
     expect(captures.puts.single, hasLength(1000));
     expect(captures.created.single.kind, CaptureKind.audio);
     expect(captures.created.single.fileKey, 'captures/b1/audio/f1.wav');
+    expect(captures.created.single.language, Language.en);
     expect(find.text('Listening to your note'), findsOneWidget);
 
     await poll(tester);

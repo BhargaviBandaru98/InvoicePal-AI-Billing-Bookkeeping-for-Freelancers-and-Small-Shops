@@ -3541,6 +3541,12 @@ components:
           type: string
           maxLength: 200
           description: From POST /uploads, after the file was uploaded.
+        language:
+          description: >-
+            The language the app is shown in, for a voice note only. The speech model finds the language itself; this
+            one is used when its guess is not English, Hindi or Telugu, or is unsure.
+          allOf:
+            - $ref: '#/components/schemas/Language'
     UploadKind:
       type: string
       enum: [audio, image]

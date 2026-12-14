@@ -156,7 +156,7 @@ describe('the capture job (D18)', () => {
       expect.objectContaining({
         businessId,
         agent: 'extractor',
-        version: '7',
+        version: '8',
         step: 'extract',
         captureId: body.id,
         jobId: body.id,
@@ -471,7 +471,7 @@ describe('POST /v1/captures with a voice note or photo (D20)', () => {
 
 /** Groq Whisper answering with heard(); every voice note it gets is kept. */
 function withSpeech(heard: () => Promise<string>, over: Partial<AiSettings> = {}) {
-  const notes: { model: string; contentType: string; fileName: string; size: number }[] = [];
+  const notes: { model: string; contentType: string; fileName: string; size: number; language: string | null }[] = [];
   const speech = createSpeechRouter({
     providers: [
       {
@@ -481,7 +481,7 @@ function withSpeech(heard: () => Promise<string>, over: Partial<AiSettings> = {}
         perDay: 2000,
         adapter: {
           async transcribe(call) {
-            notes.push({ model: call.model, contentType: call.contentType, fileName: call.fileName, size: call.bytes.length });
+            notes.push({ model: call.model, contentType: call.contentType, fileName: call.fileName, size: call.bytes.length, language: call.language });
             return { text: await heard() };
           },
         },
@@ -501,7 +501,7 @@ describe('reading a voice note (D4, D20)', () => {
     const { body } = await fileCapture('audio', fileKey);
     const { notes, run } = withSpeech(async () => '  Ravi Kumar ko 2 kilo chawal 120 ');
     expect(await run(body.id)).toEqual({ status: 'ready', sure: true });
-    expect(notes).toEqual([{ model: 'whisper-test', contentType: 'audio/mp4', fileName: expect.stringMatching(/\.m4a$/), size: 3 }]);
+    expect(notes).toEqual([{ model: 'whisper-test', contentType: 'audio/mp4', fileName: expect.stringMatching(/\.m4a$/), size: 3, language: null }]);
     expect(await stores.captures.get(businessId, body.id)).toMatchObject({
       status: 'ready',
       transcript: 'Ravi Kumar ko 2 kilo chawal 120',
@@ -513,6 +513,17 @@ describe('reading a voice note (D4, D20)', () => {
       ['match', null],
       ['draft', null],
     ]);
+  });
+
+  it('tells speech-to-text the language the app is shown in, and takes one only for a voice note', async () => {
+    const send = (body: object) => request(app).post('/v1/captures').set(as('a')).set('Idempotency-Key', key()).send(body);
+    const { body } = await send({ kind: 'audio', intent: 'sale', fileKey: await uploaded('audio', 'audio/webm'), language: 'te' });
+    expect(body).not.toHaveProperty('language');
+    const { notes, run } = withSpeech(async () => '2 kilo chawal');
+    await run(body.id);
+    expect(notes.map((n) => n.language)).toEqual(['te']);
+    expect((await send({ kind: 'text', intent: 'sale', text: '2 kg rice', language: 'te' })).status).toBe(400);
+    expect((await send({ kind: 'audio', intent: 'sale', fileKey: await uploaded('audio', 'audio/webm'), language: 'ta' })).status).toBe(400);
   });
 
   it('does not send the note again when the job runs again after the transcript was saved', async () => {
@@ -782,9 +793,9 @@ describe('drafting a sale with the Ledger agent (D21)', () => {
       totals: { taxablePaise: 11429, cgstPaise: 286, sgstPaise: 286, totalPaise: 12000 },
     });
     expect(runs.runs.map((r) => [r.agent, r.version, r.step])).toEqual([
-      ['extractor', '7', 'extract'],
-      ['ledger', '2', 'match'],
-      ['ledger', '2', 'draft'],
+      ['extractor', '8', 'extract'],
+      ['ledger', '3', 'match'],
+      ['ledger', '3', 'draft'],
     ]);
   });
 

@@ -1,3 +1,4 @@
+import type { SpeechCall } from './model.js';
 import type { SpeechProvider } from './providers.js';
 import type { ProviderQuota } from './quota.js';
 import { tryInOrder, type Busy, type Failed, type FailedCall } from './router.js';
@@ -10,7 +11,7 @@ export type SpeechResult = { kind: 'ok'; text: string; provider: string; model: 
 export interface SpeechRouter {
   readonly available: boolean;
   transcribe(
-    file: { bytes: Uint8Array; contentType: string; fileName: string },
+    note: Omit<SpeechCall, 'model' | 'signal'>,
     signal: AbortSignal,
     onFailedCall: (call: FailedCall) => Promise<void>,
   ): Promise<SpeechResult>;
@@ -39,12 +40,12 @@ export function createSpeechRouter(options: {
   };
   return {
     available: attempts.length > 0,
-    async transcribe(file, signal, onFailedCall) {
+    async transcribe(note, signal, onFailedCall) {
       const result = await tryInOrder(
         attempts,
         fallback,
         signal,
-        (attempt, callSignal) => attempt.adapter.transcribe({ model: attempt.model, ...file, signal: callSignal }),
+        (attempt, callSignal) => attempt.adapter.transcribe({ model: attempt.model, ...note, signal: callSignal }),
         onFailedCall,
       );
       if (result.kind !== 'ok') return result;

@@ -167,7 +167,14 @@ export async function processCapture(deps: CaptureDeps, job: CaptureJobData & { 
     }
     const step = extractor.steps.transcribe;
     if (!(await startStep(step))) return { skipped: 'done' };
-    const outcome = await runStep(extractor, step, { fileKey: capture.fileKey }, target, deps.runs, clock);
+    const outcome = await runStep(
+      extractor,
+      step,
+      { fileKey: capture.fileKey, language: capture.language },
+      target,
+      deps.runs,
+      clock,
+    );
     if (!outcome.ok) {
       await deps.captures.fail(businessId, captureId, 'transcription_failed');
       return { status: 'failed' };

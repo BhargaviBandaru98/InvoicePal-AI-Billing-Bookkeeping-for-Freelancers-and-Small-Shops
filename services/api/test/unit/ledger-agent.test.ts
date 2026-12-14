@@ -111,6 +111,12 @@ describe('planning the draft (D21)', () => {
     expect(line('i1', { quantity: 250, unit: 'g', rate: 60 }).input.lines[0]).toMatchObject({ unit: 'KGS', qty: 250, ratePaise: 6000 });
     expect(line('i1', { quantity: 250, unit: 'g', rate: 15 }).input.lines[0]).toMatchObject({ unit: 'KGS', qty: 250, ratePaise: 6000 });
     expect(line('i1', { quantity: 250, unit: 'g', rate: null }).input.lines[0]).toMatchObject({ unit: 'KGS', ratePaise: 6050 });
+    // A model may answer with the price of one gram: 500 g for ₹30 as 0.06. Closest to the list price wins.
+    expect(line('i1', { quantity: 500, unit: 'g', rate: 0.06 }).input.lines[0]).toMatchObject({ qty: 500, ratePaise: 6000 });
+    // An item not in the list is priced by the kilo too: 200 g at ₹1 a gram, or ₹200 for the line.
+    const unknown = (rate: number) =>
+      planDraft(reading({ items: [{ ...reading().items[0]!, name: 'saffron', quantity: 200, unit: 'g', rate }] }), { customer: null, items: [null] }, lists, 'd').input.lines[0];
+    for (const rate of [1, 200]) expect(unknown(rate)).toMatchObject({ itemId: null, unit: 'KGS', qty: 200, ratePaise: 100_000 });
   });
 
   it('takes a price it doubts as the amount for the line when the list price says so (D24)', () => {

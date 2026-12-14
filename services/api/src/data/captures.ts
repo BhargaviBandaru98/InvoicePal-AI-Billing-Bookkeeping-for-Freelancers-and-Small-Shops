@@ -1,4 +1,5 @@
 import mongoose, { Schema, Types } from 'mongoose';
+import { LANGUAGES, type Language } from './accounts.js';
 import { CaptureExpense, Extraction } from '../agents/extraction.js';
 
 export const CAPTURE_INTENTS = ['sale', 'expense'] as const;
@@ -38,7 +39,8 @@ export type CaptureKind = (typeof CAPTURE_KINDS)[number];
 /** A typed bill, or a voice note or photo already uploaded (D20). */
 export type CaptureInput =
   | { kind: 'text'; intent: CaptureIntent; text: string }
-  | { kind: 'audio' | 'image'; intent: CaptureIntent; fileKey: string };
+  | { kind: 'audio'; intent: CaptureIntent; fileKey: string; language: Language | null }
+  | { kind: 'image'; intent: CaptureIntent; fileKey: string };
 
 export type CaptureRecord = {
   id: string;
@@ -49,6 +51,8 @@ export type CaptureRecord = {
   text: string | null;
   /** The voice note or photo, kept for audit (FR-1.6). */
   fileKey: string | null;
+  /** Internal: what the app was shown in when a voice note was recorded, if it said (D20). */
+  language: Language | null;
   /** What the voice note said; null until transcribed. */
   transcript: string | null;
   extraction: Extraction | null;
@@ -104,6 +108,7 @@ export type CaptureDoc = {
   step: CaptureStep | null;
   text: string | null;
   fileKey: string | null;
+  language: Language | null;
   transcript: string | null;
   extraction: unknown;
   expense: unknown;
@@ -127,6 +132,7 @@ const captureSchema = new Schema<CaptureDoc>(
     step: { type: String, enum: [...CAPTURE_STEPS, null], default: null },
     text: { type: String, default: null },
     fileKey: { type: String, default: null },
+    language: { type: String, enum: [...LANGUAGES, null], default: null },
     transcript: { type: String, default: null },
     // Each is checked against its schema before it is saved and when it is read.
     extraction: { type: Schema.Types.Mixed, default: null },
@@ -163,6 +169,7 @@ const toCapture = (doc: CaptureDoc & { _id: Types.ObjectId }): CaptureRecord => 
   step: doc.step,
   text: doc.text ?? null,
   fileKey: doc.fileKey ?? null,
+  language: doc.language ?? null,
   transcript: doc.transcript ?? null,
   extraction: doc.extraction === null || doc.extraction === undefined ? null : Extraction.parse(doc.extraction),
   // Captures saved before D30 have no such field.
@@ -203,6 +210,7 @@ export function createMongoCaptureStore(): CaptureStore {
           intent: input.intent,
           text: input.kind === 'text' ? input.text : null,
           fileKey: input.kind === 'text' ? null : input.fileKey,
+          language: input.kind === 'audio' ? input.language : null,
           transcript: null,
           businessId: new Types.ObjectId(businessId),
           idempotencyKey,
