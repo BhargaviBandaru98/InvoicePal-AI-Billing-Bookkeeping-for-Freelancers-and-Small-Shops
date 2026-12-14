@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/session.dart';
 import '../../domain/numbers.dart';
 import '../invoices/invoice_common.dart';
+import '../settings/your_data.dart' show DeletionNotice;
 
 import '../../l10n/app_localizations.dart';
 import '../../shell/new_bill.dart';
@@ -75,6 +76,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           children: [
             Text(l.navDashboard, style: phone ? t.headlineSmall : t.headlineLarge),
             const SizedBox(height: Space.xl),
+            if (ref.watch(sessionProvider) case SignedIn(session: Session(user: User(:final deletionDate?)))) ...[
+              AppCard(child: DeletionNotice(date: deletionDate)),
+              const SizedBox(height: Space.xl),
+            ],
             Wrap(
               spacing: 14,
               runSpacing: 14,

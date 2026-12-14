@@ -136,8 +136,8 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void> retry() => _loadSession();
 
-  /// Business setup finished: the API returned the updated session.
-  void setUpDone(Session session) => state = SignedIn(session);
+  /// Business setup finished, or the account's deletion was asked for or undone: the API returned the updated session.
+  void sessionChanged(Session session) => state = SignedIn(session);
 
   /// Settings changed the business: the API returned it as saved.
   void businessChanged(Business business) {

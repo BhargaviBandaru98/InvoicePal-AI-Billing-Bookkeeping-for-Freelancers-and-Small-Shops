@@ -57,6 +57,7 @@ export function memoryStore(): AccountStore {
         phone: null,
         appLanguage: 'en' as const,
         termsAcceptedAt: null,
+        deletionDate: null,
       };
       users.set(user.id, user);
       return user;
@@ -87,6 +88,12 @@ export function memoryStore(): AccountStore {
       const updated = { ...fields, id: current.id };
       businesses.set(ownerId, updated);
       return updated;
+    },
+    async setDeletionDate(userId, date) {
+      const user = users.get(userId);
+      if (!user) throw new Error('user not found');
+      user.deletionDate = date === null ? null : (user.deletionDate ?? date);
+      return user;
     },
   };
 }
@@ -119,6 +126,7 @@ export const validSetup = () => ({
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
   monthStartDay: 1,
+  keepBills: 'eight_years',
   ownerPhone: '9876543210',
   appLanguage: 'te',
   acceptTerms: true,
@@ -624,6 +632,9 @@ export function memoryFiles(): FileStore & { files: Map<string, Uint8Array>; typ
       const body = files.get(key);
       return body ? { size: body.length, contentType: types.get(key) ?? null } : null;
     },
+    async removeAll(prefix) {
+      for (const key of [...files.keys()]) if (key.startsWith(prefix)) files.delete(key);
+    },
     async signPut(key, contentType, size, expiresInSeconds) {
       return `https://files.test/${key}?type=${encodeURIComponent(contentType)}&size=${size}&expires=${expiresInSeconds}`;
     },
@@ -660,7 +671,7 @@ export function memoryLedger(
   invoices: MemoryInvoices,
   masters: MemoryMasters,
   clock: () => Date = () => new Date(),
-): LedgerStore & { entries: EntryRow[] } {
+): LedgerStore {
   const entries: EntryRow[] = [];
   let next = 1;
   let ticks = 0;
@@ -749,7 +760,6 @@ export function memoryLedger(
     entries.find((e) => e.businessId === businessId && e.key === key);
 
   return {
-    entries,
     async record(businessId, key, input) {
       const first = earlier(businessId, key);
       if (first) return { entry: toRecord(first), created: false };
@@ -844,6 +854,9 @@ export function memoryLedger(
         .filter((e) => e.businessId === businessId && e.invoiceId === invoiceId)
         .reverse()
         .map(toRecord);
+    },
+    async entries(businessId) {
+      return entries.filter((e) => e.businessId === businessId).map(toRecord);
     },
     async dashboard(businessId, today) {
       const mine = invoices.rows.filter((r) => r.businessId === businessId);

@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/logo.dart';
 import '../../ui/tokens.dart';
+import '../settings/your_data.dart' show keepBillsOptions;
 import 'shop_fields.dart';
 
 /// Screen ID `setup`: first sign-in only. Three short steps: business, GST, language and reminders.
@@ -39,6 +40,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   String? _customerLanguage;
   bool _printPhone = true;
   bool _reminders = true;
+  KeepBills _keepBills = KeepBills.eightYears;
   bool _accepted = false;
   bool _saving = false;
 
@@ -80,13 +82,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       ..language = Language.valueOf(_customerLanguage!)
       ..reminderDefaults.enabled = _reminders
       ..reminderDefaults.daysFromDue.replace(defaultReminderDays)
+      ..keepBills = _keepBills
       ..ownerPhone = _phone.text
       ..appLanguage = Language.valueOf(_appLanguage!)
       ..acceptTerms = true);
     try {
       final session = await ref.read(accountApiProvider).setUpBusiness(setup);
       await ref.read(settingsProvider.notifier).setLocale(Locale(_appLanguage!));
-      ref.read(sessionProvider.notifier).setUpDone(session);
+      ref.read(sessionProvider.notifier).sessionChanged(session);
     } on ApiError catch (e) {
       if (!mounted) return;
       if (e.code == 'business_exists') {
@@ -225,7 +228,17 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           title: Text(l.remindersLabel),
           subtitle: Text(l.remindersHelp),
         ),
+        const SizedBox(height: Space.lg),
+        Text(l.keepBillsTitle, style: t.bodySmall),
         const SizedBox(height: Space.sm),
+        ChoiceChips<KeepBills>(
+          options: keepBillsOptions(l),
+          selected: _keepBills,
+          onSelected: (v) => setState(() => _keepBills = v),
+        ),
+        const SizedBox(height: Space.sm),
+        Text('${l.keepBillsHelp} ${l.keepBillsLater}', style: t.bodySmall?.copyWith(color: AppColors.of(context).muted)),
+        const SizedBox(height: Space.lg),
         FormField<bool>(
           validator: (_) => _accepted ? null : l.errAcceptTerms,
           builder: (field) => Column(

@@ -2,6 +2,7 @@ import type { BusinessRecord, Language } from '../data/accounts.js';
 import { figuresKey } from '../data/reports.js';
 import type { CategoryChoice } from '../domain/expenses.js';
 import type { MonthFigures, Period } from '../domain/reports.js';
+import { csv, money } from './csv.js';
 import { fontFaces } from './fonts.js';
 import { periodName, rupees } from './format.js';
 import { esc, STYLE } from './invoice.js';
@@ -101,27 +102,17 @@ ${sectionsOf(figures, lang).map(sectionHtml).join('\n')}
 </html>`;
 }
 
-/** Paise as a plain number a spreadsheet can add up: 1234567 → "12345.67". Never negative here. */
-const plain = (paise: number): string => `${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, '0')}`;
-
-/** Quoted when needed; a text a spreadsheet would run as a formula gets an apostrophe in front. */
-function cell(text: string): string {
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
-/** The same rows as a spreadsheet file. It starts with a byte-order mark, or Excel shows Hindi and Telugu wrongly. */
+/** The same rows as a spreadsheet file. */
 export function reportCsv(period: Period, figures: MonthFigures, business: BusinessRecord, lang: Lang): string {
-  const lines = [
+  return csv([
     [t(lang, 'reportTitle'), periodName(period, lang), ''],
     [business.name, business.gstin ? `GSTIN ${business.gstin}` : '', ''],
     [t(lang, 'reportNotReturn'), '', ''],
     ['', '', t(lang, 'reportAmount')],
     ...sectionsOf(figures, lang).flatMap((s) =>
-      s.rows.map((r) => [s.title, r.label, 'paise' in r.value ? plain(r.value.paise) : String(r.value.count)]),
+      s.rows.map((r) => [s.title, r.label, 'paise' in r.value ? money(r.value.paise) : String(r.value.count)]),
     ),
-  ];
-  return `\uFEFF${lines.map((l) => l.map(cell).join(',')).join('\r\n')}\r\n`;
+  ]);
 }
 
 export const REPORT_FORMATS = ['pdf', 'csv'] as const;

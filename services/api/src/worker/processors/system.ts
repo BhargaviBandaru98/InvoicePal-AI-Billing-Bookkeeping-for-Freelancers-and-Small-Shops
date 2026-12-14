@@ -1,6 +1,7 @@
 import { UnrecoverableError, type Job } from 'bullmq';
 import { z } from 'zod';
 import type { SystemJob } from '../../queue/queues.js';
+import { erase, type ErasureDeps } from './erasure.js';
 import type { reminderJobs } from './reminders.js';
 import { writeExplanation } from './reports.js';
 
@@ -12,6 +13,7 @@ const pingDataSchema = z.object({ sentAt: z.string() });
 export function systemProcessor(
   reminders: ReturnType<typeof reminderJobs> | null,
   insights: Parameters<typeof writeExplanation>[0] | null = null,
+  erasure: ErasureDeps | null = null,
 ) {
   return async (job: Job<SystemJob['data'], unknown, string>) => {
     switch (job.name) {
@@ -26,6 +28,8 @@ export function systemProcessor(
         return reminders ? reminders.notify(job.data) : { skipped: 'not_set_up' };
       case 'insights.explain':
         return insights ? writeExplanation(insights, job.data, job.id ?? null) : { skipped: 'not_set_up' };
+      case 'data.erase':
+        return erasure ? erase(erasure) : { skipped: 'not_set_up' };
       default:
         // A job we don't know is a bug, not a temporary failure: don't retry it.
         throw new UnrecoverableError(`Unknown system job: ${job.name}`);

@@ -56,7 +56,7 @@ export async function runBill(bill: Bill, models: Models | null): Promise<{ draf
       accounts: {
         getBusiness: async () => ({
           ...{ id: BUSINESS, name: 'Eval Kirana', address: { line1: '1 Main Road', city: 'Hyderabad', pincode: '500001' } },
-          ...{ stateCode: '36', gstType: 'unregistered', gstin: null, billPhone: null, billLine: null, invoicePrefix: 'INV', language: 'en', reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] }, monthStartDay: 1 },
+          ...{ stateCode: '36', gstType: 'unregistered', gstin: null, billPhone: null, billLine: null, invoicePrefix: 'INV', language: 'en', reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] }, monthStartDay: 1, keepBills: 'eight_years' },
         }),
       },
     },

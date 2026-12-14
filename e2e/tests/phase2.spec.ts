@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { alert, choose, dialog, enableSemantics, type } from './flutter.ts';
 
 // One new shop goes through the main flows in order (D16): set up, masters, bill, share, payments, ledger,
-// dashboard, expenses (one with a photo), reports. The bill: 1 kg rice at ₹60.50 including 5% GST, same state →
+// dashboard, expenses (one with a photo), reports, its data. The bill: 1 kg rice at ₹60.50 including 5% GST, same state →
 // total ₹61.00 after round-off.
 test.describe.configure({ mode: 'serial' });
 
@@ -252,4 +252,29 @@ test('adds up the month, saves it for the CA and lists the top sellers (F7, FR-9
   await alert(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: 'Month starts on day 2' })).toBeVisible();
   await expect(page.getByText(/^02-\d{2}-\d{4} – 01-\d{2}-\d{4}$/)).toBeVisible();
+});
+
+test('downloads all the data, asks to delete the account, and keeps it after all (D36)', async () => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const choice = page.getByRole('checkbox', { name: '10 years' });
+  await choice.click();
+  await expect(choice).toBeChecked();
+
+  const download = page.waitForEvent('download', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Download my data' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^invoicepal-\d{4}-\d{2}-\d{2}\.zip$/);
+  // File names are stored as they are in a ZIP.
+  const copy = readFileSync(await file.path()).toString('latin1');
+  for (const name of [/bills\/INV-\d{4}-\d{2}-0001\.html/, /expenses\.csv/, /purchase-bills\/\d{4}-\d{2}-\d{2}-[0-9a-f]{24}\.png/]) {
+    expect(name.test(copy), String(name)).toBe(true);
+  }
+
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await alert(page).getByRole('button', { name: 'Delete my account' }).click();
+  // The card reads as one text.
+  await expect(page.getByRole('group', { name: /Your account will be deleted on \d{2}-\d{2}-\d{4}/ }).last()).toBeVisible();
+  await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('button', { name: 'Keep my account' }).click();
+  await expect(page.getByRole('button', { name: 'Keep my account' })).toHaveCount(0);
 });

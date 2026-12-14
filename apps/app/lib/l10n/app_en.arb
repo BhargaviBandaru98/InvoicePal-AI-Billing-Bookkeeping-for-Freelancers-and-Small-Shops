@@ -2167,5 +2167,86 @@
   "monthStartGst": "GST is filed for calendar months. For your CA, keep day 1.",
   "@monthStartGst": {
     "description": "In the dialog"
+  },
+  "yourData": "Your data",
+  "@yourData": {
+    "description": "Card title in Settings"
+  },
+  "keepBillsTitle": "How long should we keep your bills?",
+  "@keepBillsTitle": {
+    "description": "In setup and Settings"
+  },
+  "keepBills8": "8 years",
+  "@keepBills8": {
+    "description": "Choice of how long bills are kept"
+  },
+  "keepBills10": "10 years",
+  "@keepBills10": {
+    "description": "Choice of how long bills are kept"
+  },
+  "keepBillsAlways": "As long as I have an account",
+  "@keepBillsAlways": {
+    "description": "Choice of how long bills are kept"
+  },
+  "keepBillsHelp": "Paid and cancelled bills older than this are deleted for good. Unpaid bills are never deleted.",
+  "@keepBillsHelp": {
+    "description": "Below the choices"
+  },
+  "keepBillsLater": "You can change this later in Settings.",
+  "@keepBillsLater": {
+    "description": "After keepBillsHelp, in setup only"
+  },
+  "downloadData": "Download my data",
+  "@downloadData": {
+    "description": "Button"
+  },
+  "downloadDataHint": "One ZIP file with your customers, items, bills, payments, udhaar, expenses and purchase photos.",
+  "@downloadDataHint": {
+    "description": "Below the button"
+  },
+  "downloadDataFailed": "Couldn't download your data. Check your connection and try again.",
+  "@downloadDataFailed": {
+    "description": "Message"
+  },
+  "downloadDataLimit": "Too many downloads. Try again in an hour.",
+  "@downloadDataLimit": {
+    "description": "Message"
+  },
+  "deleteAccount": "Delete my account",
+  "@deleteAccount": {
+    "description": "Button"
+  },
+  "deleteAccountTitle": "Delete your account?",
+  "@deleteAccountTitle": {
+    "description": "Dialog title"
+  },
+  "deleteAccountBody": "Your shop and everything in it will be deleted for good after 30 days. Until then you can use the app as usual and change your mind.",
+  "@deleteAccountBody": {
+    "description": "In the dialog"
+  },
+  "deleteAccountFirst": "Download your data first. A GST-registered shop must keep its records for 6 years after the yearly return is due.",
+  "@deleteAccountFirst": {
+    "description": "In the dialog"
+  },
+  "deletionOn": "Your account will be deleted on {date}",
+  "@deletionOn": {
+    "description": "Shown when the owner asked to delete the account",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deletionHint": "Everything in your shop will be deleted for good. Download your data in Settings before that day.",
+  "@deletionHint": {
+    "description": "Below deletionOn"
+  },
+  "keepAccount": "Keep my account",
+  "@keepAccount": {
+    "description": "Button that undoes the deletion"
+  },
+  "accountKept": "Your account will not be deleted",
+  "@accountKept": {
+    "description": "Message"
   }
 }

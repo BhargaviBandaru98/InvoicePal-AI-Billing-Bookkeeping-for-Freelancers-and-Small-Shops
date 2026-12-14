@@ -6,8 +6,12 @@ import { DEFAULT_REMINDER_DAYS, type ReminderSchedule } from '../domain/reminder
 export const LANGUAGES = ['en', 'hi', 'te'] as const;
 export type Language = (typeof LANGUAGES)[number];
 
+/** How long a paid or cancelled bill is kept after its date (D36). */
+export const KEEP_BILLS = ['eight_years', 'ten_years', 'always'] as const;
+export type KeepBills = (typeof KEEP_BILLS)[number];
+
 /** Version of the terms and privacy policy the owner agrees to at business setup. */
-export const TERMS_VERSION = '2026-12-10';
+export const TERMS_VERSION = '2026-12-14';
 
 export type Address = { line1: string; line2?: string | undefined; city: string; pincode: string };
 
@@ -18,6 +22,8 @@ export type UserRecord = {
   phone: string | null;
   appLanguage: Language;
   termsAcceptedAt: Date | null;
+  /** YYYY-MM-DD in India: the day the account is deleted, if the owner asked for it (D36). */
+  deletionDate: string | null;
 };
 
 export type BusinessFields = {
@@ -35,6 +41,7 @@ export type BusinessFields = {
   reminderDefaults: ReminderSchedule;
   /** The day a month starts in the shop's reports, 1 to 28 (D34). */
   monthStartDay: number;
+  keepBills: KeepBills;
 };
 
 export type BusinessRecord = BusinessFields & { id: string };
@@ -51,6 +58,8 @@ export interface AccountStore {
   /** Creates the business and saves the owner's phone, language and consent together. Null if one exists. */
   setUpBusiness(ownerId: string, input: SetupInput): Promise<{ user: UserRecord; business: BusinessRecord } | null>;
   updateBusiness(ownerId: string, fields: BusinessFields): Promise<BusinessRecord | null>;
+  /** Sets the day the account is deleted, keeping one set earlier; null keeps the account after all (D36). */
+  setDeletionDate(userId: string, date: string | null): Promise<UserRecord>;
 }
 
 type UserDoc = {
@@ -61,6 +70,7 @@ type UserDoc = {
   appLanguage: Language;
   termsAcceptedAt: Date | null;
   termsVersion: string | null;
+  deletionDate?: string | null;
 };
 
 export type BusinessDoc = BusinessFields & { ownerId: Types.ObjectId };
@@ -74,9 +84,12 @@ const userSchema = new Schema<UserDoc>(
     appLanguage: { type: String, enum: LANGUAGES, required: true, default: 'en' },
     termsAcceptedAt: { type: Date, default: null },
     termsVersion: { type: String, default: null },
+    deletionDate: { type: String, default: null },
   },
   { timestamps: true },
 );
+// The daily job finds the accounts to delete (D36).
+userSchema.index({ deletionDate: 1 }, { partialFilterExpression: { deletionDate: { $type: 'string' } } });
 
 const businessSchema = new Schema<BusinessDoc>(
   {
@@ -98,6 +111,7 @@ const businessSchema = new Schema<BusinessDoc>(
     language: { type: String, enum: LANGUAGES, required: true },
     reminderDefaults: { enabled: { type: Boolean, required: true }, daysFromDue: { type: [Number] } },
     monthStartDay: { type: Number, min: 1, max: 28, default: 1 },
+    keepBills: { type: String, enum: KEEP_BILLS, default: 'eight_years' },
   },
   { timestamps: true },
 );
@@ -112,6 +126,7 @@ const toUser = (doc: UserDoc & { _id: Types.ObjectId }): UserRecord => ({
   phone: doc.phone,
   appLanguage: doc.appLanguage,
   termsAcceptedAt: doc.termsAcceptedAt,
+  deletionDate: doc.deletionDate ?? null,
 });
 
 const toBusiness = (doc: BusinessDoc & { _id: Types.ObjectId }): BusinessRecord => ({
@@ -140,6 +155,8 @@ const toBusiness = (doc: BusinessDoc & { _id: Types.ObjectId }): BusinessRecord 
   },
   // Shops set up before D34 have none.
   monthStartDay: doc.monthStartDay ?? 1,
+  // ... nor this before D36.
+  keepBills: doc.keepBills ?? 'eight_years',
 });
 
 const DUPLICATE_KEY = 11000;
@@ -201,6 +218,14 @@ export function createMongoAccountStore(): AccountStore {
         { returnDocument: 'after', lean: true, runValidators: true },
       );
       return doc ? toBusiness(doc) : null;
+    },
+
+    async setDeletionDate(userId, date) {
+      const _id = new Types.ObjectId(userId);
+      await Users.updateOne(date === null ? { _id } : { _id, deletionDate: null }, { $set: { deletionDate: date } });
+      const doc = await Users.findById(_id).lean();
+      if (!doc) throw new Error('user not found');
+      return toUser(doc);
     },
   };
 }

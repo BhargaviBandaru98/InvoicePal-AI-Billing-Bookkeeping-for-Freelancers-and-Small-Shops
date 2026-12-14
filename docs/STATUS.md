@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-14_
 
 ## Current phase: Phase 6 — Production hardening and web launch (in progress)
 
@@ -10,10 +10,26 @@ _Last updated: 2026-12-12_
 - Checks: lint, typecheck, 426 API unit tests; signed uploads tried against the real B2 bucket (wrong size and wrong
   type refused, test file deleted). **Not run here:** the integration tests (CI).
 
+### Done in Phase 6 (branch `phase-6/data-rights`, D36)
+- Contract first: `keepBills` on the business, `deletionDate` on the user, `GET /business/export`,
+  `POST`/`DELETE /account/deletion`.
+- API: `src/data/erasure.ts` and the nightly job `data.erase` (`src/worker/processors/erasure.ts`, 3 am in India),
+  `src/http/shop-export.ts` with `src/files/zip.ts`, `src/render/csv.ts` (now shared with the monthly report) and
+  `src/render/shop-export.ts`, `removeAll` in the file store, `src/auth/sign-ins.ts`.
+- App: the question in the last setup step, and Settings → Your data (`features/settings/your_data.dart`); the date of
+  deletion is also on the Dashboard. The privacy policy says all of it, in three languages.
+- Checks on 2026-12-14: lint, typecheck, 436 API unit tests, 152 app tests. The deletion tests
+  (`test/integration/erasure.test.ts`) ran against Atlas in a database of their own, since dropped. Deleting files ran
+  against the real B2 bucket with test files: no old version was left. All 9 e2e tests in Chrome against an API started
+  without Redis; the ZIP was opened with another program and its figures read.
+- **Not run:** the nightly job from its real schedule (needs Redis), deleting a sign-in at a real Firebase project, and
+  the other integration tests (CI).
+
 ### Still to do for Phase 6
 - **Waiting for a host that needs no credit card (D8):** load test, backups and restore drill, production set-up,
   monitoring and alerts.
-- Data export and account deletion on request (D35), once the CA confirms how long bills must be kept.
+- **Before real shops:** `FIREBASE_SERVICE_ACCOUNT_FILE` for the worker, or a deleted account keeps its sign-in at
+  Firebase (D36); and the CA confirms that 8 years is long enough to keep bills.
 - The pilot needs real shops, and before it the open checks: CA, Hindi and Telugu speakers, a real Firebase project.
 
 ## Phase 5 — Expenses, summary and insights (built; PRs open)

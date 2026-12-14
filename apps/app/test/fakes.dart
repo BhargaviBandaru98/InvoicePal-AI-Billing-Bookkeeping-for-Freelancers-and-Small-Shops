@@ -64,7 +64,8 @@ Business testBusiness({GstType gstType = GstType.unregistered}) => Business((b) 
   ..language = Language.te
   ..reminderDefaults.enabled = true
   ..reminderDefaults.daysFromDue.replace([-1, 0, 3, 7])
-  ..monthStartDay = 1);
+  ..monthStartDay = 1
+  ..keepBills = KeepBills.eightYears);
 
 /// The API without a server. Set [failWith] to make the next call fail.
 class FakeAccountApi implements AccountApi {
@@ -109,8 +110,29 @@ class FakeAccountApi implements AccountApi {
           ..invoicePrefix = change.invoicePrefix
           ..language = change.language
           ..reminderDefaults.replace(change.reminderDefaults)
-          ..monthStartDay = change.monthStartDay);
+          ..monthStartDay = change.monthStartDay
+          ..keepBills = change.keepBills);
       });
+
+  int exports = 0;
+  String? deletionDate;
+
+  @override
+  Future<Uint8List> exportBusiness() => _answer(() {
+        exports++;
+        return Uint8List.fromList([80, 75, 5, 6]);
+      });
+
+  Session _withDeletion(String? date) {
+    deletionDate = date;
+    return sessionFor(gstType: gstType, staff: staff).rebuild((b) => b.user.deletionDate = date);
+  }
+
+  @override
+  Future<Session> requestDeletion() => _answer(() => _withDeletion('2027-01-13'));
+
+  @override
+  Future<Session> cancelDeletion() => _answer(() => _withDeletion(null));
 }
 
 /// Customers and items without a server, kept in memory like the API (search, archived, sorted).

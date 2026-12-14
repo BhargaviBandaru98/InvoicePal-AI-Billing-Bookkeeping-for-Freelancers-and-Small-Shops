@@ -26,7 +26,7 @@ const business: BusinessRecord = {
   invoicePrefix: 'INV',
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
-  monthStartDay: 1,
+  monthStartDay: 1, keepBills: 'eight_years',
 };
 let bills = 0;
 const bill = (over: Partial<ReminderBill> = {}): ReminderBill => ({

@@ -3,11 +3,13 @@ import { providersFromEnv, speechProvidersFromEnv } from '../ai/providers.js';
 import { createRedisAiUsage, createRedisProviderQuota } from '../ai/quota.js';
 import { createAiRouter } from '../ai/router.js';
 import { createSpeechRouter } from '../ai/speech.js';
+import { createSignInRemover } from '../auth/sign-ins.js';
 import { loadEnv, s3Config } from '../config/env.js';
 import { createMongoAccountStore } from '../data/accounts.js';
 import { createMongoAgentRunStore } from '../data/agent-runs.js';
 import { createMongoCaptureStore } from '../data/captures.js';
 import { createMongoDeviceStore } from '../data/devices.js';
+import { createMongoErasureStore } from '../data/erasure.js';
 import { createMongoExpenseStore } from '../data/expenses.js';
 import { createMongoInvoiceStore } from '../data/invoices.js';
 import { createMongoMasterStore } from '../data/masters.js';
@@ -23,6 +25,7 @@ import {
   createSystemQueue,
   QUEUE,
   queueBase,
+  scheduleErasure,
   type CaptureJobData,
   type PdfJobData,
   type ReportJobData,
@@ -82,9 +85,18 @@ try {
   const expenses = createMongoExpenseStore();
   const runs = createMongoAgentRunStore();
   const reports = { reports: createMongoReportStore(), expenses, accounts };
+  // Deleting accounts and old bills (D36). The sign-in at Firebase needs the service account key too.
+  const canRemoveSignIns = Boolean(env.FIREBASE_SERVICE_ACCOUNT_FILE ?? env.FIREBASE_AUTH_EMULATOR_HOST);
+  if (!canRemoveSignIns) logger.warn('FIREBASE_SERVICE_ACCOUNT_FILE is not set: a deleted account keeps its sign-in at Firebase');
+  const erasure = {
+    store: createMongoErasureStore(),
+    files,
+    removeSignIn: canRemoveSignIns ? createSignInRemover(env.FIREBASE_PROJECT_ID, env.FIREBASE_SERVICE_ACCOUNT_FILE) : null,
+    onFailed: (err: unknown, what: object) => logger.error({ err, ...what }, 'could not be deleted'),
+  };
   const makeBillPdf = pdfProcessor({ invoices, files, maker });
   const workers = [
-    new Worker(QUEUE.system, systemProcessor(reminders, { ...reports, runs, router: ai.router }), { ...base, concurrency: 5 }),
+    new Worker(QUEUE.system, systemProcessor(reminders, { ...reports, runs, router: ai.router }, erasure), { ...base, concurrency: 5 }),
     new Worker<PdfJobData | ReportJobData>(
       QUEUE.pdf,
       (job) => ('invoiceId' in job.data ? makeBillPdf({ data: job.data }) : makeReportPdf({ ...reports, files, maker }, job.data)),
@@ -119,6 +131,7 @@ try {
 
   await Promise.all(workers.map((w) => w.waitUntilReady()));
   if (reminders) await reminderQueue.scheduleSweep();
+  await scheduleErasure(systemQueue);
   logger.info(
     {
       queues: workers.map((w) => w.name),

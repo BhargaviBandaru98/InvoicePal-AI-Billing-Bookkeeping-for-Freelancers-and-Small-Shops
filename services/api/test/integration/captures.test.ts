@@ -59,7 +59,7 @@ const shop: BusinessRecord = {
   invoicePrefix: 'INV',
   language: 'en',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
-  monthStartDay: 1,
+  monthStartDay: 1, keepBills: 'eight_years',
 };
 const accounts = { getBusiness: async (id: string) => (id === shopA ? shop : null) };
 let keys = 0;

@@ -158,6 +158,87 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '4XX':
           $ref: '#/components/responses/ClientError'
+  /account/deletion:
+    post:
+      tags: [auth]
+      operationId: requestAccountDeletion
+      summary: Delete the account and everything in it, 30 days from now (D36)
+      description: >-
+        Sets `user.deletionDate`. Until that day everything works as before and the owner can change their mind; asking
+        again keeps the first date.
+      security:
+        - firebaseIdToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletion'
+      responses:
+        '200':
+          description: The session, with the date.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+    delete:
+      tags: [auth]
+      operationId: cancelAccountDeletion
+      summary: Keep the account after all (D36)
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The session, with no date.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
+  /business/export:
+    get:
+      tags: [business]
+      operationId: exportBusiness
+      summary: All the shop's records as one ZIP file (D36)
+      description: >-
+        Spreadsheets (CSV) of the shop, customers, items, bills, bill lines, payments and udhaar, and expenses; every
+        bill as a page that can be printed; and the photos of purchase bills. At most five an hour.
+      security:
+        - firebaseIdToken: []
+      responses:
+        '200':
+          description: The ZIP file.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SetupRequired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '4XX':
+          $ref: '#/components/responses/ClientError'
   /business:
     get:
       tags: [business]
@@ -2210,7 +2291,7 @@ components:
             $ref: '#/components/schemas/DueReminder'
     User:
       type: object
-      required: [id, name, email, phone, appLanguage, termsAcceptedAt]
+      required: [id, name, email, phone, appLanguage, termsAcceptedAt, deletionDate]
       properties:
         id:
           type: string
@@ -2229,9 +2310,12 @@ components:
         termsAcceptedAt:
           type: ['string', 'null']
           format: date-time
+        deletionDate:
+          type: [string, 'null']
+          description: YYYY-MM-DD. The account is deleted on this day (D36); null when the owner did not ask for it.
     Business:
       type: object
-      required: [id, name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay]
+      required: [id, name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay, keepBills]
       properties:
         id:
           type: string
@@ -2265,6 +2349,22 @@ components:
           $ref: '#/components/schemas/ReminderSchedule'
         monthStartDay:
           $ref: '#/components/schemas/MonthStartDay'
+        keepBills:
+          $ref: '#/components/schemas/KeepBills'
+    KeepBills:
+      type: string
+      enum: [eight_years, ten_years, always]
+      description: >-
+        How long a bill is kept after its date (D36). Older bills that are paid or cancelled are deleted for good;
+        unpaid ones never are. At setup it is eight_years when left out.
+    AccountDeletion:
+      type: object
+      required: [confirm]
+      additionalProperties: false
+      properties:
+        confirm:
+          type: boolean
+          description: The owner confirmed it. Must be true.
     MonthStartDay:
       type: integer
       minimum: 1
@@ -2320,6 +2420,8 @@ components:
           $ref: '#/components/schemas/ReminderSchedule'
         monthStartDay:
           $ref: '#/components/schemas/MonthStartDay'
+        keepBills:
+          $ref: '#/components/schemas/KeepBills'
         ownerPhone:
           $ref: '#/components/schemas/IndianMobile'
         appLanguage:
@@ -2332,7 +2434,7 @@ components:
             generator turns const into an enum that is sent as the string "true".)
     BusinessUpdate:
       type: object
-      required: [name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay]
+      required: [name, address, stateCode, gstType, gstin, billPhone, billLine, invoicePrefix, language, reminderDefaults, monthStartDay, keepBills]
       additionalProperties: false
       properties:
         name:
@@ -2367,6 +2469,8 @@ components:
           $ref: '#/components/schemas/ReminderSchedule'
         monthStartDay:
           $ref: '#/components/schemas/MonthStartDay'
+        keepBills:
+          $ref: '#/components/schemas/KeepBills'
     Unit:
       type: string
       description: >-

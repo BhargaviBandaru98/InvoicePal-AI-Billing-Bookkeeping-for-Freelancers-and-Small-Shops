@@ -121,6 +121,7 @@ void main() {
     expect(find.text('Enter a 10-digit mobile number'), findsOneWidget);
     expect(find.text('Please agree to continue'), findsOneWidget);
     await enter(tester, 'Your WhatsApp number', '9876543210');
+    await tapText(tester, '10 years');
     await tapText(tester, 'I agree to the Terms of use and Privacy policy');
     await tapText(tester, 'Start billing');
 
@@ -134,6 +135,7 @@ void main() {
     expect(sent.ownerPhone, '9876543210');
     expect(sent.billPhone, '9876543210');
     expect(sent.appLanguage, Language.en);
+    expect(sent.keepBills, KeepBills.tenYears);
   });
 
   testWidgets('a field the API rejects is shown on its step', (tester) async {

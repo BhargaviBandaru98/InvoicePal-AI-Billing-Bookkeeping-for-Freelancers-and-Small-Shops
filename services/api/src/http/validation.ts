@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LANGUAGES } from '../data/accounts.js';
+import { KEEP_BILLS, LANGUAGES } from '../data/accounts.js';
 import { checkGstin, GST_TYPES, gstinRequired, STATE_CODES } from '../domain/gst.js';
 import { reminderScheduleSchema } from './reminder-validation.js';
 
@@ -51,6 +51,7 @@ const businessFields = {
   language,
   reminderDefaults: reminderScheduleSchema,
   monthStartDay: monthStartDay.default(1),
+  keepBills: z.enum(KEEP_BILLS).default('eight_years'),
 };
 
 type GstFields = { gstType: (typeof GST_TYPES)[number]; gstin: string | null; stateCode: string };
@@ -84,6 +85,8 @@ export const setupSchema = z
   })
   .superRefine(checkGstFields);
 
+export const accountDeletionSchema = z.strictObject({ confirm: z.literal(true) });
+
 /** The whole record (D12, D28): what an owner leaves empty arrives as null, never as a missing field. */
 export const updateSchema = z
   .strictObject({
@@ -97,6 +100,7 @@ export const updateSchema = z
       .nullable()
       .transform((v) => v || null),
     monthStartDay,
+    keepBills: z.enum(KEEP_BILLS),
   })
   .superRefine(checkGstFields);
 

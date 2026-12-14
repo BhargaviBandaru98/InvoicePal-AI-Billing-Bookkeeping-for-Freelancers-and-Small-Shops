@@ -23,6 +23,13 @@ abstract class AccountApi {
   Future<Session> createSession();
   Future<Session> setUpBusiness(BusinessSetup setup);
   Future<Business> updateBusiness(BusinessUpdate change);
+
+  /// A ZIP file with everything the shop recorded (D36).
+  Future<Uint8List> exportBusiness();
+
+  /// Deletes the account 30 days from now; [cancelDeletion] keeps it after all.
+  Future<Session> requestDeletion();
+  Future<Session> cancelDeletion();
 }
 
 /// Adds a fresh Firebase ID token to every request (tokens last one hour; Firebase refreshes them).
@@ -174,6 +181,16 @@ class GeneratedAccountApi implements AccountApi {
   @override
   Future<Business> updateBusiness(BusinessUpdate change) =>
       _call(() => _api.getBusinessApi().updateBusiness(businessUpdate: change));
+
+  @override
+  Future<Uint8List> exportBusiness() => _call(() => _api.getBusinessApi().exportBusiness());
+
+  @override
+  Future<Session> requestDeletion() =>
+      _call(() => _api.getAuthApi().requestAccountDeletion(accountDeletion: AccountDeletion((b) => b.confirm = true)));
+
+  @override
+  Future<Session> cancelDeletion() => _call(() => _api.getAuthApi().cancelAccountDeletion());
 }
 
 class GeneratedMasterApi implements MasterApi {

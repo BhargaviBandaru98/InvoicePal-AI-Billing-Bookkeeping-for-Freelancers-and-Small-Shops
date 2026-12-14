@@ -24,6 +24,7 @@ import { paymentRoutes } from './payments.js';
 import { hideLinkToken, publicRoutes } from './public.js';
 import { reminderRoutes } from './reminders.js';
 import { reportRoutes } from './reports.js';
+import { shopExportRoutes } from './shop-export.js';
 import { staffRoutes } from './staff.js';
 
 export type ReadinessCheck = { name: string; check: () => Promise<void> };
@@ -174,7 +175,19 @@ export function createApp(deps: AppDeps): Express {
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready', checks: Object.fromEntries(results) });
   });
 
-  v1.use(accountRoutes(deps.accounts));
+  v1.use(accountRoutes({ ...deps.accounts, ...(deps.now ? { now: deps.now } : {}) }));
+  v1.use(
+    shopExportRoutes({
+      ...deps.accounts,
+      masters: deps.masters,
+      invoices: deps.invoices,
+      ledger: deps.ledger,
+      expenses: deps.expenses,
+      captures: deps.captures,
+      files: deps.files,
+      ...(deps.now ? { now: deps.now } : {}),
+    }),
+  );
   // Before masters and invoices: it serves paths under /customers and /invoices with its own guards.
   v1.use(
     paymentRoutes({

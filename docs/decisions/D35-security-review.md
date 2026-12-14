@@ -29,8 +29,7 @@ data layer, uploads, logs and the web pages. This is not an outside penetration 
 - **Libraries (A06):** `npm audit` has no high or critical finding. The 4 moderate ones in what ships are in the tool
   that builds the static site, the rest in test tools; neither runs on the server.
 
-**Not built, and needed before real shops:** the requirements promise data export and account deletion on request (DPDP
-Act). There is no tool for either yet. How long bills must be kept first is a question for the CA.
+**Built since (D36):** data export and account deletion on request, which the requirements promise (DPDP Act).
 
 **Left for the hosting step:** a limit per address before sign-in and the firewall (Cloudflare), backups and the restore
 drill, alerts, and a check of the headers on the real addresses.

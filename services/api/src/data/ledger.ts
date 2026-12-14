@@ -84,6 +84,8 @@ export interface LedgerStore {
   /** Payments and adjustments recorded against the bill, newest first; null if there is no such bill. */
   invoiceEntries(businessId: string, invoiceId: string): Promise<LedgerEntryRecord[] | null>;
   dashboard(businessId: string, today: string): Promise<Dashboard>;
+  /** Every stored entry, oldest first, for the shop's copy of its data (D36); bills are not among them. */
+  entries(businessId: string): Promise<LedgerEntryRecord[]>;
 }
 
 type EntryDoc = {
@@ -437,6 +439,11 @@ export function createMongoLedgerStore(): LedgerStore {
       const iid = new Types.ObjectId(invoiceId);
       if (!(await Invoices.exists({ _id: iid, businessId: bid }))) return null;
       const rows = await Entries.find({ businessId: bid, invoiceId: iid }).sort({ createdAt: -1, _id: -1 }).lean();
+      return rows.map(toEntry);
+    },
+
+    async entries(businessId) {
+      const rows = await Entries.find({ businessId: new Types.ObjectId(businessId) }).sort({ date: 1, createdAt: 1 }).lean();
       return rows.map(toEntry);
     },
 

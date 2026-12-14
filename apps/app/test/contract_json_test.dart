@@ -52,7 +52,8 @@ void main() {
         ..language = Language.te
         ..reminderDefaults.enabled = false
         ..reminderDefaults.daysFromDue.replace([3])
-        ..monthStartDay = 15,
+        ..monthStartDay = 15
+        ..keepBills = KeepBills.tenYears,
     );
     expect(standardSerializers.serializeWith(BusinessUpdate.serializer, settings), {
       'name': 'Lakshmi Kirana',
@@ -69,6 +70,7 @@ void main() {
         'daysFromDue': [3],
       },
       'monthStartDay': 15,
+      'keepBills': 'ten_years',
     });
   });
 

@@ -9,8 +9,9 @@ import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../reminders/reminder_settings.dart';
 import 'shop_details.dart';
+import 'your_data.dart';
 
-/// Account (sign out), shop details, payment reminders, theme and language.
+/// Account (sign out), shop details, payment reminders, theme and language, and the shop's data.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -112,6 +113,10 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (ref.watch(sessionProvider) case SignedIn(:final session) when session.business != null) ...[
+              const SizedBox(height: Space.lg),
+              YourData(business: session.business!, deletionDate: session.user.deletionDate),
+            ],
           ],
         ),
       ),

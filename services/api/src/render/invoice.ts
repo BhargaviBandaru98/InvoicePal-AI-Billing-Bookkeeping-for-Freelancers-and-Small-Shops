@@ -30,7 +30,9 @@ export type RenderMode =
   /** The customer's page: fonts from /assets/, a PDF button; no scripts. */
   | { kind: 'page'; pdfUrl: string }
   /** The PDF: fonts embedded, no network. */
-  | { kind: 'pdf' };
+  | { kind: 'pdf' }
+  /** A page in the shop's own copy of its data (D36): nothing to load, so the computer's fonts. */
+  | { kind: 'copy' };
 
 const addressLines = (a: Address): string[] =>
   [a.line1, a.line2 ?? '', `${a.city} - ${a.pincode}`].filter((l) => l.trim() !== '').map(esc);
@@ -128,7 +130,7 @@ export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: Rende
       ? `<tr><td>${esc(t(lang, 'roundOff'))}</td><td class="num">${rupees(totals.roundOffPaise)}</td></tr>`
       : '';
 
-  const fonts = fontFaces(mode.kind === 'page' ? 'linked' : 'embedded');
+  const fonts = mode.kind === 'copy' ? '' : fontFaces(mode.kind === 'page' ? 'linked' : 'embedded');
   const cancelledDate = invoice.cancelledAt ? indianDate(indiaDate(invoice.cancelledAt)) : '';
 
   return `<!DOCTYPE html>

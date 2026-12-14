@@ -16,6 +16,8 @@ export type SystemJob =
   /** Every morning; it adds a notify job for each business with a device (D26). */
   | { name: 'reminders.sweep'; data: Record<string, never> }
   | { name: 'reminders.notify'; data: { businessId: string } }
+  /** Every night: deletes accounts whose day has come and bills past their years (D36). */
+  | { name: 'data.erase'; data: Record<string, never> }
   /** The owner asked for the short text about a month (D33). */
   | { name: 'insights.explain'; data: ReportJobData };
 
@@ -56,6 +58,15 @@ export function createSystemQueue(base: QueueBase): Queue<SystemJob['data'], unk
       removeOnFail: false,
     },
   });
+}
+
+/** Runs the nightly deletion (D36) at 3 am in India, when nobody is billing. */
+export async function scheduleErasure(queue: ReturnType<typeof createSystemQueue>): Promise<void> {
+  await queue.upsertJobScheduler(
+    'data.erase',
+    { pattern: '0 3 * * *', tz: 'Asia/Kolkata' },
+    { name: 'data.erase', data: {} },
+  );
 }
 
 /** The jobs that tell owners their reminders are waiting (D26), on the system queue. */

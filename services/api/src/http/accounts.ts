@@ -2,8 +2,9 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import type { TokenVerifier } from '../auth/verifier.js';
 import type { AccountStore, BusinessRecord, UserRecord } from '../data/accounts.js';
 import { sendError } from './errors.js';
+import { addDays, indiaDate } from '../domain/invoice.js';
 import type { RateLimiter } from './rate-limit.js';
-import { setupSchema, toDetails, updateSchema } from './validation.js';
+import { accountDeletionSchema, setupSchema, toDetails, updateSchema } from './validation.js';
 
 export type AccountDeps = {
   verifier: TokenVerifier;
@@ -11,6 +12,8 @@ export type AccountDeps = {
   rateLimit: RateLimiter;
   /** Google accounts of InvoicePal's own staff, in lower case (D23). */
   staffEmails: ReadonlySet<string>;
+  /** The clock; tests pin it to a date. */
+  now?: () => Date;
 };
 
 /** Sign-in attempts allowed per Firebase account per window (NFR: rate limits on sign-in). */
@@ -19,6 +22,9 @@ const SESSION_WINDOW_SECONDS = 600;
 /** Requests of one account per minute on all routes together (D35): far above what the app sends, polling included. */
 const USER_LIMIT = 300;
 const USER_WINDOW_SECONDS = 60;
+
+/** How long the owner can change their mind after asking to delete the account (D36). */
+const DELETION_DAYS = 30;
 
 /** verifiedEmail comes from the sign-in token, never from our database. */
 export type Authed = { user: UserRecord; verifiedEmail: string | null };
@@ -33,6 +39,7 @@ const userJson = (u: UserRecord) => ({
   phone: u.phone,
   appLanguage: u.appLanguage,
   termsAcceptedAt: u.termsAcceptedAt ? u.termsAcceptedAt.toISOString() : null,
+  deletionDate: u.deletionDate,
 });
 
 const businessJson = (b: BusinessRecord) => ({
@@ -48,6 +55,7 @@ const businessJson = (b: BusinessRecord) => ({
   language: b.language,
   reminderDefaults: b.reminderDefaults,
   monthStartDay: b.monthStartDay,
+  keepBills: b.keepBills,
 });
 
 const sessionJson = (user: UserRecord, business: BusinessRecord | null, staff: boolean) => ({
@@ -89,6 +97,7 @@ export function requireUser(deps: Pick<AccountDeps, 'verifier' | 'store' | 'rate
 export function accountRoutes(deps: AccountDeps): Router {
   const router = Router();
   const auth = requireUser(deps);
+  const now = deps.now ?? (() => new Date());
 
   router.post('/auth/session', auth, async (req, res: Response<unknown, Authed>) => {
     const { user } = res.locals;
@@ -105,6 +114,24 @@ export function accountRoutes(deps: AccountDeps): Router {
     const { user } = res.locals;
     res.json(sessionJson(user, await deps.store.findBusiness(user.id), isStaff(deps, res.locals)));
   });
+
+  const setDeletion = async (res: Response<unknown, Authed>, date: string | null) => {
+    const user = await deps.store.setDeletionDate(res.locals.user.id, date);
+    res.json(sessionJson(user, await deps.store.findBusiness(user.id), isStaff(deps, res.locals)));
+  };
+
+  router.post('/account/deletion', auth, async (req, res: Response<unknown, Authed>) => {
+    const parsed = accountDeletionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, toDetails(parsed.error));
+      return;
+    }
+    const date = addDays(indiaDate(now()), DELETION_DAYS);
+    await setDeletion(res, date);
+    req.log.info({ userId: res.locals.user.id, date }, 'account deletion asked for');
+  });
+
+  router.delete('/account/deletion', auth, async (_req, res: Response<unknown, Authed>) => setDeletion(res, null));
 
   router.get('/business', auth, async (req, res: Response<unknown, Authed>) => {
     const business = await deps.store.findBusiness(res.locals.user.id);
