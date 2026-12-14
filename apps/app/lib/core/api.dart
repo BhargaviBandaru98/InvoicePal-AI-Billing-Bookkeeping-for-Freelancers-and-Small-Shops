@@ -164,8 +164,11 @@ abstract class AgentRunsApi {
   Future<AgentRunDetail> run(String id);
 }
 
+/// A free server that slept takes about a minute to answer (D37).
+const _patience = Duration(seconds: 90);
+
 InvoicepalApi _client(AuthService auth) => InvoicepalApi(
-      basePathOverride: AppConfig.apiBaseUrl,
+      dio: Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl, connectTimeout: _patience, receiveTimeout: _patience)),
       interceptors: [_FirebaseTokenInterceptor(auth)],
     );
 

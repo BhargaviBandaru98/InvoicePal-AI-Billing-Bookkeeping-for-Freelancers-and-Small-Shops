@@ -34,6 +34,8 @@ jobs:
         run: npm run test:integration --workspace services/api
       - name: Docker image builds
         run: docker build -f services/api/Dockerfile -t invoicepal-api:ci .
+      - name: API and worker in one container as small as Render's free one (D37), making a PDF
+        run: bash services/api/scripts/small-host.sh
 
   contract:
     name: API contract and Dart client

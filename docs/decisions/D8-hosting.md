@@ -14,6 +14,8 @@ nightly backups rebuild everything on another server.
 **Open (2026-12-11):** Oracle Cloud asks for a credit card (or a debit card that works like one) at
 sign-up, and the owner has only a RuPay debit card. Decide the staging host again before it is needed.
 
+**Demo (2026-12-14):** Render and Firebase Hosting, see [D37](D37-render-demo-host.md). The host for real shops is still open.
+
 **Later:** the same Docker images move to a paid host without code changes.
 
 **Replaced:** AWS ECS Fargate.
