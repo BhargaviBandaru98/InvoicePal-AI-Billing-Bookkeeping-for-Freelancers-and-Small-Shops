@@ -38,3 +38,6 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  # google_fonts finds the fonts here by file name, so they work offline.
+  assets:
+    - assets/fonts/

@@ -11,12 +11,14 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
   developer's computer over a USB cable.
 - Sharing a bill on a phone has "Send PDF": the PDF with its message goes to the phone's share sheet, so to WhatsApp.
   Files (reports, the copy of the data) go there too. New library: `share_plus` (`lib/core/files.dart`).
+- Fonts are inside the app (`apps/app/assets/fonts`, 4.5 MB, with their licences), so it looks right offline. In a browser,
+  Flutter itself still fetches some spare fonts from Google.
 - `docs/run-on-ubuntu.md`: how to run everything on an Ubuntu laptop, and the test APK on a phone.
-- Checks: flutter analyze, 153 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
+- Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
   computer; CI does it) and nothing on a real phone, sign-in above all.
 
 ### Still to do for Phase 7
-- Fonts inside the app; notifications on Android; a photo kept when Android closes the app behind the camera.
+- Notifications on Android; a photo kept when Android closes the app behind the camera.
 - Offline: local database, sync endpoints, bill numbers per device, conflicts, captures waiting for the AI.
 - Release: a real Firebase project with the Android app, a signing key, the deployed API, `SITE_URL`, Play Store.
 

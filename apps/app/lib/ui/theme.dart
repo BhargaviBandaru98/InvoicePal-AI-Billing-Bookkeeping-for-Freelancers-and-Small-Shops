@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
-/// Widget tests set this to false: they run offline, so fonts are not downloaded there.
+/// Widget tests set this to false: their layouts are checked with the plain test font.
 bool loadGoogleFonts = true;
 
 /// Body text: Noto Sans, falling back to Noto Sans Devanagari and Telugu so all three scripts
