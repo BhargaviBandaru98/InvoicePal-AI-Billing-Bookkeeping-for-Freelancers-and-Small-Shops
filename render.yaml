@@ -1,0 +1,56 @@
+# The demo server on Render's free plan (D37): the API and the worker in one service, and Redis.
+# Steps: docs/deploy-render.md. Values marked "sync: false" are typed in Render's dashboard, never here.
+services:
+  - type: keyvalue
+    name: invoicepal-redis
+    plan: free
+    region: singapore
+    ipAllowList: [] # Only from inside Render.
+    maxmemoryPolicy: noeviction # BullMQ must never lose a job.
+
+  - type: web
+    name: invoicepal-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./services/api/Dockerfile
+    dockerContext: .
+    dockerCommand: node dist/all.js
+    healthCheckPath: /v1/health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=256
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: invoicepal-redis
+          property: connectionString
+      - key: FIREBASE_PROJECT_ID
+        value: invoicepal-f8de7
+      - key: CORS_ORIGINS
+        value: https://invoicepal-f8de7.firebaseapp.com,https://invoicepal-f8de7.web.app
+      - key: GROQ_VISION_MODEL
+        value: qwen/qwen3.8-27b
+      - key: AI_DAILY_CAPTURE_LIMIT
+        value: 60
+      - key: MONGODB_URI
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
