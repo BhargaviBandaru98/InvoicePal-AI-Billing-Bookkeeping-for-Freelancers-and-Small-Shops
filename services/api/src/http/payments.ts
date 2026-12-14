@@ -10,7 +10,7 @@ import { sendError } from './errors.js';
 import { idempotencyKeySchema, paymentSchema, shareSchema, udhaarSchema, voidSchema } from './invoice-validation.js';
 import { invalid, recordId, requireBusiness, type WithBusiness } from './masters.js';
 
-export type PaymentDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
+export type PaymentDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> & {
   masters: MasterStore;
   invoices: InvoiceStore;
   ledger: LedgerStore;

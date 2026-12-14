@@ -6,7 +6,7 @@ import { isStaff, requireUser, type AccountDeps, type Authed } from './accounts.
 import { sendError } from './errors.js';
 import { invalid, recordId } from './masters.js';
 
-export type StaffRouteDeps = Pick<AccountDeps, 'verifier' | 'store' | 'staffEmails'> & { staff: StaffStore };
+export type StaffRouteDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit' | 'staffEmails'> & { staff: StaffStore };
 
 export const runListSchema = z.object({
   show: z.enum(RUN_FILTERS).default('all'),

@@ -29,7 +29,7 @@ const KEY = 'captures/b1/audio/00000000-0000-4000-8000-000000000000.webm';
 
 describe('local signed uploads (D20)', () => {
   it('stores a file sent to its link with the type it was signed for', async () => {
-    const url = await files.signPut(KEY, 'audio/webm', 900);
+    const url = await files.signPut(KEY, 'audio/webm', 3, 900);
     expect(url).toMatch(/^http:\/\/localhost:8080\/dev-uploads\?key=/);
     const res = await request(app()).put(pathOf(url)).set('Content-Type', 'audio/webm').send(Buffer.from([1, 2, 3]));
     expect(res.status).toBe(200);
@@ -37,10 +37,13 @@ describe('local signed uploads (D20)', () => {
     expect(await files.head(KEY)).toEqual({ size: 3, contentType: null });
   });
 
-  it('refuses another type, a changed key, a changed signature and an expired link', async () => {
-    const url = await files.signPut(KEY, 'audio/webm', 900);
+  it('refuses another type or size, a changed key, a changed signature and an expired link', async () => {
+    const url = await files.signPut(KEY, 'audio/webm', 1, 900);
     const put = (path: string, type = 'audio/webm') => request(app()).put(path).set('Content-Type', type).send(Buffer.from([1]));
     expect((await put(pathOf(url), 'text/html')).status).toBe(401);
+    const larger = await request(app()).put(pathOf(url)).set('Content-Type', 'audio/webm').send(Buffer.from([1, 2]));
+    expect(larger.status).toBe(401);
+    expect((await put(pathOf(url).replace('size=1', 'size=2'))).status).toBe(401);
     expect((await put(pathOf(url).replace('b1', 'b2'))).status).toBe(401);
     expect((await put(pathOf(url).replace(/sig=.{4}/, 'sig=AAAA'))).status).toBe(401);
     now = NOW + 901_000;
@@ -49,7 +52,7 @@ describe('local signed uploads (D20)', () => {
   });
 
   it('never signs a key outside its folder', async () => {
-    await expect(files.signPut('../outside.webm', 'audio/webm', 900)).rejects.toThrow('outside');
+    await expect(files.signPut('../outside.webm', 'audio/webm', 1, 900)).rejects.toThrow('outside');
   });
 
   it('has no upload route when files are in S3', async () => {

@@ -2,7 +2,21 @@
 
 _Last updated: 2026-12-12_
 
-## Current phase: Phase 5 — Expenses, summary and insights (in progress)
+## Current phase: Phase 6 — Production hardening and web launch (in progress)
+
+### Done in Phase 6 (branch `phase-6/security`, D35)
+- Security review (OWASP Top 10), data-isolation tests over every route of the contract, and limits on every route.
+  What was found and fixed is in D35; tests in `services/api/test/unit/security.test.ts`.
+- Checks: lint, typecheck, 426 API unit tests; signed uploads tried against the real B2 bucket (wrong size and wrong
+  type refused, test file deleted). **Not run here:** the integration tests (CI).
+
+### Still to do for Phase 6
+- **Waiting for a host that needs no credit card (D8):** load test, backups and restore drill, production set-up,
+  monitoring and alerts.
+- Data export and account deletion on request (D35), once the CA confirms how long bills must be kept.
+- The pilot needs real shops, and before it the open checks: CA, Hindi and Telugu speakers, a real Firebase project.
+
+## Phase 5 — Expenses, summary and insights (built; PRs open)
 
 ### Done in Phase 5 (branch `phase-5/expenses`, FR-6.1 by form, FR-6.2, FR-6.3 without the AI, D27)
 - Contract first: `GET`/`POST /v1/expenses` (one month with its totals), `GET`/`PUT`/`DELETE /v1/expenses/:id`,
@@ -42,7 +56,9 @@ _Last updated: 2026-12-12_
 - Most handwritten photos are only about 350 x 500 pixels, far less than a phone takes, so they are a harder test than
   real use. Names in handwritten Hindi and Telugu were often invented at a high confidence.
 - Changed since: the photo prompt `photo-1`, the sums in code, and photos shrunk on the phone (checked in Chrome).
-  **Not measured yet:** the new version has read one of these bills; the rest wait for the model's free daily limit.
+  **Hardly measured yet:** on 2026-12-12 `photo-1` read two of the handwritten ones again before the free limit ran
+  out. A Telugu list stayed as bad as before (3 of 29 names, 19 of 29 quantities); a bill of amounts only was right,
+  as before. The new prompt does not fix handwritten names.
 
 ### Done in Phase 5 (branch `phase-5/expense-photo`, FR-6.1 by photo, FR-6.3 with the AI, asked for by the owner, D30)
 - Contract first: `expense` on captures, `captureId` on expenses, `GET /v1/captures/:id/photo`.
@@ -98,6 +114,11 @@ _Last updated: 2026-12-12_
 - The e2e photo test could not pass in CI: without an AI key the app offers no photo. `e2e/services.ts` now sets a
   stand-in key when there is none.
 - Maven Central refused the Dart generator's download (HTTP 429): CI now tries again after 1 and 2 minutes.
+- Two vendors saved in the same millisecond could be listed in the wrong order: corrected.
+- A Phase 3 test expected a fixed due date and failed from 13 December on: corrected from `phase-5/expense-voice` up.
+  The branches before it (`phase-3/ledger-agent` to `phase-5/expense-photo`) still have it, so a new CI run there
+  fails on that one test until the later branches are merged. All unit tests were also run with the clock 3, 120 and
+  400 days ahead.
 
 ### Next
 - Phase 5 is built. Before it is closed: CI on its branches, and the bills below.

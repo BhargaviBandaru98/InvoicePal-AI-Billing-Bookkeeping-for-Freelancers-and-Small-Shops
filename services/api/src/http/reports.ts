@@ -16,7 +16,7 @@ import { sendError } from './errors.js';
 import { monthSchema } from './expense-validation.js';
 import { invalid, requireBusiness, type WithBusiness } from './masters.js';
 
-export type ReportDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
+export type ReportDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> & {
   reports: ReportStore;
   expenses: ExpenseStore;
   files: FileStore;

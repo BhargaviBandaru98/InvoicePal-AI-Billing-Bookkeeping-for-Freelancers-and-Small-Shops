@@ -10,7 +10,7 @@ import { expenseMonthSchema, expenseSchema } from './expense-validation.js';
 import { idempotencyKeySchema } from './invoice-validation.js';
 import { invalid, recordId, requireBusiness, type WithBusiness } from './masters.js';
 
-export type ExpenseDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
+export type ExpenseDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> & {
   expenses: ExpenseStore;
   captures: Pick<CaptureStore, 'get'>;
   now?: () => Date;

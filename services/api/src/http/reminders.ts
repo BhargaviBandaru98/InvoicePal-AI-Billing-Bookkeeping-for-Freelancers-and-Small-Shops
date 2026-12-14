@@ -12,7 +12,7 @@ import { sendError } from './errors.js';
 import { invalid, recordId, requireBusiness, type WithBusiness } from './masters.js';
 import { deviceSchema, reminderActionSchema, reminderChangeSchema } from './reminder-validation.js';
 
-export type ReminderDeps = Pick<AccountDeps, 'verifier' | 'store'> & {
+export type ReminderDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> & {
   invoices: InvoiceStore;
   reminders: ReminderStore;
   /** Where the owner is notified (D26). */

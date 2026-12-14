@@ -106,17 +106,27 @@ export function createApp(deps: AppDeps): Express {
       // A customer link's token opens the bill, so it never reaches the logs: not in the address, and not in
       // the Referer a browser sends when the bill page loads its fonts.
       serializers: {
-        req: (req: { url: string; headers?: Record<string, unknown> }) => {
+        req: (req: { url: string; query?: unknown; headers?: Record<string, unknown> }) => {
           const referer = req.headers?.referer;
+          const { query: _query, ...rest } = req;
           return {
-            ...req,
-            url: hideLinkToken(req.url),
+            ...rest,
+            // Without what is asked after the "?": a search can be a customer's name or phone number.
+            url: hideLinkToken(req.url.split('?', 1)[0] ?? ''),
             ...(typeof referer === 'string' ? { headers: { ...req.headers, referer: hideLinkToken(referer) } } : {}),
           };
         },
       },
     }),
   );
+  // For every answer (D35). The customer's bill pages set their own, wider content policy.
+  app.use((_req, res, next) => {
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('strict-transport-security', 'max-age=31536000');
+    res.setHeader('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+    next();
+  });
+
   // CORS for the Flutter web app: only listed origins, and only what the app needs.
   const allowed = new Set(deps.corsOrigins ?? []);
   app.use((req, res, next) => {
@@ -139,6 +149,10 @@ export function createApp(deps: AppDeps): Express {
   app.use(express.json({ limit: '100kb' }));
 
   const v1 = express.Router();
+  v1.use((_req, res, next) => {
+    res.setHeader('cache-control', 'private, no-store');
+    next();
+  });
 
   v1.get('/health', (_req, res) => {
     res.json({ status: 'ok', version: deps.version });
@@ -257,6 +271,12 @@ export function createApp(deps: AppDeps): Express {
     }
     if (type === 'entity.too.large') {
       sendError(res, 413, 'payload_too_large', 'Request body is too large', req.id);
+      return;
+    }
+    // A request Express itself could not read: a broken %-code in the address, an unknown charset or encoding.
+    const status = typeof err === 'object' && err !== null && 'status' in err ? Number(err.status) : 500;
+    if (status >= 400 && status < 500) {
+      sendError(res, status, 'validation_failed', 'The request could not be read', req.id);
       return;
     }
     req.log.error({ err }, 'unhandled error');

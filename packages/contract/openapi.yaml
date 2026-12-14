@@ -8,7 +8,8 @@ info:
     error shape; Phase 1 adds sign-in and business setup; Phase 2 adds customers, items,
     invoices, payments and the udhaar ledger; Phase 3 adds captures (bills read from text,
     and later voice and photos).
-    Each later phase adds its endpoints here first.
+    Each later phase adds its endpoints here first. Every signed-in operation can also answer 429 with
+    rate_limited and a Retry-After header: an account has 300 requests a minute (D35).
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -1483,7 +1484,7 @@ paths:
       summary: A short-lived link to upload a voice note or photo straight to file storage (FR-1.1, D20)
       description: >-
         The app PUTs the file to uploadUrl with the headers given, then creates a capture with the fileKey. The link
-        works for 15 minutes; the file must be of the type and no larger than the size given here.
+        works for 15 minutes; storage refuses a file of another type or size than given here.
       security:
         - firebaseIdToken: []
       requestBody:
