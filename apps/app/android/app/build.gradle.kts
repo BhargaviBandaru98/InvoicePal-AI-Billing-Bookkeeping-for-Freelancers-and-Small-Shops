@@ -15,7 +15,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "in.invoicepal.invoicepal_app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +28,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // The project's own key, given by the "Android APK" workflow (docs/android-apk.md).
+    val keyFile = System.getenv("ANDROID_KEY_FILE")
+    if (keyFile != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keyFile)
+            storeType = "pkcs12"
+            storePassword = System.getenv("ANDROID_KEY_PASSWORD")
+            keyAlias = "invoicepal"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the key, the debug one, so `flutter run --release` works.
+            signingConfig = signingConfigs.getByName(if (keyFile != null) "release" else "debug")
         }
     }
 }
