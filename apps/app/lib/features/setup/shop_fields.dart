@@ -65,7 +65,8 @@ BusinessUpdate wholeBusiness(Business b) => BusinessUpdate(
     ..reminderDefaults.replace(b.reminderDefaults)
     ..monthStartDay = b.monthStartDay
     ..keepBills = b.keepBills
-    ..keepBillsYears = b.keepBillsYears,
+    ..keepBillsYears = b.keepBillsYears
+    ..billStyle = b.billStyle?.toBuilder(),
 );
 
 /// One text field of the shop. [check] returns what is wrong; without it the field must not be empty.

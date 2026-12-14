@@ -175,6 +175,7 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
           gstin: business.gstin,
           phone: business.billPhone,
           line: business.billLine,
+          style: business.billStyle,
         },
         prefix: business.invoicePrefix,
         // The customer's language, or the shop's bill language for a walk-in sale (FR-8.2).

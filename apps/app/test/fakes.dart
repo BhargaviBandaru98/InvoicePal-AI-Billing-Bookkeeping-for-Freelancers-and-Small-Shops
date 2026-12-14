@@ -112,7 +112,8 @@ class FakeAccountApi implements AccountApi {
           ..reminderDefaults.replace(change.reminderDefaults)
           ..monthStartDay = change.monthStartDay
           ..keepBills = change.keepBills
-          ..keepBillsYears = change.keepBillsYears);
+          ..keepBillsYears = change.keepBillsYears
+          ..billStyle = change.billStyle?.toBuilder());
       });
 
   int exports = 0;

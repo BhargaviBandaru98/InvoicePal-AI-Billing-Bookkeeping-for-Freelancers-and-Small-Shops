@@ -66,6 +66,7 @@ const issueFields = (d: DraftFields, financialYear = '2026-27'): IssueFields => 
     gstin: null,
     phone: '9876543210',
     line: 'FSSAI 12345678901234',
+    style: null,
   },
   prefix: 'INV',
   language: 'te',

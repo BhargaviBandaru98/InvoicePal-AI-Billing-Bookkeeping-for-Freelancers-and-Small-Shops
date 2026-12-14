@@ -109,6 +109,19 @@ describe('changing the business', () => {
     expect(res.body).toMatchObject({ name: 'Lakshmi Stores', invoicePrefix: 'INV', stateCode: '36', billPhone: null, billLine: null });
   });
 
+  it('saves how bills look, and an app that does not send it changes nothing (D38)', async () => {
+    const app = newApp();
+    await request(app).post('/v1/business').set(as('a')).send(validSetup());
+    const billStyle = { layout: 'letterhead', color: 'maroon', font: 'serif', heading: ' Wholesale & retail ' };
+    const saved = { ...billStyle, heading: 'Wholesale & retail' };
+    expect((await change(app, 'a', { billStyle })).body.billStyle).toEqual(saved);
+    expect((await change(app, 'a', { billStyle: undefined })).body.billStyle).toEqual(saved);
+    expect((await change(app, 'a', { billStyle: { ...billStyle, heading: ' ' } })).body.billStyle.heading).toBeNull();
+    for (const wrong of [{ color: 'red;}' }, { layout: 'x' }, { heading: 'x'.repeat(81) }, { css: 'x' }]) {
+      expect((await change(app, 'a', { billStyle: { ...billStyle, ...wrong } })).status).toBe(400);
+    }
+  });
+
   it('refuses a record with a field missing, or a wrong phone number', async () => {
     const app = newApp();
     await request(app).post('/v1/business').set(as('a')).send(validSetup());

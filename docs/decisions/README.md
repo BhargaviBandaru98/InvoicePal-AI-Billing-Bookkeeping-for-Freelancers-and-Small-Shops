@@ -42,3 +42,4 @@ changes only by editing both, with the new reason and the date.
 | [D35](D35-security-review.md) | Security review before launch | Reviewed 2026-12-12 |
 | [D36](D36-data-rights.md) | How long bills are kept, a copy of the data, and deleting the account | Decided 2026-12-14 |
 | [D37](D37-render-demo-host.md) | The demo runs on Render and Firebase Hosting | Decided 2026-12-14 |
+| [D38](D38-bill-design.md) | Bill design: the shop's own look | Decided 2026-12-15 |

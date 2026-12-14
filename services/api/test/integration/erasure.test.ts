@@ -45,6 +45,7 @@ async function shop(uid: string, keepBills: KeepBills = 'eight_years', keepBills
     monthStartDay: 1,
     keepBills,
     keepBillsYears,
+    billStyle: { layout: 'plain', color: 'black', font: 'sans', heading: null },
     ownerPhone: '9876543210',
     appLanguage: 'en',
   });

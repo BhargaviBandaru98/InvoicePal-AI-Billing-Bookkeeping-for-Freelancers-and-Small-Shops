@@ -2353,6 +2353,8 @@ components:
           $ref: '#/components/schemas/KeepBills'
         keepBillsYears:
           $ref: '#/components/schemas/KeepBillsYears'
+        billStyle:
+          $ref: '#/components/schemas/BillStyle'
     KeepBills:
       type: string
       enum: [eight_years, ten_years, always]
@@ -2366,6 +2368,33 @@ components:
       description: >-
         The owner's own number of years (D36), which then counts instead of keepBills; only with keepBills always. Null
         or left out: keepBills counts.
+    BillStyle:
+      type: object
+      required: [layout, color, font, heading]
+      additionalProperties: false
+      description: >-
+        How the shop's bills look (D38). It changes only the look: the shop's name and everything GST asks for are always
+        printed. Copied onto a bill when issued. Left out of an update, the saved one stays.
+      properties:
+        layout:
+          $ref: '#/components/schemas/BillLayout'
+        color:
+          $ref: '#/components/schemas/BillColor'
+        font:
+          $ref: '#/components/schemas/BillFont'
+        heading:
+          type: ['string', 'null']
+          maxLength: 80
+          description: The owner's own line above the shop's name, such as what the shop sells. Null prints none.
+    BillLayout:
+      type: string
+      enum: [plain, letterhead, bill_book]
+    BillColor:
+      type: string
+      enum: [black, blue, green, maroon]
+    BillFont:
+      type: string
+      enum: [sans, serif]
     AccountDeletion:
       type: object
       required: [confirm]
@@ -2433,6 +2462,8 @@ components:
           $ref: '#/components/schemas/KeepBills'
         keepBillsYears:
           $ref: '#/components/schemas/KeepBillsYears'
+        billStyle:
+          $ref: '#/components/schemas/BillStyle'
         ownerPhone:
           $ref: '#/components/schemas/IndianMobile'
         appLanguage:
@@ -2484,6 +2515,8 @@ components:
           $ref: '#/components/schemas/KeepBills'
         keepBillsYears:
           $ref: '#/components/schemas/KeepBillsYears'
+        billStyle:
+          $ref: '#/components/schemas/BillStyle'
     Unit:
       type: string
       description: >-
@@ -3134,6 +3167,11 @@ components:
         line:
           type: ['string', 'null']
           description: The business's billLine; null on bills issued before D28.
+        style:
+          oneOf:
+            - $ref: '#/components/schemas/BillStyle'
+            - type: 'null'
+          description: The business's billStyle; null on bills issued before D38, which stay plain.
     Invoice:
       type: object
       required: [id, status, docType, number, financialYear, invoiceDate, dueDate, customerId, customer,

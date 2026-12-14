@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { KEEP_BILLS, KEEP_YEARS, LANGUAGES } from '../data/accounts.js';
+import {
+  BILL_COLORS,
+  BILL_FONTS,
+  BILL_LAYOUTS,
+  KEEP_BILLS,
+  KEEP_YEARS,
+  LANGUAGES,
+  PLAIN_STYLE,
+} from '../data/accounts.js';
 import { checkGstin, GST_TYPES, gstinRequired, STATE_CODES } from '../domain/gst.js';
 import { reminderScheduleSchema } from './reminder-validation.js';
 
@@ -23,6 +31,18 @@ export const addressSchema = z.strictObject({
 
 // Up to 28, so that every month has the day.
 const monthStartDay = z.number().int().min(1).max(28);
+
+const billStyle = z.strictObject({
+  layout: z.enum(BILL_LAYOUTS),
+  color: z.enum(BILL_COLORS),
+  font: z.enum(BILL_FONTS),
+  heading: z
+    .string()
+    .trim()
+    .max(80)
+    .nullable()
+    .transform((v) => v || null),
+});
 
 const businessFields = {
   name: text(100),
@@ -60,6 +80,7 @@ const businessFields = {
     .nullable()
     .optional()
     .transform((v) => v ?? null),
+  billStyle: billStyle.default(PLAIN_STYLE),
 };
 
 type GstFields = { gstType: (typeof GST_TYPES)[number]; gstin: string | null; stateCode: string };
@@ -117,6 +138,7 @@ export const updateSchema = z
       .transform((v) => v || null),
     monthStartDay,
     keepBills: z.enum(KEEP_BILLS),
+    billStyle: billStyle.optional(),
   })
   .superRefine(checkGstFields)
   .superRefine(checkKeepBills);

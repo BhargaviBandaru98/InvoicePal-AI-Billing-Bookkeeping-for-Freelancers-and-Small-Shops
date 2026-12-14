@@ -56,6 +56,7 @@ async function issuedBill(invoices: ReturnType<typeof memoryInvoices>) {
         gstin: null,
         phone: null,
         line: null,
+        style: null,
       },
       prefix: 'INV',
       language: 'hi',

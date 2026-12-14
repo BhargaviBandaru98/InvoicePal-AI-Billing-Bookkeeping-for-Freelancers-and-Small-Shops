@@ -60,6 +60,7 @@ const shop: BusinessRecord = {
   language: 'en',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
   monthStartDay: 1, keepBills: 'eight_years', keepBillsYears: null,
+  billStyle: { layout: 'plain', color: 'black', font: 'sans', heading: null },
 };
 const accounts = { getBusiness: async (id: string) => (id === shopA ? shop : null) };
 let keys = 0;

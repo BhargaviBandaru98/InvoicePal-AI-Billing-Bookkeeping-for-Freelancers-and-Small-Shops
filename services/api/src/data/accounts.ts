@@ -28,6 +28,36 @@ export type UserRecord = {
   deletionDate: string | null;
 };
 
+/** How the shop's bills look (D38). */
+export const BILL_LAYOUTS = ['plain', 'letterhead', 'bill_book'] as const;
+export const BILL_COLORS = ['black', 'blue', 'green', 'maroon'] as const;
+export const BILL_FONTS = ['sans', 'serif'] as const;
+export type BillStyle = {
+  layout: (typeof BILL_LAYOUTS)[number];
+  color: (typeof BILL_COLORS)[number];
+  font: (typeof BILL_FONTS)[number];
+  /** The owner's own line above the shop's name. */
+  heading: string | null;
+};
+export const PLAIN_STYLE: BillStyle = { layout: 'plain', color: 'black', font: 'sans', heading: null };
+
+export const billStyleSchema = new Schema<BillStyle>(
+  {
+    layout: { type: String, enum: BILL_LAYOUTS, required: true },
+    color: { type: String, enum: BILL_COLORS, required: true },
+    font: { type: String, enum: BILL_FONTS, required: true },
+    heading: { type: String, default: null },
+  },
+  { _id: false },
+);
+
+export const toBillStyle = (s: BillStyle): BillStyle => ({
+  layout: s.layout,
+  color: s.color,
+  font: s.font,
+  heading: s.heading ?? null,
+});
+
 export type BusinessFields = {
   name: string;
   address: Address;
@@ -46,7 +76,11 @@ export type BusinessFields = {
   keepBills: KeepBills;
   /** Counts instead of keepBills when set. keepBills is then always, so an app that does not know it deletes nothing. */
   keepBillsYears: number | null;
+  billStyle: BillStyle;
 };
+
+/** An app that does not know the bill's look leaves it out, and the saved one stays (D38). */
+export type BusinessChange = Omit<BusinessFields, 'billStyle'> & { billStyle?: BillStyle | undefined };
 
 export type BusinessRecord = BusinessFields & { id: string };
 
@@ -61,7 +95,7 @@ export interface AccountStore {
   getBusiness(businessId: string): Promise<BusinessRecord | null>;
   /** Creates the business and saves the owner's phone, language and consent together. Null if one exists. */
   setUpBusiness(ownerId: string, input: SetupInput): Promise<{ user: UserRecord; business: BusinessRecord } | null>;
-  updateBusiness(ownerId: string, fields: BusinessFields): Promise<BusinessRecord | null>;
+  updateBusiness(ownerId: string, fields: BusinessChange): Promise<BusinessRecord | null>;
   /** Sets the day the account is deleted, keeping one set earlier; null keeps the account after all (D36). */
   setDeletionDate(userId: string, date: string | null): Promise<UserRecord>;
 }
@@ -117,6 +151,7 @@ const businessSchema = new Schema<BusinessDoc>(
     monthStartDay: { type: Number, min: 1, max: 28, default: 1 },
     keepBills: { type: String, enum: KEEP_BILLS, default: 'eight_years' },
     keepBillsYears: { type: Number, min: KEEP_YEARS.min, max: KEEP_YEARS.max, default: null },
+    billStyle: { type: billStyleSchema, default: () => ({ ...PLAIN_STYLE }) },
   },
   { timestamps: true },
 );
@@ -163,6 +198,8 @@ const toBusiness = (doc: BusinessDoc & { _id: Types.ObjectId }): BusinessRecord 
   // ... nor this before D36.
   keepBills: doc.keepBills ?? 'eight_years',
   keepBillsYears: doc.keepBillsYears ?? null,
+  // ... nor this before D38.
+  billStyle: doc.billStyle ? toBillStyle(doc.billStyle) : { ...PLAIN_STYLE },
 });
 
 const DUPLICATE_KEY = 11000;
@@ -216,11 +253,11 @@ export function createMongoAccountStore(): AccountStore {
     },
 
     async updateBusiness(ownerId, fields) {
-      const { address, ...rest } = fields;
+      const { address, billStyle, ...rest } = fields;
       const doc = await Businesses.findOneAndUpdate(
         { ownerId: new Types.ObjectId(ownerId) },
         // Replace the address as a whole so a removed line2 does not linger.
-        { $set: { ...rest, address } },
+        { $set: { ...rest, address, ...(billStyle ? { billStyle } : {}) } },
         { returnDocument: 'after', lean: true, runValidators: true },
       );
       return doc ? toBusiness(doc) : null;
