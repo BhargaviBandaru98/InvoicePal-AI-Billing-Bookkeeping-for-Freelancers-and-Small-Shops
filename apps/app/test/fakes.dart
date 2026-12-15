@@ -458,11 +458,22 @@ class FakeInvoiceApi implements InvoiceApi {
         return invoice;
       });
 
+  PaymentMode? lastPaidNow;
+
   @override
-  Future<Invoice> issue(String id) => _answer(() {
+  Future<Invoice> issue(String id, {PaymentMode? paidNow}) => _answer(() {
         final old = _find(id);
         if (old.status != InvoiceStatus.draft) throw const ApiError('invalid_state');
         if (old.lines.isEmpty) throw const ApiError('validation_failed', fields: {'lines': 'Add at least one line'});
+        // Udhaar needs a customer with a number (D40).
+        final buyer = masters?.customers.where((c) => c.id == old.customerId).firstOrNull;
+        if (paidNow == null && old.customerId == null) {
+          throw const ApiError('validation_failed', fields: {'customerId': 'Paid now or a customer'});
+        }
+        if (paidNow == null && buyer != null && buyer.whatsapp == null) {
+          throw const ApiError('validation_failed', fields: {'customerWhatsapp': 'Add a number'});
+        }
+        lastPaidNow = paidNow;
         final number = 'INV/2026-27/${(_number++).toString().padLeft(4, '0')}';
         final invoice = old.rebuild((b) => b
           ..status = InvoiceStatus.issued
@@ -475,7 +486,9 @@ class FakeInvoiceApi implements InvoiceApi {
           ..seller.gstType = business.gstType
           ..seller.gstin = business.gstin
           ..language = masters?.customers.where((c) => c.id == old.customerId).firstOrNull?.language ?? business.language
-          ..issuedAt = DateTime.utc(2026, 12, 11, 5));
+          ..issuedAt = DateTime.utc(2026, 12, 11, 5)
+          ..status = paidNow == null ? InvoiceStatus.issued : InvoiceStatus.paid
+          ..paidPaise = paidNow == null ? 0 : old.totals.totalPaise);
         _put(invoice);
         if (invoice.customerId case final c?) onLedgerChange?.call(c);
         return _find(id);

@@ -244,6 +244,40 @@ void main() {
       expect(find.text('Cancel bill'), findsOneWidget);
     });
 
+    testWidgets('a walk-in sale is paid now; udhaar needs a customer with a number (D40)', (tester) async {
+      final shop = regularShop(customer: ravi().rebuild((b) => b..whatsapp = null));
+      await openEditor(tester, shop, size: phone);
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await tapText(tester, 'Confirm and issue');
+      await tapText(tester, 'Udhaar (pay later)');
+      expect(find.text('For udhaar, choose the customer, so you can remind them.'), findsOneWidget);
+      final issue = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Confirm and issue'),
+      );
+      expect(tester.widget<FilledButton>(issue).onPressed, isNull);
+      await tapText(tester, 'Paid now');
+      await tapText(tester, 'UPI');
+      await tapText(tester, 'Confirm and issue');
+      expect(shop.invoices.lastPaidNow, PaymentMode.upi);
+      expect(shop.invoices.invoices.single.status, InvoiceStatus.paid);
+    });
+
+    testWidgets('udhaar for a customer without a number says to add one', (tester) async {
+      final shop = regularShop(customer: ravi().rebuild((b) => b..whatsapp = null));
+      await openEditor(tester, shop);
+      await tester.tap(find.byTooltip('Choose customer'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Ravi');
+      await tapText(tester, 'Add item');
+      await tapText(tester, 'Rice');
+      await tapText(tester, 'Confirm and issue');
+      await tapText(tester, 'Confirm and issue');
+      expect(find.textContaining("add this customer's WhatsApp number"), findsOneWidget);
+      expect(shop.invoices.invoices.single.status, InvoiceStatus.draft);
+    });
+
     testWidgets('Issue with no items says what is missing', (tester) async {
       final shop = regularShop();
       await openEditor(tester, shop);

@@ -50,9 +50,15 @@ const draft = (over: Record<string, unknown> = {}) => ({
 
 const create = (body: object, uid = 'a', k = key()) =>
   request(app).post('/v1/invoices').set(as(uid)).set('Idempotency-Key', k).send(body);
-const issue = (id: string, uid = 'a') => request(app).post(`/v1/invoices/${id}/issue`).set(as(uid)).send();
+/** Walk-in bills in these tests are paid now (D40); a bill of a customer is left as udhaar. */
+/** A walk-in bill is paid now (D40); a bill of a customer is left as udhaar. */
+const issue = async (id: string, uid = 'a') => {
+  const bill = (await request(app).get(`/v1/invoices/${id}`).set(as(uid))).body as { customerId?: string | null };
+  const body = bill.customerId === null ? { paidNow: { mode: 'cash' } } : {};
+  return request(app).post(`/v1/invoices/${id}/issue`).set(as(uid)).send(body);
+};
 const addCustomer = async (body: object) =>
-  (await request(app).post('/v1/customers').set(as('a')).send(body)).body as {
+  (await request(app).post('/v1/customers').set(as('a')).send({ whatsapp: '9000000001', ...body })).body as {
     id: string;
   };
 const addItem = async (body: object) =>
@@ -294,7 +300,7 @@ describe('issue (FR-2.3, FR-3.4, FR-9.1)', () => {
     // The customer is renamed before Issue: the invoice gets the name as it is at Issue.
     await request(app).put(`/v1/customers/${customer.id}`).set(as('a')).send({
       name: 'Ravi Kumar',
-      whatsapp: null,
+      whatsapp: '9000000001',
       gstin: null,
       stateCode: '36',
       address: null,
@@ -376,8 +382,10 @@ describe('issue (FR-2.3, FR-3.4, FR-9.1)', () => {
       unit: 'PCS',
       stockQty: 10000,
     });
+    const buyer = await addCustomer({ name: 'Ravi', stateCode: '36' });
     const made = await create(
       draft({
+        customerId: buyer.id,
         lines: [line({ itemId: tracked.id, qty: 1000 }), line({ itemId: untracked.id, qty: 1000 })],
       }),
     );
@@ -409,6 +417,32 @@ describe('issue (FR-2.3, FR-3.4, FR-9.1)', () => {
     const made = await create(draft());
     const res = await request(app).post(`/v1/invoices/${made.body.id}/cancel`).set(as('a')).send({ reason: null });
     expect(res.status).toBe(409);
+  });
+});
+
+describe('udhaar needs a customer with a number (D40)', () => {
+  const issueWith = (id: string, body: object) => request(app).post(`/v1/invoices/${id}/issue`).set(as('a')).send(body);
+
+  it('refuses an unpaid walk-in bill, and records a paid one as paid, once', async () => {
+    const made = await create(draft());
+    const unpaid = await issueWith(made.body.id, {});
+    expect(unpaid.status).toBe(400);
+    expect(unpaid.body.error.details[0].path).toBe('customerId');
+    const paid = await issueWith(made.body.id, { paidNow: { mode: 'upi' } });
+    expect(paid.body).toMatchObject({ status: 'paid', paidPaise: paid.body.totals.totalPaise });
+    // Sent again: nothing more is recorded.
+    expect((await issueWith(made.body.id, { paidNow: { mode: 'upi' } })).status).toBe(409);
+    const entries = (await request(app).get(`/v1/invoices/${made.body.id}/payments`).set(as('a'))).body;
+    expect(entries.data ?? entries).toHaveLength(1);
+  });
+
+  it("refuses udhaar for a customer without a WhatsApp number, unless paid now", async () => {
+    const noNumber = (await request(app).post('/v1/customers').set(as('a')).send({ name: 'Mani', stateCode: '36' })).body;
+    const made = await create(draft({ customerId: noNumber.id }));
+    const res = await issueWith(made.body.id, {});
+    expect(res.body.error.details[0].path).toBe('customerWhatsapp');
+    expect((await issueWith(made.body.id, { paidNow: { mode: 'cash' } })).body.status).toBe('paid');
+    expect((await issueWith((await create(draft())).body.id, { paidNow: { mode: 'card' } })).status).toBe(400);
   });
 });
 

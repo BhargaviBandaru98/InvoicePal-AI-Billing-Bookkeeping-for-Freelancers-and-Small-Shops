@@ -217,6 +217,7 @@ export function createApp(deps: AppDeps): Express {
       masters: deps.masters,
       invoices: deps.invoices,
       pdfQueue: deps.pdfQueue,
+      ledger: deps.ledger,
       publicBaseUrl: deps.publicBaseUrl,
       ...(deps.now ? { now: deps.now } : {}),
     }),
