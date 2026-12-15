@@ -820,7 +820,18 @@ class FakeExpenseApi implements ExpenseApi {
       ..ownCategory = f.ownCategory
       ..mode = f.mode
       ..note = f.note
-      ..captureId = f.captureId,
+      ..captureId = f.captureId
+      // The fake knows no items: the name is the ID (D39).
+      ..stockLines.replace([
+        for (final s in f.stockLines ?? <StockLineInput>[])
+          StockLine(
+            (l) => l
+              ..itemId = s.itemId
+              ..name = s.itemId
+              ..unit = Unit.KGS
+              ..qty = s.qty,
+          ),
+      ]),
   );
 
   void _check() {

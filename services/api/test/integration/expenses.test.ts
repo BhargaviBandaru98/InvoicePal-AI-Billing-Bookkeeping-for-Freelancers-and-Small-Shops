@@ -4,7 +4,9 @@ import { MongoDBContainer, type StartedMongoDBContainer } from '@testcontainers/
 import mongoose, { Types } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMongoExpenseStore, type ExpenseFields } from '../../src/data/expenses.js';
+import { createMongoMasterStore } from '../../src/data/masters.js';
 import { connectMongo, disconnectMongo } from '../../src/data/mongo.js';
+import { StockMovementModel, type StockMovementDoc } from '../../src/data/stock-movements.js';
 
 let mongo: StartedMongoDBContainer;
 
@@ -33,6 +35,7 @@ const fields = (over: Partial<ExpenseFields> = {}): ExpenseFields => ({
   mode: 'upi',
   note: null,
   captureId: null,
+  stockLines: [],
   ...over,
 });
 
@@ -74,6 +77,37 @@ describe('the expense store', () => {
     expect(await store.remove(shop, expense.id)).toBe(true);
     expect(await store.remove(shop, expense.id)).toBe(false);
     expect((await store.vendors(shop)).map((v) => v.name)).toEqual(['Sri Traders']);
+  });
+
+  it('raises stock by what a purchase brought in, follows its changes, and takes it out when deleted (D39)', async () => {
+    const [mine, other] = [newShop(), newShop()];
+    const masters = createMongoMasterStore();
+    const item = (name: string, trackStock: boolean) =>
+      masters.createItem(mine, {
+        name, aliases: [], hsnSac: null, unit: 'KGS', ratePaise: 6000, rateIncludesTax: true, gstRate: 0,
+        trackStock, lowStockAt: null, stockQty: 5000,
+      });
+    const [rice, dal] = [await item('Rice', true), await item('Dal', false)];
+    const line = (id: string, qty: number) => ({ itemId: id, name: 'x', unit: 'KGS' as const, qty });
+    const stock = async (id: string) => (await masters.getItem(mine, id))?.stockQty;
+
+    const { expense } = await store.create(mine, key(), fields({ stockLines: [line(rice.id, 25000), line(dal.id, 2000)] }));
+    expect(await stock(rice.id)).toBe(30000);
+    expect(await stock(dal.id)).toBe(5000); // not tracked, as with a bill
+    expect((await store.get(mine, expense.id))?.stockLines.map((l) => l.qty)).toEqual([25000, 2000]);
+
+    const { stockLines: _keep, ...noLines } = fields();
+    await store.save(mine, expense.id, noLines);
+    expect(await stock(rice.id)).toBe(30000);
+    await store.save(mine, expense.id, fields({ stockLines: [line(rice.id, 10000)] }));
+    expect(await stock(rice.id)).toBe(15000);
+    expect(await store.save(other, expense.id, fields({ stockLines: [] }))).toBeNull();
+    expect(await stock(rice.id)).toBe(15000);
+    await store.remove(mine, expense.id);
+    expect(await stock(rice.id)).toBe(5000);
+    const Moves: mongoose.Model<StockMovementDoc> = StockMovementModel;
+    const moves = await Moves.find({ refId: new Types.ObjectId(expense.id) }).lean();
+    expect(moves.map((m) => m.qtyChange)).toEqual([25000, -15000, -10000]);
   });
 
   it('keeps every business to its own expenses', async () => {

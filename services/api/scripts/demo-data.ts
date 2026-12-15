@@ -344,6 +344,7 @@ async function main(businessId: string, apply: boolean): Promise<void> {
       date,
       vendor,
       amountPaise: rupees * 100,
+      stockLines: [],
       gstPaise: 0,
       category,
       ownCategory: null,

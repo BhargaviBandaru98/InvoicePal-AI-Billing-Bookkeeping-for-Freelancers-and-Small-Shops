@@ -3,6 +3,8 @@ import { PAYMENT_MODES } from '../data/ledger.js';
 import { EXPENSE_CATEGORIES } from '../domain/expenses.js';
 import { amountSchema, indiaDateSchema, optionalText, recordId } from './invoice-validation.js';
 
+const stockLine = z.strictObject({ itemId: recordId, qty: z.number().int().min(1).max(1_000_000_000_000) });
+
 // Mirrors ExpenseFields and the month parameter in packages/contract/openapi.yaml (D27).
 
 /** A name looked up again later, so two spaces typed instead of one do not make a second name. */
@@ -19,10 +21,19 @@ export const expenseSchema = z
     mode: z.enum(PAYMENT_MODES),
     note: optionalText(200),
     captureId: recordId.nullable(),
+    stockLines: z.array(stockLine).max(50).optional(),
   })
   .refine((e) => e.gstPaise < e.amountPaise, {
     message: 'The GST is included in the amount, so it is less than the amount',
     path: ['gstPaise'],
+  })
+  .refine((e) => !e.stockLines?.length || e.category === 'stock_purchase', {
+    message: 'Only with category stock_purchase',
+    path: ['stockLines'],
+  })
+  .refine((e) => new Set(e.stockLines?.map((l) => l.itemId)).size === (e.stockLines?.length ?? 0), {
+    message: 'Each item once',
+    path: ['stockLines'],
   })
   .refine((e) => e.ownCategory === null || e.category === 'other', {
     message: 'Only with category other',

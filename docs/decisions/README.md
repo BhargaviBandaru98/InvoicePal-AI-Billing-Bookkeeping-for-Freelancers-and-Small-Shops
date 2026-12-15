@@ -43,3 +43,4 @@ changes only by editing both, with the new reason and the date.
 | [D36](D36-data-rights.md) | How long bills are kept, a copy of the data, and deleting the account | Decided 2026-12-14 |
 | [D37](D37-render-demo-host.md) | The demo runs on Render and Firebase Hosting | Decided 2026-12-14 |
 | [D38](D38-bill-design.md) | Bill design: the shop's own look | Decided 2026-12-15 |
+| [D39](D39-stock-from-purchases.md) | Stock from a purchase | Decided 2026-12-15 |

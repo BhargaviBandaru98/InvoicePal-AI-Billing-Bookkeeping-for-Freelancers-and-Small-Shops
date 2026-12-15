@@ -79,7 +79,7 @@ describe('adding an expense (FR-6.1)', () => {
     const k = key();
     const first = await add({ vendor: '  Sri   Traders ', note: ' 10 bags ' }, k);
     expect(first.status).toBe(201);
-    expect(first.body).toEqual({ ...fields, note: '10 bags', id: expect.any(String) });
+    expect(first.body).toEqual({ ...fields, stockLines: [], note: '10 bags', id: expect.any(String) });
     const again = await add({}, k);
     expect(again.status).toBe(200);
     expect(again.body.id).toBe(first.body.id);
@@ -128,7 +128,7 @@ describe('editing and deleting (D27)', () => {
     const change = { date: '2026-11-30', vendor: null, gstPaise: 0, mode: 'cash' };
     const saved = await put(id, change);
     expect(saved.status).toBe(200);
-    expect(saved.body).toEqual({ ...fields, ...change, id });
+    expect(saved.body).toEqual({ ...fields, stockLines: [], ...change, id });
     expect((await put(id, { date: '2026-12-12' })).status).toBe(400);
     expect((await del(id)).status).toBe(204);
     expect((await del(id)).status).toBe(404);
@@ -144,6 +144,41 @@ describe('editing and deleting (D27)', () => {
     expect((await get('/expenses', 'b')).body.expenses).toEqual([]);
     expect((await get('/expense-choices', 'b')).body).toEqual({ vendors: [], ownCategories: [] });
     expect((await get(`/expenses/${id}`)).status).toBe(200);
+  });
+});
+
+describe('stock from a purchase (D39)', () => {
+  const addItem = async (uid: string) =>
+    (
+      await request(app).post('/v1/items').set(as(uid)).send({
+        name: 'Rice', unit: 'KGS', ratePaise: 6050, rateIncludesTax: true, gstRate: 0, trackStock: true, stockQty: 5000,
+      })
+    ).body as { id: string };
+  const stockOf = async (id: string) => (await get(`/items/${id}`)).body.stockQty as number;
+
+  it('raises stock, keeps the item name, and gives it back on delete; an older app changes nothing', async () => {
+    const rice = await addItem('a');
+    const added = await add({ stockLines: [{ itemId: rice.id, qty: 25000 }] });
+    expect(added.status).toBe(201);
+    expect(added.body.stockLines).toEqual([{ itemId: rice.id, name: 'Rice', unit: 'KGS', qty: 25000 }]);
+    expect(await stockOf(rice.id)).toBe(30000);
+    expect((await put(added.body.id)).body.stockLines).toHaveLength(1);
+    expect(await stockOf(rice.id)).toBe(30000);
+    await put(added.body.id, { stockLines: [{ itemId: rice.id, qty: 1000 }] });
+    expect(await stockOf(rice.id)).toBe(6000);
+    await del(added.body.id);
+    expect(await stockOf(rice.id)).toBe(5000);
+  });
+
+  it("refuses lines on another category, an item twice, or another shop's item", async () => {
+    const rice = await addItem('a');
+    const theirs = await addItem('b');
+    const line = { itemId: rice.id, qty: 1000 };
+    expect((await add({ category: 'rent', stockLines: [line] })).body.error.details[0].path).toBe('stockLines');
+    expect((await add({ stockLines: [line, line] })).status).toBe(400);
+    expect((await add({ stockLines: [{ ...line, qty: 0 }] })).status).toBe(400);
+    expect((await add({ stockLines: [{ itemId: theirs.id, qty: 1000 }] })).body.error.details[0].path).toBe('stockLines.0.itemId');
+    expect(await stockOf(rice.id)).toBe(5000);
   });
 });
 

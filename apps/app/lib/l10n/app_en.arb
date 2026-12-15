@@ -2369,5 +2369,17 @@
   "billHeadingHelp": "For example: Wholesale and retail rice, dal and oils.",
   "@billHeadingHelp": {
     "description": "Settings, Bill design (D38)"
+  },
+  "stockBought": "Items bought",
+  "@stockBought": {
+    "description": "Expense form, stock purchase (D39)"
+  },
+  "stockBoughtHelp": "Optional. Each item's stock goes up by what you type; for items that keep stock.",
+  "@stockBoughtHelp": {
+    "description": "Expense form, stock purchase (D39)"
+  },
+  "addStockItem": "Add an item",
+  "@addStockItem": {
+    "description": "Expense form, stock purchase (D39)"
   }
 }

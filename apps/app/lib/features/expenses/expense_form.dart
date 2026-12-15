@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/api.dart';
 import '../../core/session.dart';
 import '../../domain/numbers.dart';
+import '../../domain/units.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
@@ -44,6 +45,16 @@ const _fixed = [
   ExpenseCategory.repairs,
 ];
 const CategoryChoice _other = (ExpenseCategory.other, null);
+
+/// One item a stock purchase brought in (D39), with the quantity typed in the item's own unit.
+class _StockRow {
+  _StockRow(this.itemId, this.name, this.unit, int? qty)
+    : qty = TextEditingController(text: qty == null ? null : formatQuantity(qty));
+  final String itemId;
+  final String name;
+  final Unit unit;
+  final TextEditingController qty;
+}
 
 /// Told the date of each expense saved or deleted, so the list shows its month (D30: the form opens in two places).
 class ExpenseChanged extends Notifier<String?> {
@@ -106,6 +117,9 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
   };
   late CategoryChoice? _category = _expense == null ? _suggested : (_expense.category, _expense.ownCategory);
   late _CategoryFrom _from = _expense == null ? _CategoryFrom.ai : _CategoryFrom.owner;
+  late final List<_StockRow> _stock = [
+    for (final l in _expense?.stockLines ?? <StockLine>[]) _StockRow(l.itemId, l.name, l.unit, l.qty),
+  ];
   List<ExpenseVendor> _vendors = [];
   List<String> _ownCategories = [];
   bool _saving = false;
@@ -179,7 +193,17 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
         ..ownCategory = own
         ..mode = _mode
         ..note = note.isEmpty ? null : note
-        ..captureId = _captureId,
+        ..captureId = _captureId
+        // Other categories bring no stock: lines left from a change of category are dropped.
+        ..stockLines.replace([
+          if (category == ExpenseCategory.stockPurchase)
+            for (final row in _stock)
+              StockLineInput(
+                (s) => s
+                  ..itemId = row.itemId
+                  ..qty = parseQuantity(row.qty.text),
+              ),
+        ]),
     );
     final api = ref.read(expenseApiProvider);
     await _finish(l.saved, () async {
@@ -188,6 +212,49 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
       return saved.date;
     });
   }
+
+  Future<void> _addStockItem() async {
+    final item = await pickItem(context);
+    if (item == null || !mounted || _stock.any((r) => r.itemId == item.id)) return;
+    setState(() => _stock.add(_StockRow(item.id, item.name, item.unit, null)));
+  }
+
+  Widget _stockLines(AppLocalizations l, TextTheme t) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(l.stockBought, style: t.titleSmall),
+      const SizedBox(height: Space.xs),
+      Text(l.stockBoughtHelp, style: t.bodySmall),
+      for (final row in _stock)
+        Padding(
+          padding: const EdgeInsets.only(top: Space.sm),
+          child: Row(
+            children: [
+              Expanded(child: Text(row.name, style: t.bodyMedium)),
+              const SizedBox(width: Space.sm),
+              SizedBox(
+                width: 130,
+                child: TextFormField(
+                  controller: row.qty,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: l.qtyIn(unitName(l, row.unit))),
+                  validator: (v) => (parseQuantity(v ?? '') ?? 0) > 0 ? null : l.errQuantity,
+                ),
+              ),
+              IconButton(
+                tooltip: l.removeLine,
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _stock.remove(row)),
+              ),
+            ],
+          ),
+        ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(onPressed: _addStockItem, icon: const Icon(Icons.add), label: Text(l.addStockItem)),
+      ),
+    ],
+  );
 
   Future<void> _delete(Expense expense) async {
     final l = AppLocalizations.of(context);
@@ -370,6 +437,7 @@ class _ExpenseFormState extends ConsumerState<ExpenseForm> {
                   ),
                 ),
               ],
+              if (category?.$1 == ExpenseCategory.stockPurchase) ...[gap, _stockLines(l, t)],
               gap,
               Text(l.expenseMode, style: t.bodySmall),
               const SizedBox(height: Space.sm),

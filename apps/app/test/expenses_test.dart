@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app_test.dart' show pumpApp;
 import 'capture_test.dart' show poll;
 import 'fakes.dart';
-import 'masters_test.dart' show desktop, en, enter, phone, tapText;
+import 'masters_test.dart' show desktop, en, enter, phone, rice, tapText;
 
 // Today in these tests is 18 December 2026.
 const _list = '/app/expenses';
@@ -320,6 +320,37 @@ void main() {
     await tester.tap(next);
     await tester.pumpAndSettle();
     expect(find.text('November 2026'), findsOneWidget);
+  });
+
+  testWidgets('a stock purchase sends the items bought; another category sends none (D39)', (tester) async {
+    final api = FakeExpenseApi();
+    final masters = FakeMasterApi()..items.add(rice());
+    await pumpApp(tester, size: phone, saved: en, location: _list, expenses: api, masters: masters);
+    await tapText(tester, 'Add expense');
+    await enter(tester, 'Amount paid, with GST (₹)', '1500');
+    expect(find.text('Items bought'), findsNothing);
+    await tapText(tester, 'Stock purchase');
+    await tapText(tester, 'Add an item');
+    await tapText(tester, 'Rice');
+    await tapText(tester, 'Save');
+    expect(find.text('Enter a number with up to 3 decimals'), findsOneWidget);
+    await enter(tester, 'Qty (kg)', '25');
+    await tapText(tester, 'Save');
+    final line = api.expenses.single.stockLines!.single;
+    expect((line.itemId, line.qty), ('a' * 24, 25000));
+
+    await tester.pumpWidget(const SizedBox());
+    final rent = FakeExpenseApi();
+    await pumpApp(tester, size: phone, saved: en, location: _list, expenses: rent, masters: masters);
+    await tapText(tester, 'Add expense');
+    await enter(tester, 'Amount paid, with GST (₹)', '1500');
+    await tapText(tester, 'Stock purchase');
+    await tapText(tester, 'Add an item');
+    await tapText(tester, 'Rice');
+    await enter(tester, 'Qty (kg)', '25');
+    await tapText(tester, 'Rent');
+    await tapText(tester, 'Save');
+    expect(rent.expenses.single.stockLines, isEmpty);
   });
 
   testWidgets('adding one checks the form and sends every field, with one key for a retry', (tester) async {

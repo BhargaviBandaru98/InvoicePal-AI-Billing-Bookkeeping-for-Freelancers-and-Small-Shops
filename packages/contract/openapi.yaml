@@ -3300,6 +3300,40 @@ components:
           description: >-
             The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
             an expense with no photo.
+        stockLines:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/StockLineInput'
+          description: >-
+            What a stock purchase brought in (D39): each line raises the item's stock. Only with category stock_purchase,
+            each item once. Left out of a change, the lines saved before stay.
+    StockLineInput:
+      type: object
+      required: [itemId, qty]
+      additionalProperties: false
+      properties:
+        itemId:
+          type: string
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000000000
+          description: In thousandths of the item's own unit, as on a bill line.
+    StockLine:
+      type: object
+      required: [itemId, name, unit, qty]
+      properties:
+        itemId:
+          type: string
+        name:
+          type: string
+          description: The item's name when the expense was saved.
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+          description: In thousandths of the unit.
     Expense:
       type: object
       required: [id, date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note, captureId]
@@ -3335,6 +3369,11 @@ components:
           description: >-
             The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
             an expense with no photo.
+        stockLines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockLine'
+          description: What the purchase brought in (D39); empty for other expenses.
     ExpenseCategoryTotal:
       type: object
       required: [category, ownCategory, amountPaise, count]
