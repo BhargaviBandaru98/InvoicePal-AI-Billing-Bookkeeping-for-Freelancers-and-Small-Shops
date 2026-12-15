@@ -23,6 +23,13 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
   Each style was drawn with Chrome and looked at, in English and Telugu, as a PDF and at phone width.
   Checks: lint, typecheck, 442 API unit tests, 161 app tests. **Not run:** integration and e2e tests (CI); not tried on a phone.
   Later, not built: reminders sent without a tap (WhatsApp Business API, D5).
+- Branch `phase-7/udhaar-needs-customer` (D40), asked for by the owner: Issue asks Paid now or Udhaar; a walk-in sale
+  must be paid now, and udhaar needs a customer with a WhatsApp number. Checks: lint, typecheck, 446 API unit tests,
+  164 app tests. **Not run:** integration and e2e tests (CI); not tried on a phone. Demo customers have no numbers, so
+  udhaar to them is refused until a number is added.
+- Branch `phase-7/stock-from-purchases` (D39), asked for by the owner: a Stock purchase in Expenses can list the items it
+  brought in, and saving raises their stock; changing or deleting the expense follows. Checks: lint, typecheck, 444 API
+  unit tests, 162 app tests. **Not run:** integration tests (CI, Docker); not tried on a phone.
 - Branch `phase-7/voice-language-demo-data`:
   - A Telugu voice note came back in Tamil letters. Whisper now hears a note again in the app's language when its guess is
     not English, Hindi or Telugu, or is unsure, and the model is `whisper-large-v3` (D20). Checked on the owner's six notes:

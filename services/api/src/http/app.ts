@@ -217,6 +217,7 @@ export function createApp(deps: AppDeps): Express {
       masters: deps.masters,
       invoices: deps.invoices,
       pdfQueue: deps.pdfQueue,
+      ledger: deps.ledger,
       publicBaseUrl: deps.publicBaseUrl,
       ...(deps.now ? { now: deps.now } : {}),
     }),
@@ -233,7 +234,7 @@ export function createApp(deps: AppDeps): Express {
     }),
   );
 
-  v1.use(expenseRoutes({ ...deps.accounts, expenses: deps.expenses, captures: deps.captures, ...(deps.now ? { now: deps.now } : {}) }));
+  v1.use(expenseRoutes({ ...deps.accounts, expenses: deps.expenses, captures: deps.captures, items: deps.masters, ...(deps.now ? { now: deps.now } : {}) }));
 
   v1.use(
     reportRoutes({

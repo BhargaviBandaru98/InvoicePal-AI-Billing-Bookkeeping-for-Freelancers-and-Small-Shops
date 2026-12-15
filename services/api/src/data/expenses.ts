@@ -1,6 +1,11 @@
 import mongoose, { Schema, Types } from 'mongoose';
 import { EXPENSE_CATEGORIES, type CategoryChoice, type ExpenseCategory } from '../domain/expenses.js';
 import { PAYMENT_MODES, type PaymentMode } from './ledger.js';
+import { UNITS, type Unit } from './masters.js';
+import { StockMovementModel, type StockMovementDoc } from './stock-movements.js';
+
+/** One item a stock purchase brought in (D39), with its name and unit when saved. */
+export type StockLine = { itemId: string; name: string; unit: Unit; qty: number };
 
 export type ExpenseFields = {
   date: string;
@@ -15,8 +20,11 @@ export type ExpenseFields = {
   note: string | null;
   /** The expense capture whose bill photo this expense keeps (D30). */
   captureId: string | null;
+  stockLines: StockLine[];
 };
 export type ExpenseRecord = ExpenseFields & { id: string };
+/** A change; without stockLines the saved ones stay, so an older app changes no stock. */
+export type ExpenseChange = Omit<ExpenseFields, 'stockLines'> & { stockLines?: StockLine[] | undefined };
 export type ExpenseVendor = CategoryChoice & { name: string };
 
 /** The form offers the vendors paid last; only so many are useful in a list. */
@@ -31,7 +39,7 @@ export interface ExpenseStore {
     fields: ExpenseFields,
   ): Promise<{ expense: ExpenseRecord; created: boolean }>;
   get(businessId: string, id: string): Promise<ExpenseRecord | null>;
-  save(businessId: string, id: string, fields: ExpenseFields): Promise<ExpenseRecord | null>;
+  save(businessId: string, id: string, fields: ExpenseChange): Promise<ExpenseRecord | null>;
   /** False if there is no such expense. */
   remove(businessId: string, id: string): Promise<boolean>;
   /** All expenses dated from one day to another, both included, newest first. */
@@ -42,8 +50,10 @@ export interface ExpenseStore {
   ownCategories(businessId: string): Promise<string[]>;
 }
 
-type ExpenseDoc = Omit<ExpenseFields, 'captureId'> & {
+type StockLineDoc = Omit<StockLine, 'itemId'> & { itemId: Types.ObjectId };
+type ExpenseDoc = Omit<ExpenseFields, 'captureId' | 'stockLines'> & {
   captureId: Types.ObjectId | null;
+  stockLines?: StockLineDoc[];
   businessId: Types.ObjectId; idempotencyKey: string };
 
 const expenseSchema = new Schema<ExpenseDoc>(
@@ -59,6 +69,20 @@ const expenseSchema = new Schema<ExpenseDoc>(
     mode: { type: String, enum: PAYMENT_MODES, required: true },
     note: { type: String, default: null },
     captureId: { type: Schema.Types.ObjectId, ref: 'Capture', default: null },
+    stockLines: {
+      type: [
+        new Schema<StockLineDoc>(
+          {
+            itemId: { type: Schema.Types.ObjectId, ref: 'Item', required: true },
+            name: { type: String, required: true },
+            unit: { type: String, enum: UNITS, required: true },
+            qty: { type: Number, required: true, min: 1 },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );
@@ -80,11 +104,16 @@ const toExpense = (doc: ExpenseDoc & { _id: Types.ObjectId }): ExpenseRecord => 
   note: doc.note,
   // Expenses saved before D30 have no such field.
   captureId: doc.captureId?.toString() ?? null,
+  // ... nor these before D39.
+  stockLines: (doc.stockLines ?? []).map((l) => ({ itemId: l.itemId.toString(), name: l.name, unit: l.unit, qty: l.qty })),
 });
 
-const toDoc = ({ captureId, ...fields }: ExpenseFields) => ({
+const toDoc = ({ captureId, stockLines, ...fields }: ExpenseChange) => ({
   ...fields,
   captureId: captureId === null ? null : new Types.ObjectId(captureId),
+  ...(stockLines
+    ? { stockLines: stockLines.map((l) => ({ ...l, itemId: new Types.ObjectId(l.itemId) })) }
+    : {}),
 });
 
 const DUPLICATE_KEY = 11000;
@@ -93,6 +122,31 @@ const isDuplicateKey = (err: unknown) =>
 
 export function createMongoExpenseStore(): ExpenseStore {
   const Expenses = mongoose.model<ExpenseDoc>('Expense');
+  const Items = mongoose.model('Item');
+  const Movements: mongoose.Model<StockMovementDoc> = StockMovementModel;
+
+  /**
+   * Makes the stock agree with a purchase's lines (D39): what its movements put in so far is taken out, and its lines
+   * now put in. Only items that track stock change, as with a bill. Movements are only added, so the history stays.
+   */
+  async function restock(bid: Types.ObjectId, expenseId: Types.ObjectId, lines: readonly StockLineDoc[], session: mongoose.ClientSession) {
+    const applied = new Map<string, number>();
+    for (const m of await Movements.find({ businessId: bid, refId: expenseId, reason: 'purchase' }, null, { session }).lean()) {
+      applied.set(m.itemId.toString(), (applied.get(m.itemId.toString()) ?? 0) + m.qtyChange);
+    }
+    const wanted = new Map<string, number>();
+    for (const line of lines) {
+      const tracked = await Items.exists({ _id: line.itemId, businessId: bid, trackStock: true }).session(session);
+      if (tracked) wanted.set(line.itemId.toString(), (wanted.get(line.itemId.toString()) ?? 0) + line.qty);
+    }
+    for (const itemId of new Set([...applied.keys(), ...wanted.keys()])) {
+      const qtyChange = (wanted.get(itemId) ?? 0) - (applied.get(itemId) ?? 0);
+      if (qtyChange === 0) continue;
+      const _id = new Types.ObjectId(itemId);
+      await Items.updateOne({ _id, businessId: bid }, { $inc: { stockQty: qtyChange } }, { session });
+      await Movements.create([{ businessId: bid, itemId: _id, qtyChange, reason: 'purchase', refId: expenseId }], { session });
+    }
+  }
   const one = (businessId: string, id: string) => ({
     _id: new Types.ObjectId(id),
     businessId: new Types.ObjectId(businessId),
@@ -102,8 +156,12 @@ export function createMongoExpenseStore(): ExpenseStore {
     async create(businessId, idempotencyKey, fields) {
       const bid = new Types.ObjectId(businessId);
       try {
-        const doc = await Expenses.create({ ...toDoc(fields), businessId: bid, idempotencyKey });
-        return { expense: toExpense(doc.toObject()), created: true };
+        return await mongoose.connection.transaction(async (session) => {
+          const [doc] = await Expenses.create([{ ...toDoc(fields), businessId: bid, idempotencyKey }], { session });
+          if (!doc) throw new Error('expense not created');
+          await restock(bid, doc._id, doc.stockLines ?? [], session);
+          return { expense: toExpense(doc.toObject()), created: true };
+        });
       } catch (err) {
         if (!isDuplicateKey(err)) throw err;
         const first = await Expenses.findOne({ businessId: bid, idempotencyKey }).lean();
@@ -118,16 +176,26 @@ export function createMongoExpenseStore(): ExpenseStore {
     },
 
     async save(businessId, id, fields) {
-      const doc = await Expenses.findOneAndUpdate(
-        one(businessId, id),
-        { $set: toDoc(fields) },
-        { returnDocument: 'after', lean: true, runValidators: true },
-      );
-      return doc ? toExpense(doc) : null;
+      return mongoose.connection.transaction(async (session) => {
+        const doc = await Expenses.findOneAndUpdate(
+          one(businessId, id),
+          { $set: toDoc(fields) },
+          { returnDocument: 'after', lean: true, runValidators: true, session },
+        );
+        if (!doc) return null;
+        await restock(doc.businessId, doc._id, doc.stockLines ?? [], session);
+        return toExpense(doc);
+      });
     },
 
     async remove(businessId, id) {
-      return (await Expenses.deleteOne(one(businessId, id))).deletedCount === 1;
+      return mongoose.connection.transaction(async (session) => {
+        const doc = await Expenses.findOneAndDelete(one(businessId, id), { session, lean: true });
+        if (!doc) return false;
+        // What the purchase put in goes out again.
+        await restock(doc.businessId, doc._id, [], session);
+        return true;
+      });
     },
 
     async between(businessId, from, to) {

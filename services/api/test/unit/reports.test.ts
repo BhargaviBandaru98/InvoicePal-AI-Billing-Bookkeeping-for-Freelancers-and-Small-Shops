@@ -170,7 +170,13 @@ describe('the report routes', () => {
       notes: null,
       lines: [{ itemId: null, name, hsnSac: null, unit: 'KGS', qty, ratePaise, rateIncludesTax: false, gstRate: 500, discount: null }],
     };
-    const made = await request(app).post('/v1/invoices').set(as('a')).set('Idempotency-Key', key()).send(draft);
+    // A customer's bill, left as udhaar (D40), so it can still be cancelled.
+    const buyer = await request(app).post('/v1/customers').set(as('a')).send({ name: 'Ravi', stateCode: '36', whatsapp: '9000000001' });
+    const made = await request(app)
+      .post('/v1/invoices')
+      .set(as('a'))
+      .set('Idempotency-Key', key())
+      .send({ ...draft, customerId: buyer.body.id });
     const issued = await request(app).post(`/v1/invoices/${made.body.id}/issue`).set(as('a'));
     expect(issued.status, JSON.stringify(made.body)).toBe(200);
     return issued.body.id as string;

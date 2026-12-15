@@ -60,19 +60,25 @@ const line = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/** A bill of a customer, left unpaid; with customerId null a walk-in sale, paid now (D40). */
 async function issued(over: Record<string, unknown> = {}) {
+  if (!('customerId' in over)) {
+    over = { ...over, customerId: (await addCustomer({ name: 'Asha', stateCode: '36', language: 'te' })).id };
+  }
   const created = await request(app)
     .post('/v1/invoices')
     .set(as('a'))
     .set('Idempotency-Key', `share-key-${String(++keys).padStart(8, '0')}`)
     .send({ customerId: null, dueDate: '2026-12-18', notes: null, lines: [line()], ...over });
   expect(created.status).toBe(201);
-  const res = await request(app).post(`/v1/invoices/${created.body.id}/issue`).set(as('a')).send();
+  // A walk-in bill is paid now (D40).
+  const paidNow = (over['customerId'] ?? null) === null ? { paidNow: { mode: 'cash' } } : {};
+  const res = await request(app).post(`/v1/invoices/${created.body.id}/issue`).set(as('a')).send(paidNow);
   return res;
 }
 
 const addCustomer = async (body: object) =>
-  (await request(app).post('/v1/customers').set(as('a')).send(body)).body as { id: string };
+  (await request(app).post('/v1/customers').set(as('a')).send({ whatsapp: '9000000001', ...body })).body as { id: string };
 
 const share = (id: string, language: string | null = null) =>
   request(app).post(`/v1/invoices/${id}/share`).set(as('a')).send({ language });
@@ -81,11 +87,12 @@ const tokenOf = (url: string) => url.split('/i/')[1]?.split('?')[0] ?? '';
 
 describe('Issue: language and PDF (D14)', () => {
   it("copies the shop's bill language for a walk-in sale and asks for its PDF", async () => {
-    const res = await issued();
+    const res = await issued({ customerId: null });
     expect(res.status).toBe(200);
     expect(res.body.language).toBe('te');
+    expect(res.body.status).toBe('paid');
     expect(queue.requests).toEqual([
-      { businessId: expect.any(String), invoiceId: res.body.id, state: 'issued-0', language: 'te' },
+      { businessId: expect.any(String), invoiceId: res.body.id, state: `paid-${res.body.totals.totalPaise}`, language: 'te' },
     ]);
   });
 
@@ -108,7 +115,7 @@ describe('Rule 46(e): Rs 50,000 to a buyer without a GSTIN', () => {
   const big = { lines: [line({ qty: 1000, ratePaise: 5_000_000 })] };
 
   it('refuses a walk-in sale', async () => {
-    const res = await issued(big);
+    const res = await issued({ ...big, customerId: null });
     expect(res.status).toBe(400);
     expect(res.body.error.details[0].path).toBe('customerId');
   });
@@ -130,7 +137,7 @@ describe('Rule 46(e): Rs 50,000 to a buyer without a GSTIN', () => {
   });
 
   it('allows a walk-in sale just under Rs 50,000', async () => {
-    expect((await issued({ lines: [line({ qty: 1000, ratePaise: 4_999_999 })] })).status).toBe(200);
+    expect((await issued({ customerId: null, lines: [line({ qty: 1000, ratePaise: 4_999_999 })] })).status).toBe(200);
   });
 });
 
@@ -152,12 +159,13 @@ describe('POST /v1/invoices/{id}/share', () => {
   });
 
   it('shares in another language with ?lang= and asks for that PDF', async () => {
-    const bill = (await issued()).body;
+    // A walk-in sale: no number, so WhatsApp lets the owner pick the chat.
+    const bill = (await issued({ customerId: null })).body;
     const res = await share(bill.id, 'en');
     expect(res.body.url).toMatch(/\?lang=en$/);
     expect(res.body.message).toMatch(/^Lakshmi Kirana: bill INV\/2026-27\/0001 for ₹236\.00, due 18-12-2026/);
     expect(res.body.whatsappUrl).toMatch(/^https:\/\/wa\.me\/\?text=/);
-    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: bill.id, language: 'en', state: 'issued-0' });
+    expect(queue.requests.at(-1)).toMatchObject({ invoiceId: bill.id, language: 'en', state: `paid-${bill.totals.totalPaise}` });
   });
 
   it('refuses a draft and a cancelled bill, and another business', async () => {

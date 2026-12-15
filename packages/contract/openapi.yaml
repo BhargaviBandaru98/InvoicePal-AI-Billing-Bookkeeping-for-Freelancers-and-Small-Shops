@@ -766,7 +766,16 @@ paths:
       summary: Confirm a draft (number it, date it, copy details, lower stock)
       description: >-
         Runs in one database transaction. The invoice date is today in India; the due date must not be
-        before it. Needs at least one line.
+        before it. Needs at least one line. Udhaar needs a customer (D40): a walk-in bill is refused unless it is paid in
+        full now (path customerId), and so is one for a customer without a WhatsApp number (path customerWhatsapp).
+        With paidNow the whole amount is recorded as paid; sent again after the bill was issued, it records only that
+        payment, once.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueOptions'
       security:
         - firebaseIdToken: []
       responses:
@@ -2965,6 +2974,22 @@ components:
           type: string
           format: uri
           description: A wa.me link with the message; to the customer's WhatsApp number when known.
+    IssueOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        paidNow:
+          oneOf:
+            - $ref: '#/components/schemas/PaidNow'
+            - type: 'null'
+    PaidNow:
+      type: object
+      required: [mode]
+      additionalProperties: false
+      description: The customer pays the whole bill now (D40).
+      properties:
+        mode:
+          $ref: '#/components/schemas/PaymentMode'
     PaymentMode:
       type: string
       enum: [cash, upi, bank, other]
@@ -3300,6 +3325,40 @@ components:
           description: >-
             The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
             an expense with no photo.
+        stockLines:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/StockLineInput'
+          description: >-
+            What a stock purchase brought in (D39): each line raises the item's stock. Only with category stock_purchase,
+            each item once. Left out of a change, the lines saved before stay.
+    StockLineInput:
+      type: object
+      required: [itemId, qty]
+      additionalProperties: false
+      properties:
+        itemId:
+          type: string
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 1000000000000
+          description: In thousandths of the item's own unit, as on a bill line.
+    StockLine:
+      type: object
+      required: [itemId, name, unit, qty]
+      properties:
+        itemId:
+          type: string
+        name:
+          type: string
+          description: The item's name when the expense was saved.
+        unit:
+          $ref: '#/components/schemas/Unit'
+        qty:
+          type: integer
+          description: In thousandths of the unit.
     Expense:
       type: object
       required: [id, date, vendor, amountPaise, gstPaise, category, ownCategory, mode, note, captureId]
@@ -3335,6 +3394,11 @@ components:
           description: >-
             The expense capture whose bill photo this expense keeps (D30), one of this business with a photo; null for
             an expense with no photo.
+        stockLines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockLine'
+          description: What the purchase brought in (D39); empty for other expenses.
     ExpenseCategoryTotal:
       type: object
       required: [category, ownCategory, amountPaise, count]

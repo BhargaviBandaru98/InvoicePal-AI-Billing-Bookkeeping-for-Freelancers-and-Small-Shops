@@ -49,7 +49,7 @@ const addCustomer = async (over: object = {}) =>
     await request(app)
       .post('/v1/customers')
       .set(as('a'))
-      .send({ name: 'Ravi', stateCode: '36', ...over })
+      .send({ name: 'Ravi', stateCode: '36', whatsapp: '9000000001', ...over })
   ).body as {
     id: string;
   };
@@ -96,7 +96,8 @@ describe('payments need sign-in and a business', () => {
 
 describe('POST /v1/payments against a bill (FR-5.2)', () => {
   it('makes the bill part-paid, then paid, and refuses more than is left', async () => {
-    const b = await bill(null);
+    const ravi = await addCustomer();
+    const b = await bill(ravi.id);
     const first = await pay({ invoiceId: b.id, amountPaise: 10000, mode: 'upi', note: 'GPay' });
     expect(first.status).toBe(201);
     expect(first.body).toMatchObject({
@@ -106,7 +107,7 @@ describe('POST /v1/payments against a bill (FR-5.2)', () => {
       note: 'GPay',
       invoiceId: b.id,
       invoiceNumber: 'INV/2026-27/0001',
-      customerId: null,
+      customerId: ravi.id,
       voided: false,
     });
     expect(await getBill(b.id)).toMatchObject({ status: 'partially_paid', paidPaise: 10000 });
@@ -122,7 +123,7 @@ describe('POST /v1/payments against a bill (FR-5.2)', () => {
   });
 
   it('records the money once when the same request is sent again', async () => {
-    const b = await bill(null);
+    const b = await bill((await addCustomer()).id);
     const k = key();
     const first = await pay({ invoiceId: b.id, amountPaise: 5000 }, k);
     const again = await pay({ invoiceId: b.id, amountPaise: 5000 }, k);
@@ -151,7 +152,7 @@ describe('POST /v1/payments against a bill (FR-5.2)', () => {
       .set('Idempotency-Key', key())
       .send({ customerId: null, dueDate: '2026-12-18', notes: null, lines: [line] });
     expect((await pay({ invoiceId: draft.body.id, amountPaise: 100 })).status).toBe(409);
-    const b = await bill(null);
+    const b = await bill((await addCustomer()).id);
     await request(app).post('/v1/business').set(as('b')).send(validSetup());
     expect((await pay({ invoiceId: b.id, amountPaise: 100 }, key(), 'b')).status).toBe(404);
     expect((await pay({ customerId: 'a'.repeat(24), amountPaise: 100 })).status).toBe(404);
@@ -275,7 +276,7 @@ describe('POST /v1/ledger/{id}/void', () => {
 
 describe('a paid bill on the customer page and PDF', () => {
   it('shows the amount paid and asks for a new PDF', async () => {
-    const b = await bill(null);
+    const b = await bill((await addCustomer()).id);
     await pay({ invoiceId: b.id, amountPaise: 10000 });
     const shared = await request(app).post(`/v1/invoices/${b.id}/share`).set(as('a')).send({ language: 'en' });
     expect(queue.requests.at(-1)).toMatchObject({ invoiceId: b.id, state: 'partially_paid-10000', language: 'en' });
@@ -320,7 +321,7 @@ describe('GET /v1/dashboard', () => {
   it("adds up today's sales, money due and overdue", async () => {
     const c = await addCustomer();
     const b1 = await bill(c.id, { dueDate: '2026-12-11' });
-    await bill(null);
+    await bill((await addCustomer()).id);
     await pay({ invoiceId: b1.id, amountPaise: 1000 });
     await request(app)
       .post(`/v1/customers/${c.id}/ledger`)

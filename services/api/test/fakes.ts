@@ -946,7 +946,13 @@ export function memoryDevices(): DeviceStore & { rows: (Device & { businessId: s
 }
 
 /** Expenses in memory; `saved` orders them by when they were saved last, as updatedAt does in MongoDB. */
-export function memoryExpenses(): ExpenseStore {
+export function memoryExpenses(masters?: Pick<MasterStore, 'adjustStock'>): ExpenseStore {
+  let moves = 0;
+  // Takes out what a purchase put in and puts in its lines now, through the masters' own stock (D39).
+  const restock = async (businessId: string, before: ExpenseRecord['stockLines'], after: ExpenseRecord['stockLines']) => {
+    for (const l of before) await masters?.adjustStock(businessId, l.itemId, `purchase-${++moves}`, { action: 'add', qty: -l.qty });
+    for (const l of after) await masters?.adjustStock(businessId, l.itemId, `purchase-${++moves}`, { action: 'add', qty: l.qty });
+  };
   type Row = ExpenseRecord & { businessId: string; key: string; saved: number };
   const rows: Row[] = [];
   let saves = 0;
@@ -958,6 +964,7 @@ export function memoryExpenses(): ExpenseStore {
       if (first) return { expense: strip(first), created: false };
       const row = { ...fields, businessId, key, id: (++saves).toString(16).padStart(24, 'e'), saved: saves };
       rows.push(row);
+      await restock(businessId, [], row.stockLines);
       return { expense: strip(row), created: true };
     },
     async get(businessId, id) {
@@ -966,11 +973,17 @@ export function memoryExpenses(): ExpenseStore {
     },
     async save(businessId, id, fields) {
       const row = find(businessId, id);
-      return row ? strip(Object.assign(row, fields, { saved: ++saves })) : null;
+      if (!row) return null;
+      const stockLines = fields.stockLines ?? row.stockLines;
+      await restock(businessId, row.stockLines, stockLines);
+      return strip(Object.assign(row, fields, { stockLines, saved: ++saves }));
     },
     async remove(businessId, id) {
       const row = find(businessId, id);
-      if (row) rows.splice(rows.indexOf(row), 1);
+      if (row) {
+        rows.splice(rows.indexOf(row), 1);
+        await restock(businessId, row.stockLines, []);
+      }
       return row !== undefined;
     },
     async between(businessId, from, to) {
@@ -1006,7 +1019,7 @@ export function memoryStores(clock?: () => Date) {
     ledger,
     reminders: memoryReminders(invoices, masters),
     devices: memoryDevices(),
-    expenses: memoryExpenses(),
+    expenses: memoryExpenses(masters),
     captures: memoryCaptures(clock),
     reports: memoryReports(invoices),
     insightsQueue: memoryInsightsQueue(),

@@ -17,6 +17,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../capture/review.dart';
+import '../expenses/expense_form.dart' show expenseModeName;
 import '../masters/master_list.dart' show TagLabel;
 import '../payments/payment_dialogs.dart';
 import '../reminders/reminder_log.dart';
@@ -370,23 +371,17 @@ class _EditorState extends ConsumerState<_Editor> {
       return;
     }
     if (!_form.currentState!.validate()) return;
-    final ok = await showDialog<bool>(
+    // Paid now, or udhaar; udhaar needs a customer to remind (D40).
+    final payment = await showDialog<_Payment>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: Text(l.issueTitle),
-        content: Text(l.issueBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialog).pop(false), child: Text(l.cancel)),
-          FilledButton(onPressed: () => Navigator.of(dialog).pop(true), child: Text(l.issueBill)),
-        ],
-      ),
+      builder: (_) => _IssueDialog(walkIn: _customerId == null),
     );
-    if (ok != true || !mounted) return;
+    if (payment == null || !mounted) return;
     final saved = await _save();
     if (saved == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      final issued = await ref.read(invoiceApiProvider).issue(saved.id);
+      final issued = await ref.read(invoiceApiProvider).issue(saved.id, paidNow: payment.paidNow);
       if (!mounted) return;
       showToast(context, l.issuedToast(issued.number ?? ''));
       widget.onChanged(issued);
@@ -394,7 +389,11 @@ class _EditorState extends ConsumerState<_Editor> {
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(
-        () => _issueError = e.fields.containsKey('dueDate')
+        () => _issueError = e.fields.containsKey('customerWhatsapp')
+            ? l.udhaarNeedsNumber
+            : e.fields.containsKey('customerId') && _customerId == null
+            ? l.udhaarNeedsCustomer
+            : e.fields.containsKey('dueDate')
             ? l.errDuePast
             : e.fields.containsKey('lines')
             ? l.errNoLines
@@ -1093,6 +1092,69 @@ class _CancelDialogState extends State<_CancelDialog> {
           onPressed: () =>
               Navigator.of(context).pop((reason: _reason.text.trim().isEmpty ? null : _reason.text.trim())),
           child: Text(l.cancelBill),
+        ),
+      ],
+    );
+  }
+}
+
+/// How the bill is paid: [paidNow] in this way, or null for udhaar.
+typedef _Payment = ({PaymentMode? paidNow});
+
+/// Confirms the Issue and asks whether the customer pays now (D40). A walk-in sale must be paid now.
+class _IssueDialog extends StatefulWidget {
+  const _IssueDialog({required this.walkIn});
+  final bool walkIn;
+
+  @override
+  State<_IssueDialog> createState() => _IssueDialogState();
+}
+
+class _IssueDialogState extends State<_IssueDialog> {
+  late bool _paid = widget.walkIn;
+  PaymentMode _mode = PaymentMode.cash;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final t = Theme.of(context).textTheme;
+    final blocked = widget.walkIn && !_paid;
+    return AlertDialog(
+      title: Text(l.issueTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.issueBody),
+            const SizedBox(height: Space.lg),
+            ChoiceChips<bool>(
+              options: {true: l.paidNow, false: l.payLater},
+              selected: _paid,
+              onSelected: (v) => setState(() => _paid = v),
+            ),
+            if (_paid) ...[
+              const SizedBox(height: Space.md),
+              Text(l.paidHow, style: t.bodySmall),
+              const SizedBox(height: Space.sm),
+              ChoiceChips<PaymentMode>(
+                options: {for (final m in PaymentMode.values) m: expenseModeName(l, m)},
+                selected: _mode,
+                onSelected: (m) => setState(() => _mode = m),
+              ),
+            ],
+            if (blocked) ...[
+              const SizedBox(height: Space.md),
+              Text(l.udhaarNeedsCustomer, style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+        FilledButton(
+          onPressed: blocked ? null : () => Navigator.of(context).pop<_Payment>((paidNow: _paid ? _mode : null)),
+          child: Text(l.issueBill),
         ),
       ],
     );

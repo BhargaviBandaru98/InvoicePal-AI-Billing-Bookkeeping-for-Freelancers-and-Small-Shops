@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import type { CaptureStore } from '../data/captures.js';
-import type { ExpenseFields, ExpenseStore } from '../data/expenses.js';
+import type { ExpenseChange, ExpenseStore, StockLine } from '../data/expenses.js';
+import type { MasterStore } from '../data/masters.js';
 import { expenseTotals, sameSpelling } from '../domain/expenses.js';
 import { indiaDate } from '../domain/invoice.js';
 import { periodOf } from '../domain/reports.js';
@@ -13,6 +14,7 @@ import { invalid, recordId, requireBusiness, type WithBusiness } from './masters
 export type ExpenseDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> & {
   expenses: ExpenseStore;
   captures: Pick<CaptureStore, 'get'>;
+  items: Pick<MasterStore, 'getItem'>;
   now?: () => Date;
 };
 
@@ -29,7 +31,7 @@ export function expenseRoutes(deps: ExpenseDeps): Router {
     sendError(res, 400, 'validation_failed', 'Some fields are not valid', req.id, [{ path, message }]);
 
   /** The checked expense, or null once an error is sent. */
-  async function readFields(req: Request, res: Res): Promise<ExpenseFields | null> {
+  async function readFields(req: Request, res: Res): Promise<ExpenseChange | null> {
     const body = expenseSchema.safeParse(req.body);
     if (!body.success) {
       invalid(req, res, body.error);
@@ -39,7 +41,7 @@ export function expenseRoutes(deps: ExpenseDeps): Router {
       badField(req, res, 'date', 'The date is today or earlier');
       return null;
     }
-    const { ownCategory, captureId } = body.data;
+    const { ownCategory, captureId, stockLines: wanted, ...rest } = body.data;
     if (captureId !== null) {
       const capture = await deps.captures.get(businessId(res), captureId);
       if (capture?.kind !== 'image' || capture.intent !== 'expense') {
@@ -47,8 +49,21 @@ export function expenseRoutes(deps: ExpenseDeps): Router {
         return null;
       }
     }
-    if (ownCategory === null) return body.data;
-    return { ...body.data, ownCategory: sameSpelling(ownCategory, await deps.expenses.ownCategories(businessId(res))) };
+    // Each line names an item of this shop; its name and unit are kept with the purchase (D39).
+    let stockLines: StockLine[] | undefined;
+    if (wanted) {
+      stockLines = [];
+      for (const [i, line] of wanted.entries()) {
+        const item = await deps.items.getItem(businessId(res), line.itemId);
+        if (!item) {
+          badField(req, res, `stockLines.${i}.itemId`, 'No such item');
+          return null;
+        }
+        stockLines.push({ itemId: item.id, name: item.name, unit: item.unit, qty: line.qty });
+      }
+    }
+    const own = ownCategory === null ? null : sameSpelling(ownCategory, await deps.expenses.ownCategories(businessId(res)));
+    return { ...rest, ownCategory: own, captureId, stockLines };
   }
 
   router.get('/expenses', async (req, res: Res) => {
@@ -66,7 +81,10 @@ export function expenseRoutes(deps: ExpenseDeps): Router {
     if (!key.success) return badField(req, res, 'Idempotency-Key', key.error.issues[0]?.message ?? 'Missing');
     const fields = await readFields(req, res);
     if (!fields) return;
-    const { expense, created } = await deps.expenses.create(businessId(res), key.data, fields);
+    const { expense, created } = await deps.expenses.create(businessId(res), key.data, {
+      ...fields,
+      stockLines: fields.stockLines ?? [],
+    });
     res.status(created ? 201 : 200).json(expense);
   });
 
