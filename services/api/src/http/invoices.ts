@@ -1,6 +1,8 @@
 import { Router, type Request, type Response } from 'express';
 import { pdfStateName, type InvoiceRecord, type InvoiceStore } from '../data/invoices.js';
+import { PAYMENT_MODES, type LedgerStore } from '../data/ledger.js';
 import type { PdfQueue } from '../queue/queues.js';
+import { z } from 'zod';
 import { indianDate, rupees } from '../render/format.js';
 import { t } from '../render/strings.js';
 import type { CustomerRecord, MasterStore } from '../data/masters.js';
@@ -22,6 +24,7 @@ export type InvoiceDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> 
   masters: MasterStore;
   invoices: InvoiceStore;
   pdfQueue: PdfQueue;
+  ledger: Pick<LedgerStore, 'record'>;
   /** Address customer links start with, without a trailing slash (D14). */
   publicBaseUrl: string;
   /** The clock, so tests can pin the date. */
@@ -29,6 +32,11 @@ export type InvoiceDeps = Pick<AccountDeps, 'verifier' | 'store' | 'rateLimit'> 
 };
 
 type Res = Response<unknown, WithBusiness>;
+
+/** Mirrors IssueOptions in packages/contract/openapi.yaml (D40). */
+const issueOptionsSchema = z
+  .strictObject({ paidNow: z.strictObject({ mode: z.enum(PAYMENT_MODES) }).nullable().optional() })
+  .optional();
 
 export function invoiceRoutes(deps: InvoiceDeps): Router {
   const router = Router();
@@ -119,8 +127,40 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
   router.post('/invoices/:id/issue', async (req, res: Res) => {
     const id = recordId(req, res);
     if (!id) return;
+    const options = issueOptionsSchema.safeParse(req.body ?? undefined);
+    if (!options.success) return invalid(req, res, options.error);
+    const paidNow = options.data?.paidNow ?? null;
     const draft = await deps.invoices.get(businessId(res), id);
     if (!draft) return sendError(res, 404, 'not_found', 'No such invoice', req.id);
+    /** Records the whole bill as paid now, once (D40), and asks for the PDF that shows it. */
+    const payNow = async (bill: InvoiceRecord, mode: (typeof PAYMENT_MODES)[number], date: string) => {
+      const due = bill.totals.totalPaise - bill.paidPaise;
+      if (due > 0) {
+        await deps.ledger.record(businessId(res), `paid-now-${bill.id}`, {
+          customerId: bill.customerId,
+          invoiceId: bill.id,
+          kind: 'payment',
+          amountPaise: due,
+          date,
+          mode,
+          note: null,
+        });
+      }
+      const after = (await deps.invoices.get(businessId(res), bill.id)) ?? bill;
+      if (after.language) {
+        await deps.pdfQueue.request({
+          businessId: businessId(res),
+          invoiceId: after.id,
+          state: pdfStateName(after),
+          language: after.language,
+        });
+      }
+      return after;
+    };
+    // Sent again after the bill was issued but before its payment was recorded: record the payment only.
+    if (paidNow && draft.status === 'issued' && draft.paidPaise === 0 && draft.invoiceDate) {
+      return res.json(await payNow(draft, paidNow.mode, draft.invoiceDate));
+    }
     if (draft.status !== 'draft') return wrongState(req, res, draft);
 
     const at = now();
@@ -147,6 +187,12 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
     };
     const checked = await checkRecords(res, input, draft);
     errors.push(...checked.errors);
+    // Udhaar is kept, and reminded, by customer (D40): money owed by nobody cannot be asked for.
+    if (!paidNow && !input.customerId) {
+      errors.push({ path: 'customerId', message: 'A walk-in bill is paid in full now; for udhaar choose a customer' });
+    } else if (!paidNow && checked.customer && !checked.customer.whatsapp) {
+      errors.push({ path: 'customerWhatsapp', message: "For udhaar, add the customer's WhatsApp number" });
+    }
     if (errors.length > 0) return badFields(req, res, errors);
     const business = res.locals.business;
     const fields = buildDraft(business, input, checked.customer);
@@ -184,6 +230,7 @@ export function invoiceRoutes(deps: InvoiceDeps): Router {
       at,
     );
     if (!issued) return wrongState(req, res, null);
+    if (paidNow) return res.json(await payNow(issued, paidNow.mode, invoiceDate));
     if (issued.language) {
       await deps.pdfQueue.request({
         businessId: businessId(res),

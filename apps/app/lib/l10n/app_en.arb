@@ -2381,5 +2381,25 @@
   "addStockItem": "Add an item",
   "@addStockItem": {
     "description": "Expense form, stock purchase (D39)"
+  },
+  "paidNow": "Paid now",
+  "@paidNow": {
+    "description": "Issue dialog: paid now or udhaar (D40)"
+  },
+  "payLater": "Udhaar (pay later)",
+  "@payLater": {
+    "description": "Issue dialog: paid now or udhaar (D40)"
+  },
+  "paidHow": "Paid by",
+  "@paidHow": {
+    "description": "Issue dialog: paid now or udhaar (D40)"
+  },
+  "udhaarNeedsCustomer": "For udhaar, choose the customer, so you can remind them.",
+  "@udhaarNeedsCustomer": {
+    "description": "Issue dialog: paid now or udhaar (D40)"
+  },
+  "udhaarNeedsNumber": "For udhaar, add this customer's WhatsApp number in Customers, or mark the bill paid now.",
+  "@udhaarNeedsNumber": {
+    "description": "Issue dialog: paid now or udhaar (D40)"
   }
 }

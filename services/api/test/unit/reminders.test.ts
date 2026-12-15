@@ -115,7 +115,7 @@ describe('reminder routes', () => {
   });
 
   const addCustomer = async (body: object) =>
-    ((await request(app).post('/v1/customers').set(as('a')).send(body)).body as { id: string }).id;
+    ((await request(app).post('/v1/customers').set(as('a')).send({ whatsapp: '9000000001', ...body })).body as { id: string }).id;
   const key = () => `reminder-key-${String(++keys).padStart(8, '0')}`;
 
   /** A Rs 236 bill of 11 Dec, due on 18 Dec. */
@@ -137,7 +137,9 @@ describe('reminder routes', () => {
       .set('Idempotency-Key', key())
       .send({ customerId, dueDate: '2026-12-18', notes: null, lines: [line], ...over });
     expect(made.status).toBe(201);
-    expect((await request(app).post(`/v1/invoices/${made.body.id}/issue`).set(as('a')).send()).status).toBe(200);
+    // A walk-in bill is paid now (D40).
+    const paidNow = (over as { customerId?: string | null }).customerId === null ? { paidNow: { mode: 'cash' } } : {};
+    expect((await request(app).post(`/v1/invoices/${made.body.id}/issue`).set(as('a')).send(paidNow)).status).toBe(200);
     return made.body.id as string;
   }
   const pay = (invoiceId: string, amountPaise: number) =>
@@ -261,7 +263,8 @@ describe('reminder routes', () => {
     now = new Date('2026-12-18T05:00:00Z');
     expect((await due()).body.total).toBe(0);
     expect((await ofBill(hers)).body.offReason).toBe('customer_off');
-    expect((await ofBill(walkIn)).body.offReason).toBe('no_customer');
+    // A walk-in bill is paid when issued (D40), so it has nothing to remind.
+    expect((await ofBill(walkIn)).body.offReason).toBe('paid');
     expect((await change(walkIn, null)).body.error.code).toBe('invalid_state');
   });
 

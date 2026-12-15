@@ -44,3 +44,4 @@ changes only by editing both, with the new reason and the date.
 | [D37](D37-render-demo-host.md) | The demo runs on Render and Firebase Hosting | Decided 2026-12-14 |
 | [D38](D38-bill-design.md) | Bill design: the shop's own look | Decided 2026-12-15 |
 | [D39](D39-stock-from-purchases.md) | Stock from a purchase | Decided 2026-12-15 |
+| [D40](D40-udhaar-needs-customer.md) | Udhaar needs a customer with a number | Decided 2026-12-15 |

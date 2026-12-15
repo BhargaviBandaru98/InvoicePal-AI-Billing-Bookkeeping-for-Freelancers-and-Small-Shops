@@ -67,7 +67,8 @@ abstract class InvoiceApi {
   /// [idempotencyKey] is made once per new bill, so a retried request never makes a second draft.
   Future<Invoice> create(String idempotencyKey, InvoiceDraft draft);
   Future<Invoice> save(String id, InvoiceDraft draft);
-  Future<Invoice> issue(String id);
+  /// [paidNow]: the whole bill is paid now, in this way (D40). Without it the bill is udhaar.
+  Future<Invoice> issue(String id, {PaymentMode? paidNow});
   Future<Invoice> cancel(String id, String? reason);
 
   /// The customer's link, a prefilled message and a WhatsApp link; [language] null = the bill's own.
@@ -251,7 +252,12 @@ class GeneratedInvoiceApi implements InvoiceApi {
   Future<Invoice> save(String id, InvoiceDraft draft) => _call(() => _api.updateInvoice(id: id, invoiceDraft: draft));
 
   @override
-  Future<Invoice> issue(String id) => _call(() => _api.issueInvoice(id: id));
+  Future<Invoice> issue(String id, {PaymentMode? paidNow}) => _call(
+    () => _api.issueInvoice(
+      id: id,
+      issueOptions: paidNow == null ? null : IssueOptions((o) => o.paidNow.mode = paidNow),
+    ),
+  );
 
   @override
   Future<Invoice> cancel(String id, String? reason) =>

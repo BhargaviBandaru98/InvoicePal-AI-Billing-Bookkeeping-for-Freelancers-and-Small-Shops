@@ -766,7 +766,16 @@ paths:
       summary: Confirm a draft (number it, date it, copy details, lower stock)
       description: >-
         Runs in one database transaction. The invoice date is today in India; the due date must not be
-        before it. Needs at least one line.
+        before it. Needs at least one line. Udhaar needs a customer (D40): a walk-in bill is refused unless it is paid in
+        full now (path customerId), and so is one for a customer without a WhatsApp number (path customerWhatsapp).
+        With paidNow the whole amount is recorded as paid; sent again after the bill was issued, it records only that
+        payment, once.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueOptions'
       security:
         - firebaseIdToken: []
       responses:
@@ -2965,6 +2974,22 @@ components:
           type: string
           format: uri
           description: A wa.me link with the message; to the customer's WhatsApp number when known.
+    IssueOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        paidNow:
+          oneOf:
+            - $ref: '#/components/schemas/PaidNow'
+            - type: 'null'
+    PaidNow:
+      type: object
+      required: [mode]
+      additionalProperties: false
+      description: The customer pays the whole bill now (D40).
+      properties:
+        mode:
+          $ref: '#/components/schemas/PaymentMode'
     PaymentMode:
       type: string
       enum: [cash, upi, bank, other]
