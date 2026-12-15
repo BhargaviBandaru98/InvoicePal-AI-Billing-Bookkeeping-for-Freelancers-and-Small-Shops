@@ -44,3 +44,9 @@ handled, or what happens when a number does not fit in 16 characters.
 
 **Open:** the CA confirms the rounding (per-line CGST and SGST, the rupee round-off), discount before tax,
 walk-in bills without a name, and cancel-and-reissue (D7).
+
+**Added (2026-12-15), asked for by the owner: grams or kilos on a bill line.** Beside the quantity of a weight or volume the
+owner chooses kg or g (litre or ml), and beside the price what it is for: a kilo, a gram, or the whole line. The app works
+out the quantity and price in the item's own unit, and only that is sent and saved, so stock, totals and the API are as
+before. The line shows the price per kilo it comes to. A price for the whole line is rounded to a paisa per kilo, so a line
+over a kilo can be a paisa or so off; the bill's total is rounded to the rupee anyway.

@@ -78,6 +78,7 @@ describe('MongoDB report store', () => {
       gstin: null,
       phone: null,
       line: null,
+      style: null,
     };
     await invoices.issue(
       shop,

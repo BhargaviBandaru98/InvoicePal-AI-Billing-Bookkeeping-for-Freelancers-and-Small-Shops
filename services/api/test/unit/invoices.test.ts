@@ -318,6 +318,7 @@ describe('issue (FR-2.3, FR-3.4, FR-9.1)', () => {
         gstin: testGstin('36'),
         phone: '9876543210',
         line: 'FSSAI 12345678901234',
+        style: { layout: 'plain', color: 'black', font: 'sans', heading: null },
         address: { city: 'Hyderabad' },
       },
     });

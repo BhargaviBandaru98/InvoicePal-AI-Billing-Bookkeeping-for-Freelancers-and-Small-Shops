@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../ui/components.dart';
 import '../../ui/tokens.dart';
 import '../reminders/reminder_settings.dart';
+import 'bill_design.dart';
 import 'shop_details.dart';
 import 'your_data.dart';
 
@@ -59,6 +60,17 @@ class SettingsScreen extends ConsumerWidget {
                     subtitle: Text(l.shopDetailsHint),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => showAppSheet<void>(context, builder: (_) => ShopDetailsForm(business: business)),
+                  ),
+                ),
+                const SizedBox(height: Space.lg),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.receipt_long_outlined),
+                    title: Text(l.billDesign),
+                    subtitle: Text(l.billDesignHint),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showAppSheet<void>(context, builder: (_) => BillDesignForm(business: business)),
                   ),
                 ),
                 const SizedBox(height: Space.lg),

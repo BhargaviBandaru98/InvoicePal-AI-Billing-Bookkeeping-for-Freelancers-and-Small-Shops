@@ -80,6 +80,13 @@ describe('how long bills are kept', () => {
     expect(own.body.business.keepBills).toBe('always');
     const put = (keepBills?: string) => request(app).put('/v1/business').set(as('c')).send({ ...businessRecord(), keepBills });
     expect((await put('ten_years')).body.keepBills).toBe('ten_years');
+    // The owner's own years: never below 8, and only with always, so an older app deletes nothing.
+    const years = (keepBillsYears: unknown, keepBills = 'always') =>
+      request(app).put('/v1/business').set(as('c')).send({ ...businessRecord(), keepBills, keepBillsYears });
+    expect((await years(12)).body).toMatchObject({ keepBills: 'always', keepBillsYears: 12 });
+    expect((await put('always')).body.keepBillsYears).toBeNull();
+    for (const bad of [2, 7, 51, 8.5]) expect((await years(bad)).status).toBe(400);
+    expect((await years(12, 'ten_years')).status).toBe(400);
     // Less than the law asks for is not a choice, and a saved choice is never reset by leaving it out.
     expect((await put('two_years')).status).toBe(400);
     expect((await put()).status).toBe(400);

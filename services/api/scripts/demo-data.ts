@@ -299,6 +299,7 @@ async function main(businessId: string, apply: boolean): Promise<void> {
             gstin: business.gstin,
             phone: business.billPhone,
             line: business.billLine,
+            style: business.billStyle,
           },
           prefix: business.invoicePrefix,
           language: customer?.language ?? business.language,

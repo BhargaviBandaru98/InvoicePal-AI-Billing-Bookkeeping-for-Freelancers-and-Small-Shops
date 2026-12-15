@@ -2256,5 +2256,118 @@
   "sendPdfFailed": "The PDF didn't arrive. Try again in a minute.",
   "@sendPdfFailed": {
     "description": "Message"
+  },
+  "priceForLabel": "Price for",
+  "@priceForLabel": {
+    "description": "For screen readers: what the typed price is for"
+  },
+  "errNumberRange": "Enter a whole number from {min} to {max}",
+  "@errNumberRange": {
+    "description": "Validation",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderAddBefore": "Days before",
+  "@reminderAddBefore": {
+    "description": "Button and dialog title: the owner types a number of days before the due date"
+  },
+  "reminderAddAfter": "Days after",
+  "@reminderAddAfter": {
+    "description": "Button and dialog title: the owner types a number of days after the due date"
+  },
+  "keepBillsOwn": "Type the number of years",
+  "@keepBillsOwn": {
+    "description": "Choice and dialog title"
+  },
+  "keepBillsYears": "{years} years",
+  "@keepBillsYears": {
+    "description": "The number the owner typed",
+    "placeholders": {
+      "years": {
+        "type": "String"
+      }
+    }
+  },
+  "keepBillsWhy": "At least 8 years: GST law asks registered shops to keep bills for about that long.",
+  "@keepBillsWhy": {
+    "description": "In the dialog for the number of years"
+  },
+  "billDesign": "Bill design",
+  "@billDesign": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billDesignHint": "Style, colour and heading of your bills",
+  "@billDesignHint": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billDesignHelp": "For your new bills. Bills already made stay as they are. Your shop name and GST details are always printed.",
+  "@billDesignHelp": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLayout": "Style",
+  "@billLayout": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLayoutPlain": "Simple",
+  "@billLayoutPlain": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLayoutLetterhead": "Letterhead",
+  "@billLayoutLetterhead": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLayoutBook": "Bill book",
+  "@billLayoutBook": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billColor": "Colour",
+  "@billColor": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "colorBlack": "Black",
+  "@colorBlack": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "colorBlue": "Blue",
+  "@colorBlue": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "colorGreen": "Green",
+  "@colorGreen": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "colorMaroon": "Maroon",
+  "@colorMaroon": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLetters": "Letters",
+  "@billLetters": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLettersPlain": "Modern",
+  "@billLettersPlain": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLettersBook": "Traditional",
+  "@billLettersBook": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billLettersHelp": "The letters change on the bill itself, not in this preview.",
+  "@billLettersHelp": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billHeading": "Heading above the shop name (optional)",
+  "@billHeading": {
+    "description": "Settings, Bill design (D38)"
+  },
+  "billHeadingHelp": "For example: Wholesale and retail rice, dal and oils.",
+  "@billHeadingHelp": {
+    "description": "Settings, Bill design (D38)"
   }
 }

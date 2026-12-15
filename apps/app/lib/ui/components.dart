@@ -195,6 +195,64 @@ Future<T?> showAppSheet<T>(BuildContext context, {required WidgetBuilder builder
 
 /// One choice out of a few, as chips that wrap to a new line instead of squeezing long labels
 /// (SegmentedButton clipped Telugu and Hindi labels).
+/// Asks for a whole number from [min] to [max]; returns null when closed.
+class NumberDialog extends StatefulWidget {
+  const NumberDialog({super.key, required this.title, required this.min, required this.max, this.help});
+  final String title;
+  final int min;
+  final int max;
+  final String? help;
+
+  @override
+  State<NumberDialog> createState() => _NumberDialogState();
+}
+
+class _NumberDialogState extends State<NumberDialog> {
+  final _text = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final n = int.tryParse(_text.text.trim());
+    if (n != null && n >= widget.min && n <= widget.max) return Navigator.of(context).pop(n);
+    setState(() => _error = AppLocalizations.of(context).errNumberRange('${widget.min}', '${widget.max}'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: Space.md,
+          children: [
+            TextField(
+              controller: _text,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(hintText: '${widget.min} – ${widget.max}', errorText: _error, errorMaxLines: 3),
+              onSubmitted: (_) => _done(),
+            ),
+            if (widget.help case final help?) Text(help),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l.cancel)),
+        FilledButton(onPressed: _done, child: Text(l.save)),
+      ],
+    );
+  }
+}
+
 class ChoiceChips<T> extends StatelessWidget {
   const ChoiceChips({super.key, required this.options, required this.selected, required this.onSelected});
   final Map<T, String> options;

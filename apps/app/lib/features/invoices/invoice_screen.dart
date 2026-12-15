@@ -10,6 +10,7 @@ import '../../core/files.dart';
 import '../../core/session.dart';
 import '../../core/settings.dart' show languageName;
 import '../../domain/invoice_maths.dart' as maths;
+import '../../domain/measures.dart';
 import '../../domain/numbers.dart';
 import '../../domain/units.dart';
 import '../../l10n/app_localizations.dart';
@@ -176,7 +177,9 @@ class _Line {
     required int qty,
     required int ratePaise,
     required Discount? discount,
-  }) : qty = TextEditingController(text: formatQuantity(qty)),
+    Unit? typedUnit,
+  }) : typedUnit = typedUnit ?? unit,
+       qty = TextEditingController(text: formatQuantity(quantityIn(qty, unit, typedUnit ?? unit)!)),
        rate = TextEditingController(text: rupeesInput(ratePaise)),
        discount = TextEditingController(text: _discountText(discount));
 
@@ -204,6 +207,8 @@ class _Line {
         qty: l.qty,
         ratePaise: l.ratePaise,
         discount: l.discount,
+        // "200 g" reads better than "0.2 kg".
+        typedUnit: l.qty < 1000 ? measureOf(l.unit)?.small : null,
       );
 
   final String? itemId;
@@ -212,6 +217,9 @@ class _Line {
   final Unit unit;
   final bool rateIncludesTax;
   final int gstRate;
+  /// For a weight or volume: the unit the quantity is typed in, and what the price is for. Saved in [unit].
+  Unit typedUnit;
+  late PriceFor priceFor = measureOf(unit)?.small == unit ? PriceFor.small : PriceFor.big;
   final TextEditingController qty;
   final TextEditingController rate;
   final TextEditingController discount;
@@ -219,11 +227,18 @@ class _Line {
   /// What to check on this line, from the capture it was drafted from (D21).
   List<CaptureFlag> flags = const [];
 
+  /// The typed quantity in [unit]; null while it is not valid.
+  int? get quantity {
+    final typed = parseQuantity(qty.text);
+    return typed == null ? null : quantityIn(typed, typedUnit, unit);
+  }
+
   /// The typed values, or null while any of them is not valid.
   maths.LineInput? get input {
-    final q = parseQuantity(qty.text), r = parseRupees(rate.text), d = _parseDiscount(discount.text);
+    final q = quantity, r = parseRupees(rate.text), d = _parseDiscount(discount.text);
     if (q == null || q == 0 || r == null || d == null) return null;
-    return (qty: q, ratePaise: r, rateIncludesTax: rateIncludesTax, gstRate: gstRate, discount: d.discount);
+    final ratePaise = measureOf(unit) == null ? r : priceIn(r, priceFor, unit, q);
+    return (qty: q, ratePaise: ratePaise, rateIncludesTax: rateIncludesTax, gstRate: gstRate, discount: d.discount);
   }
 
   void dispose() {
@@ -412,7 +427,12 @@ class _EditorState extends ConsumerState<_Editor> {
       ..qty.text = old.qty.text
       ..discount.text = old.discount.text
       ..flags = [...old.flags.where((f) => !itemFlagCodes.contains(f.code))];
-    if ((parseRupees(old.rate.text) ?? 0) > 0) next.rate.text = old.rate.text;
+    final hasPrice = (parseRupees(old.rate.text) ?? 0) > 0;
+    if (hasPrice) next.rate.text = old.rate.text;
+    if (measureOf(next.unit) case final measure? when measure == measureOf(old.unit)) {
+      next.typedUnit = old.typedUnit;
+      if (hasPrice) next.priceFor = old.priceFor;
+    }
     setState(() {
       _lines[i] = _watch(next);
       _serverErrors = const {};
@@ -563,7 +583,18 @@ class _EditorState extends ConsumerState<_Editor> {
   ) {
     final l = AppLocalizations.of(context);
     final t = Theme.of(context).textTheme;
-    final unit = unitName(l, line.unit);
+    final measure = measureOf(line.unit);
+    /// Beside a field: the unit typed in, or what the price is for.
+    Widget choice<T>(String label, T selected, Map<T, String> options, ValueChanged<T> onChanged) => Semantics(
+      label: label,
+      child: DropdownButton<T>(
+        value: selected,
+        items: [for (final MapEntry(:key, :value) in options.entries) DropdownMenuItem(value: key, child: Text(value))],
+        onChanged: _busy ? null : (v) => setState(() => onChanged(v as T)),
+      ),
+    );
+    Widget beside(Widget field, Widget choice) =>
+        Row(mainAxisSize: MainAxisSize.min, spacing: Space.sm, children: [Flexible(child: field), choice]);
     Widget field(
       TextEditingController c,
       String label,
@@ -612,8 +643,33 @@ class _EditorState extends ConsumerState<_Editor> {
               spacing: Space.sm,
               runSpacing: Space.sm,
               children: [
-                field(line.qty, l.qtyIn(unit), (v) => (parseQuantity(v) ?? 0) == 0 ? l.errQuantity : null, 'qty'),
-                field(line.rate, l.rateRupees, (v) => parseRupees(v) == null ? l.errAmount : null, 'ratePaise'),
+                if (field(
+                      line.qty,
+                      l.qtyIn(unitName(l, line.typedUnit)),
+                      (_) => (line.quantity ?? 0) == 0 ? l.errQuantity : null,
+                      'qty',
+                    )
+                    case final qty)
+                  measure == null
+                      ? qty
+                      : beside(
+                          qty,
+                          choice(l.unitLabel, line.typedUnit, {
+                            for (final u in [measure.big, measure.small]) u: unitName(l, u),
+                          }, (u) => line.typedUnit = u),
+                        ),
+                if (field(line.rate, l.rateRupees, (v) => parseRupees(v) == null ? l.errAmount : null, 'ratePaise')
+                    case final rate)
+                  measure == null
+                      ? rate
+                      : beside(
+                          rate,
+                          choice(l.priceForLabel, line.priceFor, {
+                            PriceFor.big: '/ ${unitName(l, measure.big)}',
+                            PriceFor.small: '/ ${unitName(l, measure.small)}',
+                            PriceFor.total: l.grandTotal,
+                          }, (p) => line.priceFor = p),
+                        ),
                 field(
                   line.discount,
                   l.discountOptional,
@@ -627,6 +683,16 @@ class _EditorState extends ConsumerState<_Editor> {
                 ), // wide enough for the label in all three languages
               ],
             ),
+            // The bill shows the price of one unit: say what it comes to when another was typed.
+            if (measure != null && line.priceFor != (line.unit == measure.big ? PriceFor.big : PriceFor.small))
+              if (line.input case final input?)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.sm),
+                  child: Text(
+                    '= ${l.pricePerUnit(formatRupees(input.ratePaise), unitName(l, line.unit))}',
+                    style: t.bodySmall,
+                  ),
+                ),
             if (line.flags.isNotEmpty) FlagNotes(line.flags),
             if (line.flags.any((f) => itemFlagCodes.contains(f.code)))
               Align(

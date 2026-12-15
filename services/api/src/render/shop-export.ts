@@ -24,6 +24,7 @@ export const shopCsv = (b: BusinessRecord): string =>
     ['GSTIN', b.gstin ?? ''],
     ['Phone on bills', b.billPhone ?? ''],
     ['Extra line on bills', b.billLine ?? ''],
+    ['Heading on bills', b.billStyle.heading ?? ''],
     ['Bill number prefix', b.invoicePrefix],
   ]);
 

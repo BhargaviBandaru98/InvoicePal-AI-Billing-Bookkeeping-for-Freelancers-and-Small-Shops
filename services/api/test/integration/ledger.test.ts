@@ -74,6 +74,7 @@ async function bill(customerId: string | null) {
         gstin: null,
         phone: null,
         line: null,
+        style: null,
       },
       prefix: 'INV',
       language: 'te',

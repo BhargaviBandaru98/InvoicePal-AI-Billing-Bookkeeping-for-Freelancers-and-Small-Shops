@@ -1,7 +1,7 @@
-import type { Address } from '../data/accounts.js';
+import { PLAIN_STYLE, type Address, type BillStyle } from '../data/accounts.js';
 import type { InvoiceLine, InvoiceRecord } from '../data/invoices.js';
 import { indiaDate } from '../domain/invoice.js';
-import { fontFaces, FONT_STACK } from './fonts.js';
+import { fontFaces, FONT_STACKS } from './fonts.js';
 import { indianDate, percent, quantity, rupees } from './format.js';
 import { STATE_NAMES, UNIT_NAMES, type Lang } from './names.js';
 import { t } from './strings.js';
@@ -58,7 +58,7 @@ function lineRow(lang: Lang, line: InvoiceLine, i: number, { taxed, codes, disco
 
 export const STYLE = `
 *{box-sizing:border-box}
-body{margin:0;font-family:${FONT_STACK};color:#1a1a1a;font-size:12px;line-height:1.45;background:#fff}
+body{margin:0;font-family:${FONT_STACKS.sans};color:#1a1a1a;font-size:12px;line-height:1.45;background:#fff}
 .sheet{max-width:820px;margin:0 auto;padding:24px}
 h1{font-size:18px;margin:0 0 4px}
 .muted{color:#555}
@@ -86,10 +86,55 @@ th{font-size:11px;background:#f3f3f3}
 @media print{.sheet{padding:0;max-width:none}.button{display:none}}
 `;
 
+/** The shop's colour (D38): each is dark enough to read on white, and white on it. */
+const COLORS: Record<BillStyle['color'], string> = {
+  black: '#1a1a1a',
+  blue: '#1d4e89',
+  green: '#1b6b3a',
+  maroon: '#8a1c2b',
+};
+
+/** What the shop's chosen look adds to STYLE (D38). Only fixed values go in; the owner's heading is text on the page. */
+function lookCss({ layout, color, font }: BillStyle): string {
+  const c = COLORS[color];
+  const base = `body{font-family:${FONT_STACKS[font]}}
+.heading{font-weight:700;color:${c}}
+h1{color:${c}}
+.top,.grand td{border-color:${c}}
+.button{background:${c}}`;
+  // The shop across the full width, then the bill's own details under it.
+  const wide = `
+.top{display:block}
+.shop{text-align:center}
+.shop h1{font-size:30px;line-height:1.25}
+.meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;text-align:left;margin-top:10px}
+.meta h1{flex:1 0 100%;text-align:center;margin:0}`;
+  switch (layout) {
+    case 'plain':
+      return base;
+    case 'letterhead':
+      return `${base}${wide}
+.meta{border-top:2px solid ${c};padding-top:8px}
+.top{border-bottom-width:1px}
+th{background:none;border-bottom:2px solid ${c};color:${c}}`;
+    case 'bill_book':
+      return `${base}${wide}
+.sheet{border:2px solid ${c}}
+.shop{background:${c};color:#fff;padding:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.shop h1,.shop .heading,.shop .muted{color:#fff}
+th,td{border:1px solid ${c};padding:6px}
+th{background:none;color:${c}}
+.totals td{border:1px solid ${c};padding:5px 6px}
+.due{border-color:${c}}
+@media print{.sheet{padding:12px}}`;
+  }
+}
+
 /** The whole HTML document of a bill in one language. */
 export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: RenderMode): string {
   const taxed = invoice.docType === 'tax_invoice';
   const { seller, customer, totals } = invoice;
+  const style = seller.style ?? PLAIN_STYLE;
   const cancelled = invoice.status === 'cancelled';
   const title = t(lang, taxed ? 'taxInvoice' : seller.gstType === 'composition' ? 'billOfSupply' : 'bill');
   const columns: Columns = {
@@ -101,6 +146,7 @@ export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: Rende
   const amountDue = cancelled ? 0 : totals.totalPaise - paid;
 
   const sellerBlock = [
+    style.heading ? `<div class="heading">${esc(style.heading)}</div>` : '',
     `<h1>${esc(seller.name)}</h1>`,
     ...addressLines(seller.address).map((l) => `<div>${l}</div>`),
     `<div>${t(lang, 'state')}: ${stateText(lang, seller.stateCode)}</div>`,
@@ -130,7 +176,7 @@ export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: Rende
       ? `<tr><td>${esc(t(lang, 'roundOff'))}</td><td class="num">${rupees(totals.roundOffPaise)}</td></tr>`
       : '';
 
-  const fonts = mode.kind === 'copy' ? '' : fontFaces(mode.kind === 'page' ? 'linked' : 'embedded');
+  const fonts = mode.kind === 'copy' ? '' : fontFaces(mode.kind === 'page' ? 'linked' : 'embedded', style.font);
   const cancelledDate = invoice.cancelledAt ? indianDate(indiaDate(invoice.cancelledAt)) : '';
 
   return `<!DOCTYPE html>
@@ -141,14 +187,14 @@ export function renderInvoice(invoice: PrintableInvoice, lang: Lang, mode: Rende
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>${esc(t(lang, 'pageTitle', { number: invoice.number, shop: seller.name }))}</title>
-<style>${fonts}\n${STYLE}</style>
+<style>${fonts}\n${STYLE}${lookCss(style)}</style>
 </head>
 <body>
 ${cancelled && mode.kind === 'pdf' ? `<div class="stamp">${esc(t(lang, 'cancelledStamp'))}</div>` : ''}
 <div class="sheet">
 ${cancelled ? `<div class="banner">${esc(t(lang, 'cancelledBanner', { date: cancelledDate }))}</div>` : ''}
 <div class="top">
-<div>${sellerBlock}</div>
+<div class="shop">${sellerBlock}</div>
 <div class="meta">
 <h1>${esc(title)}</h1>
 <div>${esc(t(lang, 'invoiceNo'))}: <strong>${esc(invoice.number)}</strong></div>

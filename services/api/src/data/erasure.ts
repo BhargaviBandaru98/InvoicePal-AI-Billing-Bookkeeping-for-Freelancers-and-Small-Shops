@@ -103,13 +103,17 @@ export function createMongoErasureStore(): ErasureStore {
     },
 
     async oldBills(today) {
-      const shops = await Businesses.find({ keepBills: { $ne: 'always' } }, { keepBills: 1 }).lean<
-        { _id: Types.ObjectId; keepBills?: Exclude<KeepBills, 'always'> }[]
-      >();
+      const shops = await Businesses.find(
+        { $or: [{ keepBills: { $ne: 'always' } }, { keepBillsYears: { $type: 'number' } }] },
+        { keepBills: 1, keepBillsYears: 1 },
+      ).lean<{ _id: Types.ObjectId; keepBills?: KeepBills; keepBillsYears?: number | null }[]>();
       const found: OldBill[] = [];
       for (const shop of shops) {
         // Shops set up before D36 have no choice saved.
-        const before = yearsBefore(today, YEARS[shop.keepBills ?? 'eight_years']);
+        const choice = shop.keepBills ?? 'eight_years';
+        const years = shop.keepBillsYears ?? (choice === 'always' ? null : YEARS[choice]);
+        if (years === null) continue;
+        const before = yearsBefore(today, years);
         const bills = await Invoices.find(
           { businessId: shop._id, status: { $in: FINISHED }, invoiceDate: { $type: 'string', $lt: before } },
           { captureId: 1 },

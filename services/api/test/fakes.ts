@@ -4,7 +4,7 @@ import { ERRORS_BEFORE_OFF, type AiUsage, type ProviderQuota } from '../src/ai/q
 import { createAiRouter } from '../src/ai/router.js';
 import { createSpeechRouter } from '../src/ai/speech.js';
 import type { AiSettings } from '../src/worker/processors/capture.js';
-import type { AccountStore, BusinessFields, BusinessRecord, SetupInput, UserRecord } from '../src/data/accounts.js';
+import { PLAIN_STYLE, type AccountStore, type BusinessChange, type BusinessRecord, type SetupInput, type UserRecord } from '../src/data/accounts.js';
 import type { Device, DeviceStore } from '../src/data/devices.js';
 import type { ExpenseRecord, ExpenseStore } from '../src/data/expenses.js';
 import { newShareToken, type InvoiceRecord, type InvoiceStore, type PdfKeys } from '../src/data/invoices.js';
@@ -82,10 +82,10 @@ export function memoryStore(): AccountStore {
       });
       return { user, business };
     },
-    async updateBusiness(ownerId, fields: BusinessFields) {
+    async updateBusiness(ownerId, fields: BusinessChange) {
       const current = businesses.get(ownerId);
       if (!current) return null;
-      const updated = { ...fields, id: current.id };
+      const updated = { ...fields, billStyle: fields.billStyle ?? current.billStyle, id: current.id };
       businesses.set(ownerId, updated);
       return updated;
     },
@@ -126,7 +126,8 @@ export const validSetup = () => ({
   language: 'te',
   reminderDefaults: { enabled: true, daysFromDue: [-1, 0, 3, 7] },
   monthStartDay: 1,
-  keepBills: 'eight_years',
+  keepBills: 'eight_years', keepBillsYears: null,
+  billStyle: PLAIN_STYLE,
   ownerPhone: '9876543210',
   appLanguage: 'te',
   acceptTerms: true,

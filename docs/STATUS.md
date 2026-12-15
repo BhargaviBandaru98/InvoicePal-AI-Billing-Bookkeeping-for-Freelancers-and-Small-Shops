@@ -17,6 +17,12 @@ Phases 1 to 6 as far as built are in `main` (pull request 27, merged 2026-12-14)
 - Checks: flutter analyze, 154 app tests, the web build. **Not run:** no Android build yet (no Android tools on this
   computer; CI does it) and nothing on a real phone, sign-in above all.
 
+- Branch `phase-7/bill-units-own-days`, asked for by the owner: kg or g on a bill line with the price per kg, per g or for the
+  line (D13); reminder days typed by the owner (D25); bills kept for a number of years the owner types, 8 or more (D36).
+  Also Settings → Bill design (D38): three styles, four colours, two kinds of letters and the owner's own heading line.
+  Each style was drawn with Chrome and looked at, in English and Telugu, as a PDF and at phone width.
+  Checks: lint, typecheck, 442 API unit tests, 161 app tests. **Not run:** integration and e2e tests (CI); not tried on a phone.
+  Later, not built: reminders sent without a tap (WhatsApp Business API, D5).
 - Branch `phase-7/voice-language-demo-data`:
   - A Telugu voice note came back in Tamil letters. Whisper now hears a note again in the app's language when its guess is
     not English, Hindi or Telugu, or is unsure, and the model is `whisper-large-v3` (D20). Checked on the owner's six notes:

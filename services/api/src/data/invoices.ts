@@ -3,7 +3,14 @@ import mongoose, { Schema, Types } from 'mongoose';
 import { GST_TYPES, STATE_CODES, type GstType, type StateCode } from '../domain/gst.js';
 import { invoiceNumber, type DocType, type Discount, type LineAmounts, type Totals } from '../domain/invoice.js';
 import type { ReminderSchedule } from '../domain/reminders.js';
-import { LANGUAGES, type Address, type Language } from './accounts.js';
+import {
+  billStyleSchema,
+  LANGUAGES,
+  toBillStyle,
+  type Address,
+  type BillStyle,
+  type Language,
+} from './accounts.js';
 import { applyAgain } from './ledger.js';
 import { escapeRegex, UNITS, type Page, type Unit } from './masters.js';
 import { StockMovementModel, type StockMovementDoc } from './stock-movements.js';
@@ -39,6 +46,8 @@ export type PartySeller = {
   /** The shop's billPhone and billLine (D28); null on bills issued before them. */
   phone: string | null;
   line: string | null;
+  /** The shop's billStyle (D38); null on bills issued before it. */
+  style: BillStyle | null;
 };
 
 /** What a draft save writes. Amounts are worked out by the route from the domain maths. */
@@ -245,6 +254,7 @@ const invoiceSchema = new Schema<InvoiceDoc>(
           gstin: { type: String, default: null },
           phone: { type: String, default: null },
           line: { type: String, default: null },
+          style: { type: billStyleSchema, default: null },
         },
         { _id: false },
       ),
@@ -353,6 +363,7 @@ const toInvoice = (doc: InvoiceDoc & { _id: Types.ObjectId; createdAt?: Date }):
         gstin: doc.seller.gstin,
         phone: doc.seller.phone ?? null,
         line: doc.seller.line ?? null,
+        style: doc.seller.style ? toBillStyle(doc.seller.style) : null,
       }
     : null,
   placeOfSupply: doc.placeOfSupply,

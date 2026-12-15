@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:invoicepal_api/invoicepal_api.dart';
 import 'package:invoicepal_app/core/api.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app_test.dart' show pumpApp;
 import 'fakes.dart';
@@ -24,6 +25,24 @@ void main() {
     await tapText(tester, '8 years');
     await tapText(tester, 'Save');
     expect(account.lastUpdate!.keepBills, KeepBills.eightYears);
+  });
+
+  testWidgets('the owner types a number of years, never below 8', (tester) async {
+    final account = FakeAccountApi();
+    await pumpApp(tester, size: phone, saved: en, location: '/app/settings', api: account);
+    await tapText(tester, 'Type the number of years');
+    await tester.enterText(find.byType(TextField).last, '2');
+    await tapText(tester, 'Save');
+    expect(find.text('Enter a whole number from 8 to 50'), findsOneWidget);
+    expect(account.lastUpdate, isNull);
+    await tester.enterText(find.byType(TextField).last, '12');
+    await tapText(tester, 'Save');
+    expect((account.lastUpdate!.keepBills, account.lastUpdate!.keepBillsYears), (KeepBills.always, 12));
+    expect(find.text('12 years'), findsOneWidget);
+    // Back to a choice: shorter, so it is asked again, and the number goes.
+    await tapText(tester, '8 years');
+    await tapText(tester, 'Save');
+    expect((account.lastUpdate!.keepBills, account.lastUpdate!.keepBillsYears), (KeepBills.eightYears, null));
   });
 
   testWidgets('downloads the ZIP file, and says why when it cannot', (tester) async {

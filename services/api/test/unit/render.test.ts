@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Language } from '../../src/data/accounts.js';
+import { BILL_LAYOUTS, type Language } from '../../src/data/accounts.js';
 import type { InvoiceRecord } from '../../src/data/invoices.js';
 import { UNITS } from '../../src/data/masters.js';
 import { STATE_CODES } from '../../src/domain/gst.js';
@@ -104,6 +104,7 @@ function bill(
       gstin: gstType === 'unregistered' ? null : '36ABCDE1234F1Z5',
       phone: '9876543210',
       line: 'FSSAI 12345678901234',
+      style: null,
     },
     customerId: 'c',
     customer: { name: 'Ravi', gstin: null, stateCode: place, address: null },
@@ -176,6 +177,21 @@ describe('invoice template (Rule 46 / Rule 49)', () => {
     expect(html).not.toContain('FSSAI');
     expect(html).not.toContain('HSN');
     expect(html).not.toContain('Discount');
+  });
+
+  it('prints every look with all the fields GST asks for, and the heading as text (D38)', () => {
+    const base = bill();
+    for (const layout of BILL_LAYOUTS) {
+      const style = { layout, color: 'maroon', font: 'serif', heading: 'Rice & <b>dal</b>' } as const;
+      const html = renderInvoice({ ...base, seller: { ...base.seller, style } }, 'en', { kind: 'page', pdfUrl: '/x' });
+      expect(html).toContain('Rice &amp; &lt;b&gt;dal&lt;/b&gt;');
+      expect(html).toContain('#8a1c2b');
+      expect(html).toContain('/assets/noto-serif-telugu-telugu-400-normal.woff2');
+      expect(html).not.toContain('/assets/noto-sans');
+      for (const text of ['<h1>Lakshmi Kirana</h1>', 'GSTIN: 36ABCDE1234F1Z5', 'INV/2026-27/0001', '11-12-2026', 'Tax Invoice', 'CGST', '1006']) {
+        expect(html).toContain(text);
+      }
+    }
   });
 
   it('stamps a cancelled PDF', () => {

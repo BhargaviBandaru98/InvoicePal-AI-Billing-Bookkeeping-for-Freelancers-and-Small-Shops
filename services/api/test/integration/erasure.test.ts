@@ -29,7 +29,7 @@ const erasure = createMongoErasureStore();
 const ledger = createMongoLedgerStore();
 let next = 0;
 
-async function shop(uid: string, keepBills: KeepBills = 'eight_years') {
+async function shop(uid: string, keepBills: KeepBills = 'eight_years', keepBillsYears: number | null = null) {
   const user = await accounts.ensureUser({ uid, name: uid, email: `${uid}@example.com`, emailVerified: true });
   const made = await accounts.setUpBusiness(user.id, {
     name: uid,
@@ -44,6 +44,8 @@ async function shop(uid: string, keepBills: KeepBills = 'eight_years') {
     reminderDefaults: { enabled: true, daysFromDue: [0] },
     monthStartDay: 1,
     keepBills,
+    keepBillsYears,
+    billStyle: { layout: 'plain', color: 'black', font: 'sans', heading: null },
     ownerPhone: '9876543210',
     appLanguage: 'en',
   });
@@ -140,6 +142,11 @@ describe('bills past the years the shop keeps them', () => {
     expect(await found('2034-04-01')).toEqual([]);
     expect(await found('2034-04-02')).toEqual([old['eight']]);
     expect(await found('2036-04-02')).toHaveLength(3);
+    // The owner's own number counts instead of always.
+    const own = await shop('own', 'always', 9);
+    const nine = await bill(own.businessId, null, '2026-04-01', 100, 'paid');
+    expect(await found('2035-04-01')).not.toContain(nine);
+    expect(await found('2035-04-02')).toContain(nine);
     // A shop set up before D36 has no choice saved: eight years.
     await mongoose.model('Business').collection.updateOne({ _id: new Types.ObjectId(ten.businessId) }, { $unset: { keepBills: 1 } });
     expect(await found('2034-04-02')).toEqual([old['eight'], old['ten']]);
